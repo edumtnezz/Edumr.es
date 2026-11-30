@@ -223,3 +223,7 @@ main{max-width:1100px;margin:0 auto;padding:16px 16px 40px}
 .pie p{margin:0}
 .cmp-hueco{border:2px dashed #BFC2B4;background:transparent;box-shadow:none;align-items:center;justify-content:center;gap:8px;color:var(--mut);font-weight:600;cursor:pointer;min-height:200px;text-align:center;padding:10px}
 .cmp-hueco svg{width:28px;height:28px;color:var(--ink)}
+.fi-der{gap:18px}.m0{margin:0}.sinsub{text-decoration:none}
+.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.c3{grid-template-columns:repeat(3,minmax(150px,1fr))}
+.c4{grid-template-columns:repeat(4,minmax(150px,1fr))}

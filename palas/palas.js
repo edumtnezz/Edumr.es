@@ -43,6 +43,9 @@
     if (t && t.tagName === "IMG" && !t.dataset.f && t.id !== "prev") { t.dataset.f = 1; var s = document.createElement("span"); s.innerHTML = SIL; t.replaceWith(s.firstChild); }
   }, true);
 
+  // La CSP del sitio no permite atributos style: los anchos de las barras se ponen desde JS
+  function anchos(root) { (root || document).querySelectorAll("[data-w]").forEach(function (b) { b.style.width = Math.max(0, Math.min(100, +b.dataset.w)) + "%"; }); }
+
   /* ---------- Reglas a la vista (siempre con dato real detrás) ---------- */
   var TACTOS = ["Blando", "Medio-Blando", "Medio", "Medio-Duro", "Duro"];
   function gama(p) {
@@ -209,7 +212,7 @@
     if (!p.r) return '<div class="dato sin"><small>Rendimiento</small><b>sin dato</b></div>';
     var n = ["Potencia", "Control", "Rebote", "Manejo", "Punto dulce"], mx = Math.max.apply(null, p.r.filter(function (x) { return x != null; }));
     return '<div class="bloque"><div class="lab">Rendimiento<small>notas de Padelful, sobre 100</small></div><div class="barras">' +
-      p.r.map(function (v, i) { return v == null ? "" : '<div class="barra' + (v === mx ? " top" : "") + '"><span>' + n[i] + '</span><i><b style="width:' + v + '%"></b></i><em>' + Math.round(v) + "</em></div>"; }).join("") + "</div></div>";
+      p.r.map(function (v, i) { return v == null ? "" : '<div class="barra' + (v === mx ? " top" : "") + '"><span>' + n[i] + '</span><i><b data-w="' + v + '"></b></i><em>' + Math.round(v) + "</em></div>"; }).join("") + "</div></div>";
   }
   function cajas(p) {
     var a = p.p != null ? '<div class="caja"><small>Precio de salida (PVP)</small><b>' + eur(p.p) + '</b><span class="pie-c">recomendado por la marca</span></div>' : '<div class="caja sin"><small>Precio de salida (PVP)</small><b>sin dato</b></div>';
@@ -223,7 +226,7 @@
     $("#v-ficha").innerHTML =
       '<button type="button" class="bk" data-go="catalogo"><i>' + I_ATRAS + "</i>Catálogo</button>" +
       '<div class="fi"><div class="fi-foto">' + foto(p, 512) + '<div class="fi-tags">' + tags + "</div></div>" +
-      '<div class="bloque" style="gap:18px">' +
+      '<div class="bloque fi-der">' +
         '<div class="fi-cab"><span class="pc-m">' + esc(p.m || "") + '</span><h1 class="fi-n">' + esc(p.mo || p.n) + "</h1>" +
           (p.v ? '<p class="fi-ver">«' + esc(p.v) + '» <cite>— Padelful</cite></p>' : "") + "</div>" +
         seg("Forma", ["Redonda", "Lágrima", "Diamante"], p.f) +
@@ -240,6 +243,7 @@
         '<div class="acciones"><button type="button" class="btn-sec" data-cmp="' + esc(p.i) + '" aria-pressed="' + on + '">' + (on ? I_OK + "En comparar" : I_CMP + "Comparar") + "</button>" +
         '<a class="btn-sec" href="https://www.padelful.com/es/palas/' + encodeURIComponent(p.i) + '" target="_blank" rel="noopener">Ver en Padelful</a></div>' +
       "</div></div>";
+    anchos($("#v-ficha"));
     precioVivo(p);
   }
   // Precio del día: se pide al servidor (copia de 12 h). Si falla, se queda el guardado.
@@ -266,10 +270,10 @@
       $("#v-comparar").innerHTML = h; conectaBuscador(); return;
     }
     var nc = Math.max(2, ps.length);
-    var cols = "grid-template-columns:repeat(" + nc + ",minmax(" + (nc > 2 ? 150 : 0) + "px,1fr))";
-    h += '<div class="cmp-wrap"><div class="cmp"><div class="cmp-cab" style="' + cols + '">' +
+    var cols = "c" + nc;
+    h += '<div class="cmp-wrap"><div class="cmp"><div class="cmp-cab ' + cols + '">' +
       ps.map(function (p) {
-        return '<div class="cmp-col"><a href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '" style="text-decoration:none"><div class="foto">' + foto(p, 256) + '</div><div class="pc-txt"><span class="pc-m">' + esc(p.m || "") + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + "</span></div></a>" +
+        return '<div class="cmp-col"><a href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '" class="sinsub"><div class="foto">' + foto(p, 256) + '</div><div class="pc-txt"><span class="pc-m">' + esc(p.m || "") + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + "</span></div></a>" +
           '<button type="button" class="quita" data-cmp="' + esc(p.i) + '" aria-label="Quitar ' + esc(p.n) + '"><span>' + I_X + "</span></button></div>";
       }).join("") + (ps.length < 2 ? '<label class="cmp-col cmp-hueco" for="cmpQ">' + I_MAS + "<span>Añade otra pala</span></label>" : "") + "</div>";
     var filas = [
@@ -296,17 +300,20 @@
       var mejor = null;
       if (f[2] === 1 && con.length > 1) mejor = Math.max.apply(null, con);
       if (f[2] === 2 && con.length > 1) mejor = f[0] === "Nueva hoy desde" ? Math.min.apply(null, con) : null;
-      var distintos = f[2] ? false : (con.length > 1 && con.some(function (v) { return String(v) !== String(con[0]); }));
-      h += '<div class="fila"><div class="lab">' + f[0] + '</div><div class="celdas" style="' + cols + '">' + vals.concat(ps.length < 2 ? ["__hueco"] : []).map(function (v) {
+      // Texto: en lima la que se sale de lo que tienen las demás (si las demás coinciden)
+      var moda = null;
+      if (!f[2] && con.length > 1) { var cu = {}; con.forEach(function (v) { cu[v] = (cu[v] || 0) + 1; }); var top = Object.keys(cu).sort(function (a, b) { return cu[b] - cu[a]; })[0]; if (cu[top] >= 2 && cu[top] < con.length) moda = top; if (con.length === 2 && String(con[0]) !== String(con[1])) moda = "__dos"; }
+      h += '<div class="fila"><div class="lab">' + f[0] + '</div><div class="celdas ' + cols + '">' + vals.concat(ps.length < 2 ? ["__hueco"] : []).map(function (v) {
         if (v === "__hueco") return "<div></div>";
         if (v == null || v === "") return '<div class="celda sin">sin dato</div>';
-        var dif = (mejor != null && v === mejor && con.some(function (x) { return x !== mejor; })) || distintos;
-        var inner = f[2] === 1 ? '<span class="mb"><i><b style="width:' + v + '%"></b></i>' + Math.round(v) + "</span>" : f[2] === 2 ? eur(v) : esc(v);
+        var dif = (mejor != null && v === mejor && con.some(function (x) { return x !== mejor; })) || (moda != null && String(v) !== moda);
+        var inner = f[2] === 1 ? '<span class="mb"><i><b data-w="' + v + '"></b></i>' + Math.round(v) + "</span>" : f[2] === 2 ? eur(v) : esc(v);
         return '<div class="celda' + (dif ? " dif" : "") + '">' + inner + "</div>";
       }).join("") + "</div></div>";
     });
-    h += '</div></div><p class="leyenda"><i></i>En lima: donde se diferencian (en las notas, la mejor; en precio, la más barata).</p>';
+    h += '</div></div><p class="leyenda"><i></i>En lima: lo que la distingue de las demás; en notas, la mejor; en precio, la más barata.</p>';
     $("#v-comparar").innerHTML = h;
+    anchos($("#v-comparar"));
     conectaBuscador();
   }
   function busca(q, n) {
@@ -411,7 +418,7 @@
       (al.length ? '<ul class="alertas">' + al.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul>" : "") +
       '<p class="nota-p">Con una foto nadie puede asegurar que es original. Compara los detalles con la foto oficial.</p>' +
       (p ? '<div class="dos"><figure><div class="ph"><img src="' + IMG + '" alt="Foto del anuncio"></div><figcaption>Anuncio</figcaption></figure><figure><div class="ph">' + foto(p, 512, "of") + "</div><figcaption>Oficial</figcaption></figure></div>" : "") + "</div>";
-    if (l.estado) h += '<div class="tarj"><div class="lab">Estado según el anuncio</div><p style="margin:0">' + esc(l.estado) + "</p></div>";
+    if (l.estado) h += '<div class="tarj"><div class="lab">Estado según el anuncio</div><p class="m0">' + esc(l.estado) + "</p></div>";
     if (p) {
       var cd = codo(p);
       h += '<div class="tarj"><div class="lab">La pala</div>' + seg("Forma", ["Redonda", "Lágrima", "Diamante"], p.f) + seg("Tacto", TACTOS, p.t) + seg("Balance", ["Bajo", "Medio", "Alto"], p.bn, p.bn ? "" : (p.b || "sin dato")) +
