@@ -1,7 +1,7 @@
 """Construye palas/datos.js a partir de lo leído de Padelful (padelful.py) + extra.json.
 Uso:
   python3 scripts/palas/padelful.py slugs.txt cat.jsonl     # lee fichas (1 por segundo, se identifica como edumr.es)
-  python3 scripts/palas/construir.py cat.jsonl [más.jsonl…]  # escribe palas/datos.js
+  python3 scripts/palas/construir.py cat.jsonl [más.jsonl…]  # escribe padel/datos.js
 Regla: nada inventado. Si Padelful no da un dato, no se pone (la web enseña «sin dato»)."""
 import json, re, sys, os, datetime
 
@@ -61,7 +61,7 @@ def main(fs):
     out.sort(key=lambda p: (-(p.get("y") or 0), p["n"]))
     hoy = datetime.date.today().isoformat()
     js = "/* Catálogo de palas: datos, notas, imágenes y precios de Padelful (padelful.com), leídos el " + hoy + ".\n   Generado con scripts/palas/construir.py. No editar a mano. */\nwindow.PALAS=" + json.dumps({"act": hoy, "list": out}, ensure_ascii=False, separators=(",", ":")) + ";\n"
-    open(os.path.join(RAIZ, "palas/datos.js"), "w").write(js)
+    open(os.path.join(RAIZ, "padel/datos.js"), "w").write(js)
     print(len(out), "palas ·", round(len(js) / 1024), "KB")
 
 if __name__ == "__main__":

@@ -28,10 +28,10 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-/palas/*.js
+/padel/*.js
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-/palas/*.css
+/padel/*.css
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable

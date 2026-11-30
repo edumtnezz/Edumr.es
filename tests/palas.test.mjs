@@ -21,7 +21,7 @@ test("parsePrecioPadelful: PVP, precio de hoy, tienda y fecha", () => {
 
 test("catálogo: cada pala con id válido, nombre y fuente; sin campos vacíos inventados", () => {
   const ctx = { window: {} };
-  vm.runInNewContext(fs.readFileSync(new URL("../palas/datos.js", import.meta.url), "utf8"), ctx);
+  vm.runInNewContext(fs.readFileSync(new URL("../padel/datos.js", import.meta.url), "utf8"), ctx);
   const d = ctx.window.PALAS;
   assert.ok(d && d.list.length > 100, "catálogo cargado");
   const ids = new Set();

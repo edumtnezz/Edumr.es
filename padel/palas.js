@@ -1,5 +1,5 @@
 /* Palas · edumr.es — catálogo, ficha, analizador de anuncios y comparador.
-   Datos: window.PALAS (palas/datos.js, sacado de Padelful). Nada se inventa: sin dato = «sin dato». */
+   Datos: window.PALAS (padel/datos.js, sacado de Padelful). Nada se inventa: sin dato = «sin dato». */
 (function () {
   "use strict";
   var D = window.PALAS || { list: [] };
@@ -82,10 +82,10 @@
 
   /* ---------- Navegación sin recargas ---------- */
   function url(st) {
-    if (st.p) return "/palas/?p=" + encodeURIComponent(st.p);
-    if (st.v === "analizar") return "/palas/?v=analizar";
-    if (st.v === "comparar") return "/palas/?v=comparar";
-    return "/palas/";
+    if (st.p) return "/padel/?p=" + encodeURIComponent(st.p);
+    if (st.v === "analizar") return "/padel/?v=analizar";
+    if (st.v === "comparar") return "/padel/?v=comparar";
+    return "/padel/";
   }
   function leeUrl() {
     var u = new URLSearchParams(location.search);
@@ -241,7 +241,7 @@
           dato("Núcleo", p.nu) + dato("Caras", p.ca) + dato("Marco", p.ma) + dato("Jugador", p.j) +
         "</div>" +
         '<div class="acciones"><button type="button" class="btn-sec" data-cmp="' + esc(p.i) + '" aria-pressed="' + on + '">' + (on ? I_OK + "En comparar" : I_CMP + "Comparar") + "</button>" +
-        '<a class="btn-sec" href="https://www.padelful.com/es/palas/' + encodeURIComponent(p.i) + '" target="_blank" rel="noopener">Ver en Padelful</a></div>' +
+        '<a class="btn-sec" href="https://www.padelful.com/es/padel/' + encodeURIComponent(p.i) + '" target="_blank" rel="noopener">Ver en Padelful</a></div>' +
       "</div></div>";
     anchos($("#v-ficha"));
     precioVivo(p);
@@ -251,7 +251,7 @@
   function precioVivo(p) {
     if (pedidos[p.i]) return;
     pedidos[p.i] = 1;
-    fetch("/api/palas/precio?id=" + encodeURIComponent(p.i)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+    fetch("/api/padel/precio?id=" + encodeURIComponent(p.i)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
       if (!d || !d.ok) return;
       var cambia = false;
       if (d.pvp != null && d.pvp !== p.p) { p.p = d.pvp; cambia = true; }
@@ -266,7 +266,7 @@
     var buscador = '<div class="cmp-add"><label class="sr" for="cmpQ">Añadir pala</label><input id="cmpQ" type="search" placeholder="' + (ps.length >= 4 ? "Máximo 4: quita una para añadir" : "Añade una pala: escribe su nombre") + '" autocomplete="off"' + (ps.length >= 4 ? " disabled" : "") + '><div class="sug" id="sug" hidden></div></div>';
     var h = '<h1 class="h-vista">Comparar</h1>' + buscador;
     if (!ps.length) {
-      h += '<div class="cmp-vacio">' + I_CMP + '<p>Añade hasta 4 palas con el botón + del catálogo o con el buscador.</p><a class="btn-prim" href="/palas/" data-go="catalogo">Ir al catálogo</a></div>';
+      h += '<div class="cmp-vacio">' + I_CMP + '<p>Añade hasta 4 palas con el botón + del catálogo o con el buscador.</p><a class="btn-prim" href="/padel/" data-go="catalogo">Ir al catálogo</a></div>';
       $("#v-comparar").innerHTML = h; conectaBuscador(); return;
     }
     var nc = Math.max(2, ps.length);
@@ -379,7 +379,7 @@
     if (!IMG) return;
     var btn = this; btn.disabled = true;
     $("#resultado").innerHTML = '<div class="cargando"><i></i>Leyendo la captura…</div>';
-    fetch("/api/palas/analizar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ img: IMG }) })
+    fetch("/api/padel/analizar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ img: IMG }) })
       .then(function (r) { return r.json().catch(function () { return { error: "Respuesta no válida" }; }); })
       .then(function (d) {
         btn.disabled = false;
