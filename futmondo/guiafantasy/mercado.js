@@ -5955,7 +5955,9 @@
       await pAll;
       const jr = await pJr;
       const cur = Number(jr && jr.matchday) || 0;
-      const jrs = [{ n: cur, ms: (jr && jr.matches) || [] }];
+      const jrs = [{ n: cur, ms: (jr && jr.matches) || [], ad: (jr && jr.adelantados) || [] }];
+      // Adelantados también de /aplazados (por si una jornada cercana no llegó): mismo dato de football-data
+      try { const apx = await (await fetch(API + "/aplazados")).json(); jrs.push({ n: 0, ms: [], ad: ((apx && apx.adelantados) || []).map((x) => Object.assign({}, x, { adelantado: x.matchday, live: x.score ? { state: x.status === "FINISHED" || x.status === "AWARDED" ? "final" : "live", score: x.score } : null })) }); } catch (e) {}
       await Promise.all([cur - 2, cur - 1, cur + 1, cur + 2, cur + 3, cur + 4, cur + 5].filter((n) => n >= 1 && n <= 38).map(async (n) => {
         try { const j2 = await (await fetch(API + "/jornada?jornada=" + n)).json(); jrs.push({ n, ms: (j2 && j2.matches) || [], ad: (j2 && j2.adelantados) || [] }); } catch (e) {}
       }));
@@ -5965,7 +5967,7 @@
       // Partidos ADELANTADOS de una jornada posterior (J23 Real Sociedad–Real Madrid y Barça–Atleti, 2/12/2026): van con su jornada real
       // y, como se juegan antes, son el próximo partido del club (también su once probable).
       const adSeen = new Set();
-      jrs.forEach((j) => (j.ad || []).forEach((m) => {
+      jrs.slice().sort((a, b) => (a.n === 0) - (b.n === 0)).forEach((j) => (j.ad || []).forEach((m) => {
         if (!(teamCanon(m.home) === tc || teamCanon(m.away) === tc)) return;
         const k = m.adelantado + "|" + m.home + "|" + m.away; if (adSeen.has(k)) return; adSeen.add(k);
         mine.push(Object.assign({}, m, { jn: Number(m.adelantado) }));
