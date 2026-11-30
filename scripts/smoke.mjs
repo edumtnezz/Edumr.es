@@ -17,6 +17,7 @@ const paginas = [
   // que responde (el contenido se revisa a mano con captura).
   { ruta: "/equipos/alaves", debe: [] },
   { ruta: "/futmondo/stats/", debe: ["Visitas"] },
+  { ruta: "/palas/", debe: ["Palas", "datos.js"] },
   { ruta: "/futmondo/admin/", debe: ["Administración"] },
 ];
 

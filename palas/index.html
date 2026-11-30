@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Palas · edumr.es</title>
+<meta name="description" content="Comparador de palas de pádel: fichas con datos reales, analizador de anuncios de Vinted y comparativa lado a lado.">
+<meta name="theme-color" content="#F2F2EC">
+<link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/palas/palas.css?v=1">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <a class="marca" href="/palas/" data-go="catalogo" aria-label="Palas, inicio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c4.3 0 6.8 3.4 6.8 7.4 0 4.6-3.4 7.8-5.2 9.4v2.2h-3.2v-2.2C8.6 17.7 5.2 14.5 5.2 9.9c0-4 2.5-7.4 6.8-7.4Z"/><circle cx="10" cy="8" r=".9"/><circle cx="14" cy="8" r=".9"/><circle cx="12" cy="11" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="14" cy="14" r=".9"/></svg>
+      <span>PALAS</span>
+    </a>
+    <nav class="tabs" aria-label="Secciones">
+      <a href="/palas/" data-go="catalogo" class="tab">Catálogo</a>
+      <a href="/palas/?v=analizar" data-go="analizar" class="tab">Analizar</a>
+      <a href="/palas/?v=comparar" data-go="comparar" class="tab">Comparar <b class="cnt" id="cmpCnt" hidden>0</b></a>
+    </nav>
+  </div>
+</header>
+
+<main id="app">
+  <section id="v-catalogo" class="vista" hidden>
+    <div class="buscar">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <label class="sr" for="q">Buscar pala</label>
+      <input id="q" type="search" placeholder="Busca: AT10, Metalbone, Vertex…" autocomplete="off" enterkeyhint="search">
+    </div>
+    <div class="filtros" id="filtros"></div>
+    <div class="res-cab"><span id="resN"></span>
+      <label class="orden"><span class="sr">Ordenar</span>
+        <select id="orden">
+          <option value="destacadas">Destacadas</option>
+          <option value="nuevas">Más nuevas</option>
+          <option value="nota">Mejor nota</option>
+          <option value="potencia">Más potencia</option>
+          <option value="control">Más control</option>
+          <option value="barata">Más baratas hoy</option>
+          <option value="rebaja">Más rebajadas</option>
+        </select>
+      </label>
+    </div>
+    <div class="rejilla" id="rejilla"></div>
+    <button class="mas" id="mas" type="button" hidden>Ver más palas</button>
+  </section>
+
+  <section id="v-ficha" class="vista" hidden></section>
+
+  <section id="v-analizar" class="vista" hidden>
+    <h1 class="h-vista">Analizar un anuncio</h1>
+    <p class="sub">Sube o pega la captura del anuncio de Vinted o Wallapop.</p>
+    <label class="drop" id="drop" for="foto">
+      <input id="foto" type="file" accept="image/*">
+      <span class="drop-in" id="dropIn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V19a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2.5"/><path d="M12 15V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/></svg>
+        <b>Elegir captura</b><span>o pégala aquí</span>
+      </span>
+      <img id="prev" alt="Tu captura" hidden>
+    </label>
+    <div class="campo-precio">
+      <label for="pide">Precio que piden</label>
+      <div class="euro"><input id="pide" type="number" inputmode="decimal" min="1" max="2000" placeholder="Lo leo de la captura"><span>€</span></div>
+    </div>
+    <button class="btn-prim" id="analizar" type="button" disabled>Analizar</button>
+    <div id="resultado" aria-live="polite"></div>
+  </section>
+
+  <section id="v-comparar" class="vista" hidden></section>
+</main>
+
+<footer class="pie">
+  <p>Datos, notas, imágenes y precios de <a href="https://www.padelful.com/es/palas" rel="noopener" target="_blank">Padelful</a>. Lo que no tiene fuente sale como «sin dato».</p>
+  <p><a href="/">edumr.es</a></p>
+</footer>
+
+<script src="/palas/datos.js?v=1" defer></script>
+<script src="/palas/palas.js?v=1" defer></script>
+</body>
+</html>

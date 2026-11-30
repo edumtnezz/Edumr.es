@@ -2,6 +2,7 @@
 // Cada 15 min llama al endpoint que aplica nuestras reglas de limpieza y deja
 // el resultado cacheado en KV, para que la web lo sirva al instante.
 import { avisar, colaPuntos, avisarPuntos } from "./avisos.js";
+import { leerAnuncio, K_TOKEN } from "../../functions/_lib/palas.mjs";
 import { vigilarEstados } from "./estados.js";
 import { publicarPartes } from "./partes.js";
 import { vigilarFotmob } from "./fotmob-estados.js";
@@ -95,7 +96,19 @@ export default {
       } catch (e) {}
     }));
   },
-  async fetch() {
+  async fetch(request, env) {
+    // edumr.es/palas: la Function de Pages pide aquí la lectura de una captura (la clave de Gemini está en este Worker).
+    // Solo con la contraseña compartida en KV (palas:tok:v1), para que nadie más gaste la cuota.
+    const u = new URL(request.url);
+    if (u.pathname === "/palas/analizar" && request.method === "POST") {
+      const tok = env.PORRA && (await env.PORRA.get(K_TOKEN));
+      if (!tok || request.headers.get("x-palas-token") !== tok) return new Response(JSON.stringify({ error: "no" }), { status: 403 });
+      let b = null;
+      try { b = await request.json(); } catch (e) {}
+      let r;
+      try { r = await leerAnuncio(env, fetch, b && b.img); } catch (e) { r = { error: String(e && e.message || e).slice(0, 120) }; }
+      return new Response(JSON.stringify(r), { status: 200, headers: { "content-type": "application/json" } });
+    }
     return new Response("edumr-cron ok", { status: 200, headers: { "content-type": "text/plain" } });
   },
 };

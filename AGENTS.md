@@ -22,6 +22,7 @@ Para ver estilos/posiciones calculadas (depurar huecos, etc.) usar el CDP:
 `node C:\Users\PC\AppData\Local\Temp\opencode\porra\cdp.js "<URL>"` (imprime padding/index del appbar, etc.).
 
 ## Mapa rápido
+- Palas (sección aparte, 30/11/2026): `palas/` + `functions/api/palas/` + `functions/_lib/palas.mjs`. Reglas y datos en CLAUDE.md → «Palas». No toca /futmondo.
 - Web principal: `index.html`, `styles.css`, `script.js`, `theme-init.js`.
 - Juegos (hub): `futmondo/` (hub), `futmondo/quiniela/`, `futmondo/porra/`, `futmondo/lapuja/`.
 - CSS compartido de los juegos: `futmondo/quiniela/quiniela.css`.

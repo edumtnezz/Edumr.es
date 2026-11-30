@@ -10,3 +10,7 @@ id = "4f99553a34954704b9786bbb14ca74c5"
 name = "PUJA"
 class_name = "PujaRoom"
 script_name = "edumr-puja"
+# edumr.es/palas: la Function /api/palas/analizar pide la lectura de capturas al Worker del cron (tiene la clave de Gemini)
+[[services]]
+binding = "CRON"
+service = "edumr-cron"
