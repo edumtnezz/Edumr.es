@@ -5982,7 +5982,8 @@
       try {
         const kk = (jn, h, a) => jn + "|" + teamCanon(h) + "|" + teamCanon(a);
         const seen = new Set();
-        mine.forEach((m) => { const jn = Number(m.aplazado) || m.jn; const k = kk(jn, m.home, m.away); if (seen.has(k)) return; seen.add(k); full.push(Object.assign({}, m, { jn })); });
+        const byK = {};
+        mine.forEach((m) => { const jn = Number(m.aplazado) || m.jn; const k = kk(jn, m.home, m.away); if (seen.has(k)) return; seen.add(k); const o = Object.assign({}, m, { jn }); byK[k] = o; full.push(o); });
         const cal = await pCal;
         if (cal && cal.teams && cal.matches) {
           const wdF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "short" });
@@ -5991,7 +5992,10 @@
           cal.matches.forEach((r) => {
             const h = cal.teams[r[1]], a = cal.teams[r[2]];
             if (!h || !a || (teamCanon(h.n) !== tc && teamCanon(a.n) !== tc)) return;
-            const k = kk(r[0], h.n, a.n); if (seen.has(k)) return; seen.add(k);
+            const k = kk(r[0], h.n, a.n);
+            // Ya está (de la jornada): se le pone la fecha exacta para ordenar (sin hora fijada no se podía ordenar y salía el primero)
+            if (seen.has(k)) { const d0 = Date.parse(r[3]); if (byK[k] && !byK[k].utc && d0) byK[k].utc = d0; return; }
+            seen.add(k);
             const d = new Date(r[3]), ok = !isNaN(d.getTime());
             const tbc = ok && d.getUTCHours() === 0 && d.getUTCMinutes() === 0;
             const sc = r[4];
