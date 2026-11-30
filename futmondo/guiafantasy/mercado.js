@@ -1920,7 +1920,9 @@
       [2, 1].forEach((off) => {
         const t = guess - off * 3600000;
         const parts = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", hourCycle: "h23" }).format(new Date(t));
-        if (parts.indexOf(String(dm[1]).padStart(2, "0") + "/" + String(dm[2]).padStart(2, "0")) === 0 && parts.slice(-5) === String(tm[1]).padStart(2, "0") + ":" + tm[2]) cands.push(t);
+        // es-ES no siempre respeta "2-digit" ("2/12, 19:00"): se compara sin ceros a la izquierda (antes los días 1–9 daban 0)
+        const z = (x) => String(x).replace(/\b0(\d)/g, "$1").replace(/\s+/g, "");
+        if (z(parts) === z(Number(dm[1]) + "/" + Number(dm[2]) + "," + Number(tm[1]) + ":" + tm[2])) cands.push(t);
       });
     });
     cands.sort((a, b) => Math.abs(a - now.getTime()) - Math.abs(b - now.getTime()));
