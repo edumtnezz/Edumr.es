@@ -275,3 +275,8 @@ html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .gm .pr.pend{backgrou
 :is(#inicioTop,#tab-inicio) .ad-h{display:flex;align-items:center;gap:8px;margin:0 0 8px}
 :is(#inicioTop,#tab-inicio) .ad-h b{font-size:14px;font-weight:800;color:var(--tx)}
 :is(#inicioTop,#tab-inicio) .ad-h span{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#b45309;background:#fef3c7;border-radius:999px;padding:2px 8px}
+/* partido sin dato seguro todavía: sin marcador hasta que llega el real */
+:is(#inicioTop,#tab-inicio) .gm .mid .ld{display:block;width:34px;height:10px;margin:4px auto 3px;border-radius:5px;background:var(--line);animation:ini-ld 1.2s ease-in-out infinite}
+:is(#inicioTop,#tab-inicio) .gm .ph{display:block;width:32px;height:32px;border-radius:50%;background:var(--line);flex:none}
+@keyframes ini-ld{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){:is(#inicioTop,#tab-inicio) .gm .mid .ld{animation:none}}

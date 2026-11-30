@@ -19,6 +19,9 @@
       .catch(function () { try { var s = localStorage.getItem(key); if (s) return JSON.parse(s); } catch (e) {} return null; });
   }
 
+  // Datos que el servidor mete en la propia página al abrirla (recién leídos, nunca una copia vieja)
+  var SEED = window.__ini || {};
+  function seed(route) { var v = SEED[route]; delete SEED[route]; return v || null; }
   function cached(route) { try { var v = localStorage.getItem("ini:" + route); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 
   // ---------- mercado (fotos, escudos y cambios de valor) ----------
@@ -80,8 +83,21 @@
       ((d && d.items) || []).forEach(function (i) { m[i.home + "|" + i.away] = i.at || 1; });
       return m;
     };
-    var c0 = cached(r); if (c0) { ptMap = apply(c0); ptOk = true; }
+    var c0 = seed(r); if (c0) { ptMap = apply(c0); ptOk = true; } else { ptMap = {}; }
     get(r).then(function (d) { if (n !== selJ) return; ptMap = apply(d); ptOk = true; if (lastJ) paintJornada(lastJ, lastEst); });
+  }
+  // Partido en juego o que ya debería haber empezado, con un dato que ya no es seguro (al volver a la
+  // app): se pinta sin marcador (u: 1) hasta que llega el real, para no enseñar nunca un resultado pasado.
+  function sinVivo(j) {
+    var now = Date.now();
+    var f = function (m) {
+      var st = m.live && m.live.state, k = kickoff(m);
+      if (st === "live" || (!st && k && k <= now)) { var c = {}; for (var x in m) c[x] = m[x]; c.live = null; c.u = 1; return c; }
+      return m;
+    };
+    var o = {}; for (var x in j) o[x] = j[x];
+    o.matches = j.matches.map(f); if (j.adelantados) o.adelantados = j.adelantados.map(f);
+    return o;
   }
   function paintJornada(j, est) {
     lastJ = j; lastEst = est;
@@ -103,7 +119,7 @@
     todos.forEach(function (m) { var k = kickoff(m); if (k && k > now && !(m.live && m.live.state)) { if (!first || k < first.k) first = { k: k, m: m }; } });
     if (!first) { nx.hidden = true; return; }
     nx.href = "/futmondo/guiafantasy/partido/" + matchSlug(first.m.home, first.m.away) + "?j=" + (first.m.adelantado || j.matchday);
-    var started = j.matches.some(function (m) { var k = kickoff(m); return (m.live && m.live.state) || (k && k < now); });
+    var started = j.matches.some(function (m) { var k = kickoff(m); return m.u || (m.live && m.live.state) || (k && k < now); });
     var wp = whenParts(first.k);
     var team = function (n, c) { return '<span class="nx-t"><img src="' + esc(c) + '" alt=""><b>' + esc(n) + '</b></span>'; };
     nx.innerHTML = '<span class="nx-top">' + (first.m.adelantado ? "Jornada " + first.m.adelantado + " adelantada" : started ? "Próximo partido" : "Empieza la jornada") + '</span>' +
@@ -134,13 +150,17 @@
     if (adBusy[n]) return;
     adBusy[n] = 1;
     var er = "alineaciones-estado?jornada=" + n, pr = "puntos-jornada?jornada=" + n + "&items=1";
-    if (!adEst[n]) adEst[n] = cached(er);
+    if (!adEst[n]) adEst[n] = seed(er);
+    var p0 = seed(pr); if (p0) { var m0 = {}; (p0.items || []).forEach(function (i) { m0[i.home + "|" + i.away] = i.at || 1; }); adPts[n] = m0; adPtOk[n] = true; }
     var again = function () { if (lastJ) paintAdelantados(lastJ); };
     get(er).then(function (d) { if (d) adEst[n] = d; again(); });
     get(pr).then(function (d) { var m = {}; ((d && d.items) || []).forEach(function (i) { m[i.home + "|" + i.away] = i.at || 1; }); adPts[n] = m; adPtOk[n] = !!d; again(); });
   }
   function gmCard(m, jn, pr, ptMap, ptOk) {
       var st = m.live && m.live.state;
+      if (m.u) return '<a class="gm u" href="/futmondo/guiafantasy/partido/' + matchSlug(m.home, m.away) + "?j=" + jn + '"><div class="pr pend"><b>&nbsp;</b></div>' +
+        '<div class="in"><img class="c" src="' + esc(m.homeCrest) + '" alt="' + esc(m.home) + '"><div class="mid"><b>' + esc(m.day) + " " + esc(m.date) + '</b><i class="ld"></i></div>' +
+        '<img class="c" src="' + esc(m.awayCrest) + '" alt="' + esc(m.away) + '"></div></a>';
       var at = st === "final" ? 0 : pr[m.home + "|" + m.away];
       var pt = st === "final" ? ptMap[m.home + "|" + m.away] : 0; // hora a la que se guardaron los puntos (0 = aún sin publicar)
       var tv = (m.tv || []).map(function (t) { return t.logo ? '<img class="tv" src="' + esc(t.logo) + '" alt="' + esc(t.name) + '">' : ""; }).join("");
@@ -152,7 +172,7 @@
       var live = st === "live", conf = !live && at && m.confirmed;
       var pago = pt > 1e9 ? Math.round((Date.now() - pt) / 60000) : -1, pfresh = pago >= 0 && pago < 60;
       return '<a class="gm' + (pt ? " pt" + (pfresh ? " ptn" : "") : "") + (at || live ? " p" : "") + (fresh && !live && !conf ? " new" : "") + (conf ? " cf" : "") + (live ? " en" : "") + '" href="/futmondo/guiafantasy/partido/' + matchSlug(m.home, m.away) + "?j=" + jn + '">' +
-        (live ? '<div class="pr"><b><i class="dot"></i>PARTIDO EN JUEGO</b></div>' : (st === "final" && !pt && ptOk) ? '<div class="pr pend"><b>Pendiente de puntos</b></div>' : pt ? '<div class="pr"><b>' + (pfresh ? '<i class="dot"></i>' : "") + "Puntos actualizados</b>" + (pt > 1e9 ? "<span>" + hm(pt) + "</span>" : "") + "</div>" : at ? '<div class="pr"><b>' + (fresh ? '<i class="dot"></i>' : "") + (m.confirmed ? "Once confirmado" : "Once probable") + "</b>" + (at > 1e9 ? "<span>" + (fresh ? "hace " + Math.max(1, ago) + " min" : hm(at)) + "</span>" : "") + "</div>" : "") +
+        (live ? '<div class="pr"><b><i class="dot"></i>PARTIDO EN JUEGO</b></div>' : (st === "final" && !pt) ? '<div class="pr pend"><b>' + (ptOk ? "Pendiente de puntos" : "&nbsp;") + '</b></div>' : pt ? '<div class="pr"><b>' + (pfresh ? '<i class="dot"></i>' : "") + "Puntos actualizados</b>" + (pt > 1e9 ? "<span>" + hm(pt) + "</span>" : "") + "</div>" : at ? '<div class="pr"><b>' + (fresh ? '<i class="dot"></i>' : "") + (m.confirmed ? "Once confirmado" : "Once probable") + "</b>" + (at > 1e9 ? "<span>" + (fresh ? "hace " + Math.max(1, ago) + " min" : hm(at)) + "</span>" : "") + "</div>" : "") +
         '<div class="in"><img class="c" src="' + esc(m.homeCrest) + '" alt="' + esc(m.home) + '">' +
         '<div class="mid"><b>' + esc(m.day) + " " + esc(m.date) + "</b>" + esc(lab) + sub + "</div>" +
         '<img class="c" src="' + esc(m.awayCrest) + '" alt="' + esc(m.away) + '"></div></a>';
@@ -406,15 +426,41 @@
     paintClubs(); paintMercado();
   });
   var pNews = get("noticias");
-  // Jornada: lo último guardado sale al instante; luego los partidos y, cuando llegan, los onces
+  // Jornada: sin copias guardadas. Los partidos salen con el dato que el servidor mete en la página
+  // al abrirla (recién leído). Si no llegara, huecos del mismo tamaño hasta el dato real; la copia
+  // guardada solo se usa si la API falla (último dato bueno).
   (function () {
-    var cj = cached("jornada");
-    if (cj && cj.matchday) paintJornada(cj, cached("alineaciones-estado?jornada=" + cj.matchday));
-    get("jornada").then(function (jr) {
-      if (!jr) return;
-      var er = "alineaciones-estado?jornada=" + jr.matchday;
-      paintJornada(jr, cached(er));
-      get(er).then(function (est) { paintJornada(jr, est); });
+    var sj = seed("jornada");
+    if (sj && sj.matches && sj.matches.length) paintJornada(sj, seed("alineaciones-estado?jornada=" + sj.matchday));
+    else $("#games").innerHTML = new Array(11).join('<div class="gm u"><div class="pr pend"><b>&nbsp;</b></div><div class="in"><i class="c ph"></i><div class="mid"><i class="ld"></i><i class="ld"></i></div><i class="c ph"></i></div></div>');
+    var firma = sj ? JSON.stringify(sj) : "";
+    function cargar() {
+      return get("jornada").then(function (jr) {
+        if (!jr || !jr.matches) return;
+        if (selJ && curJ && selJ !== curJ) return; // está mirando otra jornada: no se le cambia
+        var er = "alineaciones-estado?jornada=" + jr.matchday, f = JSON.stringify(jr);
+        if (f !== firma) { firma = f; curJ = jr.matchday; paintJornada(jr, lastJ && lastJ.matchday === jr.matchday ? lastEst : null); }
+        return get(er).then(function (est) { if (est && selJ === jr.matchday && lastJ) paintJornada(lastJ, est); });
+      });
+    }
+    if (!sj) cargar();
+    else if (!lastEst) get("alineaciones-estado?jornada=" + sj.matchday).then(function (est) { if (est && selJ === sj.matchday && lastJ) paintJornada(lastJ, est); });
+    // Con un partido a punto de empezar o en juego, el marcador se pone al día solo cada 30 s,
+    // sin recargar la página ni mover nada (solo se repinta si algo ha cambiado).
+    function hayVivo() {
+      var now = Date.now(), ms = lastJ ? (lastJ.matches || []).concat(lastJ.adelantados || []) : [];
+      return ms.some(function (m) {
+        var k = kickoff(m); return (m.live && m.live.state === "live") || (k && k - now < 10 * 60e3 && now - k < 3 * 3600e3 && !(m.live && m.live.state === "final"));
+      });
+    }
+    setInterval(function () { if (!document.hidden && hayVivo()) cargar(); }, 30e3);
+    // Al volver a la app (más de 15 s fuera): los marcadores en juego se quitan al momento
+    // (nunca uno viejo) y se piden de nuevo.
+    var oculto = 0;
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) { oculto = Date.now(); return; }
+      if (oculto && Date.now() - oculto > 15e3 && lastJ && selJ === curJ) { firma = ""; paintJornada(sinVivo(lastJ), lastEst); cargar(); }
+      oculto = 0;
     });
   })();
   pNews.then(function (n) {
