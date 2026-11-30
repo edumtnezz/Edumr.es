@@ -5308,7 +5308,7 @@ async function placeBid(request, env, user) {
 
 const TEAM_RM = 86;
 const TEAM_BARCA = 81;
-const PORRA_FIX_KEY = "porra:fixtures:v3";
+const PORRA_FIX_KEY = "porra:fixtures:v4";
 const PORRA_HIST_KEY = "porra:history";
 const PORRA_FIX_TTL = 30 * 60 * 1000;
 const PRIZE_EXACT = 1000000;
@@ -5345,11 +5345,12 @@ function porraShowUntil(utcDate) {
 async function fetchTeamFixtures(env, teamId) {
   const token = env.FOOTBALL_API_KEY;
   if (!token) return null;
-  const now = Date.now();
-  const fmt = (ms) => new Date(ms).toISOString().slice(0, 10);
-  const nd = new Date(now);
-  const seasonStart = (nd.getUTCMonth() >= 6 ? nd.getUTCFullYear() : nd.getUTCFullYear() - 1) + "-08-01";
-  const url = `https://api.football-data.org/v4/teams/${teamId}/matches?competitions=PD&dateFrom=${seasonStart}&dateTo=${fmt(now + 60 * 86400000)}`;
+  const nd = new Date();
+  const y0 = nd.getUTCMonth() >= 6 ? nd.getUTCFullYear() : nd.getUTCFullYear() - 1;
+  const seasonStart = y0 + "-08-01";
+  // Toda la temporada (hasta el 31/07): la Porra se puede pronosticar por adelantado (pedido de Edu, 30/11/2026).
+  const seasonEnd = (y0 + 1) + "-07-31";
+  const url = `https://api.football-data.org/v4/teams/${teamId}/matches?competitions=PD&dateFrom=${seasonStart}&dateTo=${seasonEnd}`;
   const res = await fetch(url, { headers: { "X-Auth-Token": token } });
   if (!res.ok) return null;
   const j = await res.json();
@@ -5477,7 +5478,7 @@ async function getPorraState(env, user, jornadaReq) {
       status: f.status,
       result: f.result,
       started,
-      locked: !!(currentJornada && f.matchday && f.matchday > currentJornada),
+      locked: false, // se puede pronosticar cualquier jornada por adelantado; solo se cierra al empezar el partido
       entries,
       my: my ? { home: my.home, away: my.away } : null,
     });
@@ -5512,15 +5513,14 @@ async function savePorraPred(request, env, user) {
   const items = await getPorraFixtures(env);
   const f = [].concat((items.lists && items.lists.rm) || [], (items.lists && items.lists.barca) || []).find((x) => x && x.matchId === matchId);
   if (!f) return json({ error: "Partido no valido." }, 400);
-  const curMds = [items.rm, items.barca].filter(Boolean).map((x) => x.matchday).filter(Boolean);
-  const curJ = curMds.length ? Math.min(...curMds) : null;
-  if (curJ && f.matchday && f.matchday > curJ) return json({ error: "Esa jornada aún está bloqueada: solo se puede pronosticar la jornada actual." }, 403);
   const started = Date.now() >= new Date(f.utcDate).getTime() || !["SCHEDULED", "TIMED"].includes(f.status);
   if (started) return json({ error: "El partido ya ha empezado." }, 403);
   const key = `porra:pred:${matchId}`;
   const preds = (await env.PORRA.get(key, "json")) || {};
   preds[user.key] = { name: user.name, home, away, updatedAt: new Date().toISOString() };
-  await env.PORRA.put(key, JSON.stringify(preds), { expirationTtl: 60 * 24 * 3600 });
+  // Se guarda hasta 60 días después del partido (un pronóstico hecho meses antes no puede caducar antes de jugarse).
+  const hastaPartido = Math.max(0, Math.ceil((new Date(f.utcDate).getTime() - Date.now()) / 1000));
+  await env.PORRA.put(key, JSON.stringify(preds), { expirationTtl: hastaPartido + 60 * 24 * 3600 });
   return json({ ok: true, state: await getPorraState(env, user, body.jornada) });
 }
 

@@ -274,7 +274,7 @@ function updateCountdown() {
   if (!state.openCount || state.openCount === 0 || !state.nextMatch) {
     box.classList.add("closed");
     timer.textContent = "CERRADA";
-    info.textContent = "Todos los partidos de esta jornada ya han empezado.";
+    info.textContent = state.matchday && state.matchday < 38 ? "Ya puedes hacer la jornada " + (state.matchday + 1) + " (flecha ›)." : "Todos los partidos de esta jornada ya han empezado.";
     return;
   }
 
@@ -972,7 +972,8 @@ function renderJornadaBar() {
   const isPast = currentJornada !== null && state.matchday < currentJornada;
   const note = $("jNote");
   if (note) note.classList.toggle("hidden", !isPast);
-  jornadaChips(state.matchday, 1, currentJornada || state.matchday, (n) => { viewJornada = n; refresh(); });
+  // Se puede ir a cualquier jornada (también futuras) y pronosticar por adelantado; cada partido se cierra al empezar.
+  jornadaChips(state.matchday, 1, 38, (n) => { viewJornada = n; refresh(); });
 }
 
 function updateCtas() {
