@@ -49,3 +49,8 @@
 .hx-why .ok { color: #22c55e; } .hx-why .mid { color: #f59e0b; } .hx-why .ko { color: #ef4444; }
 .pp-note { display: flex; align-items: center; gap: 6px; }
 @media (max-width: 380px) { .pc3-mid { min-width: 88px; } .pc3-pred input { width: 42px; } }
+
+/* Autoguardado y partidos adelantados (30/11/2026) */
+.pc3 .pc-auto { min-height: 18px; margin: 8px 0 0; text-align: center; font-size: 13px; color: var(--muted, #6b7280); }
+.pc3 .pc-auto.ok { color: #16a34a; }
+.adel-head { margin: 18px 2px 8px; font-size: 14px; font-weight: 700; color: var(--muted, #6b7280); }

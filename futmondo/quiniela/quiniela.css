@@ -1833,3 +1833,6 @@ body { overflow-x: clip; overscroll-behavior-x: none; max-width: 100%; }
 .bq-oth.me:not(.ok):not(.ko) { background: rgba(34,197,94,.16); border-color: rgba(34,197,94,.6); }
 .bq-oth.ot:not(.ok):not(.ko) { background: rgba(37,99,235,.12); border-color: rgba(37,99,235,.45); }
 .bq-oth.me { border-width: 2px; font-weight: 700; }
+
+/* Partidos adelantados dentro de la jornada actual (30/11/2026) */
+.adel-head { font-weight: 800; }

@@ -5447,6 +5447,33 @@ async function archivePorra(env, past) {
   return hist;
 }
 
+// Partidos adelantados (jornada posterior jugada antes). Salen de getAplazados().adelantados.
+function mismoClub(a, b) {
+  const n = (x) => stripAccents(String(x || "").toLowerCase()).replace(/\b(fc|cf|rc|ud|sd|cd|rcd|ca|real|club|de|la|el)\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim().replace(/^barca$/, "barcelona");
+  const x = n(a), y = n(b);
+  if (!x || !y) return false;
+  return x === y || x.includes(y) || y.includes(x) || x.split(" ")[0] === y.split(" ")[0];
+}
+async function adelantadosLista(env, curMd) {
+  const ap = await getAplazados(env);
+  return ((ap && ap.adelantados) || []).filter((x) => x && Number(x.matchday) > Number(curMd || 0) && Date.parse(x.utcDate) > Date.now() - 6 * 3600 * 1000);
+}
+async function adelantadosQuiniela(env, user, curMd) {
+  const lista = await adelantadosLista(env, curMd);
+  const out = [];
+  for (const md of [...new Set(lista.map((x) => Number(x.matchday)))]) {
+    const st = await buildState(env, String(md), user);
+    const ms = (st.matches || []).filter((m) => lista.some((x) => Number(x.matchday) === md && mismoClub(x.home, m.home) && mismoClub(x.away, m.away)));
+    if (!ms.length) continue;
+    const ids = new Set(ms.map((m) => String(m.id)));
+    const myPicks = {};
+    Object.entries(st.myPicks || {}).forEach(([k, v]) => { if (ids.has(String(k))) myPicks[k] = v; });
+    const participants = (st.participants || []).map((p) => ({ name: p.name, picks: Object.fromEntries(Object.entries(p.picks || {}).filter(([k]) => ids.has(String(k)))) }));
+    out.push({ matchday: md, matches: ms, myPicks, participants });
+  }
+  return out;
+}
+
 async function getPorraState(env, user, jornadaReq) {
   const items = await getPorraFixtures(env);
   const now = Date.now();
@@ -5505,7 +5532,25 @@ async function getPorraState(env, user, jornadaReq) {
   [].concat(lists.rm || [], lists.barca || []).forEach((f) => { if (f.matchId) crOf[f.matchId] = f; });
   history = (history || []).map((h) => ({ ...h, matchday: h.matchday || mdOf[h.matchId] || null, homeCrest: h.homeCrest || (crOf[h.matchId] || {}).homeCrest || "", awayCrest: h.awayCrest || (crOf[h.matchId] || {}).awayCrest || "" }))
     .sort((a, b) => (b.matchday || 0) - (a.matchday || 0) || new Date(b.utcDate || 0) - new Date(a.utcDate || 0));
-  return { user: user ? { name: user.name } : null, matches, history, jornada, currentJornada, minJornada, maxJornada };
+  // Partidos de Madrid/Barça adelantados de una jornada posterior: se piden desde la jornada actual (sin ir a la J23)
+  let adelantadas = [];
+  try {
+    if (!jornadaReq || Number(jornadaReq) === currentJornada) {
+      const lista = await adelantadosLista(env, currentJornada);
+      const todos = [].concat(lists.rm || [], lists.barca || []);
+      const vistos = new Set(matches.map((m) => m.matchId));
+      for (const f of todos) {
+        if (!f || vistos.has(f.matchId) || !lista.some((x) => Number(x.matchday) === Number(f.matchday) && mismoClub(x.home, f.home) && mismoClub(x.away, f.away))) continue;
+        vistos.add(f.matchId);
+        const preds = (await env.PORRA.get(`porra:pred:${f.matchId}`, "json")) || {};
+        const my = user ? preds[user.key] : null;
+        const started = Date.now() >= new Date(f.utcDate).getTime() || !["SCHEDULED", "TIMED"].includes(f.status);
+        adelantadas.push({ key: "adel", label: f.home, matchId: f.matchId, matchday: f.matchday || null, home: f.home, away: f.away, homeCrest: f.homeCrest, awayCrest: f.awayCrest, utcDate: f.utcDate, competition: f.competition, status: f.status, result: f.result, started, locked: false, adelantado: true, entries: porraBuildEntries(preds, f), my: my ? { home: my.home, away: my.away } : null });
+      }
+      adelantadas.sort((x, y) => new Date(x.utcDate) - new Date(y.utcDate));
+    }
+  } catch (e) { adelantadas = []; }
+  return { user: user ? { name: user.name } : null, matches, adelantadas, history, jornada, currentJornada, minJornada, maxJornada };
 }
 
 async function savePorraPred(request, env, user) {
@@ -5691,16 +5736,8 @@ async function handlePrediccion(request, env, user) {
     clean[id] = pick;
   }
 
-  const missing = openMatches.filter((m) => !clean[m.id]);
-  if (missing.length) {
-    return json(
-      {
-        error: `Te falta elegir ${missing.length} partido(s) por jugar.`,
-        missing: missing.map((m) => m.id),
-      },
-      400
-    );
-  }
+  // Autoguardado (30/11/2026): cada pronóstico se guarda al tocarlo, sin botón; se puede guardar a medias.
+  if (!Object.keys(clean).length) return json({ error: "Ese partido ya ha empezado." }, 403);
 
   const preds = await getPredictions(env, jornada.matchday);
   const existing = (preds[user.key] && preds[user.key].picks) || {};
@@ -5980,6 +6017,13 @@ async function handleGet({ request, env: env0, params }) {
   if (path === "estado" || path === "") {
     const reqJornada = url.searchParams.get("jornada");
     const state = await buildState(env, reqJornada, user);
+    // Partidos adelantados de una jornada posterior (p. ej. J23 el 2/12): se enseñan dentro de la jornada actual para no tener que ir a ella.
+    try {
+      if (!reqJornada || Number(reqJornada) === state.matchday) {
+        const ad = await adelantadosQuiniela(env, user, state.matchday);
+        if (ad.length) state.adelantadas = ad;
+      }
+    } catch (e) {}
     return json(state);
   }
   if (path === "global") {

@@ -151,10 +151,12 @@ function renderMatch(panel, m) {
   } else if (m.started) {
     const l = el("div", "pc3-note"); l.innerHTML = ico("lock") + "<span>" + (m.result ? "Cerrado · ya jugado" : "Cerrado · en juego") + "</span>"; card.appendChild(l);
   } else {
-    const save = el("button", "btn-primary pc-save", m.my ? "Actualizar pronóstico" : "Guardar pronóstico");
-    save.addEventListener("click", () => guardar(m));
-    card.appendChild(save);
+    // Sin botón (30/11/2026): se guarda solo al tener los dos goles puestos
     const err = el("p", "error"); err.id = "poErr" + m.matchId; card.appendChild(err);
+    const hiI = card.querySelector("#poH" + m.matchId), loI = card.querySelector("#poA" + m.matchId);
+    let t = null;
+    const auto = () => { clearTimeout(t); if (hiI.value === "" || loI.value === "") return; err.className = "pc-auto"; err.textContent = "Guardando…"; t = setTimeout(() => guardar(m), 700); };
+    if (hiI && loI) { hiI.addEventListener("input", auto); loI.addEventListener("input", auto); hiI.addEventListener("blur", () => { if (hiI.value !== hiI.dataset.saved || loI.value !== loI.dataset.saved) { clearTimeout(t); auto(); } }); loI.addEventListener("blur", () => { if (hiI.value !== hiI.dataset.saved || loI.value !== loI.dataset.saved) { clearTimeout(t); auto(); } }); }
   }
 
   const list = el("div", "pe3-list");
@@ -241,12 +243,19 @@ function render() {
   renderUserBox();
 
   renderJornadaBar();
-  if (!state.matches.length) {
+  const adel = state.adelantadas || [];
+  if (!state.matches.length && !adel.length) {
     panel.appendChild(el("p", "muted", state.jornada ? "Esta jornada no tiene partido de Madrid ni Barça en LaLiga (o está aplazado)." : ""));
     return;
   }
   if (!state.user && auth) renderLogin(auth);
+  if (!state.matches.length) panel.appendChild(el("p", "muted", "Esta jornada no tiene partido de Madrid ni Barça en LaLiga (o está aplazado)."));
   state.matches.forEach((m) => renderMatch(panel, m));
+  // Partidos adelantados de una jornada posterior (p. ej. J23 el 2/12): aquí mismo, sin ir a esa jornada
+  adel.forEach((m) => {
+    if (m === adel[0] || m.matchday !== adel[adel.indexOf(m) - 1].matchday) panel.appendChild(el("h3", "adel-head", "Jornada " + m.matchday + " · adelantada"));
+    renderMatch(panel, m);
+  });
 
   renderParts();
   renderHistory();
@@ -391,8 +400,7 @@ async function guardar(m) {
   const err = $("poErr" + m.matchId);
   const h = $("poH" + m.matchId);
   const a = $("poA" + m.matchId);
-  if (err) err.textContent = "";
-  if (h.value === "" || a.value === "") { if (err) err.textContent = "Pon el marcador."; return; }
+  if (h.value === "" || a.value === "") return;
   try {
     const res = await fetch(API + "/porra/predecir", {
       method: "POST",
@@ -401,9 +409,10 @@ async function guardar(m) {
     });
     const d = await res.json();
     if (!res.ok) throw new Error(d.error || "Error");
-    state = d.state;
-    render();
-  } catch (e) { if (err) err.textContent = e.message; }
+    // Sin repintar (así no se pierde el foco ni hay saltos): solo se apunta que está guardado
+    h.dataset.saved = h.value; a.dataset.saved = a.value;
+    if (err) { err.className = "pc-auto ok"; err.textContent = "Guardado ✔"; }
+  } catch (e) { if (err) { err.className = "error"; err.textContent = e.message; } }
 }
 
 let lastSig = "";

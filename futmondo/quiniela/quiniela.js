@@ -331,9 +331,20 @@ function renderHeader() {
 function renderMatches() {
   const list = $("matchList");
   list.innerHTML = "";
-  const locked = state.locked;
+  renderRows(list, state.matches);
+  // Partidos adelantados de una jornada posterior (p. ej. J23 el 2/12): aquí mismo, sin ir a esa jornada
+  (state.adelantadas || []).forEach((a) => {
+    const h = document.createElement("div");
+    h.className = "day-head adel-head";
+    h.textContent = "Jornada " + a.matchday + " · adelantada";
+    list.appendChild(h);
+    renderRows(list, a.matches, a.participants);
+  });
+  renderPicksFooter();
+}
 
-  const matches = state.matches.slice();
+function renderRows(list, matches0, parts) {
+  const matches = matches0.slice();
   matches.sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate));
 
   let lastDay = null;
@@ -422,7 +433,7 @@ function renderMatches() {
     const h2box = mk("div", "bq-h2h");
     more.appendChild(h2box);
     if (h2hCache[m.id]) drawH2h(h2box, h2hCache[m.id]);
-    const others = (state.participants || []).filter((p) => p.picks && p.picks[m.id]);
+    const others = (parts || state.participants || []).filter((p) => p.picks && p.picks[m.id]);
     if (others.length) {
       const ow = mk("div", "bq-others");
       others.forEach((p) => {
@@ -446,13 +457,14 @@ function renderMatches() {
     row.appendChild(main);
     list.appendChild(row);
   });
+}
 
-  // Cabecera / botones
+function renderPicksFooter() {
+  // Cabecera: sin botón Guardar, cada pronóstico se guarda solo al tocarlo
   const hasPred = state.hasPrediction;
-  const openCount = state.openCount || 0;
+  const openCount = (state.openCount || 0) + (state.adelantadas || []).reduce((n, a) => n + a.matches.filter((m) => !m.started).length, 0);
   const canEdit = openCount > 0;
-  $("saveBtn").classList.toggle("hidden", !canEdit);
-  $("saveBtn").disabled = false;
+  $("saveBtn").classList.add("hidden");
 
   if (!canEdit) {
     $("picksHint").textContent = hasPred ? "" : "No registraste pronóstico en esta jornada.";
@@ -460,14 +472,68 @@ function renderMatches() {
   } else {
     $("picksHint").hidden = false;
     $("picksHint").textContent = hasPred
-      ? "Puedes cambiar los partidos que aún no han empezado y volver a guardar."
-      : "Elige 1, X o 2 en los partidos que aún no han empezado. Pulsa Guardar al terminar.";
+      ? "Puedes cambiar los partidos que aún no han empezado. Se guarda solo."
+      : "Elige 1, X o 2 en los partidos que aún no han empezado. Se guarda solo.";
+  }
+}
+
+function findMatch(matchId) {
+  let mm = state.matches.find((x) => x.id === matchId);
+  if (mm) return { m: mm, jornada: state.matchday, adel: null };
+  for (const a of state.adelantadas || []) {
+    mm = a.matches.find((x) => x.id === matchId);
+    if (mm) return { m: mm, jornada: a.matchday, adel: a };
+  }
+  return null;
+}
+
+let autoTimer = null, autoBusy = false, autoAgain = false;
+function showSaveMsg(text, cls) {
+  const msg = $("saveMsg");
+  if (!msg) return;
+  msg.className = "save-msg" + (cls ? " " + cls : "");
+  msg.textContent = text;
+}
+function autoSave() {
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(doAutoSave, 350);
+}
+async function doAutoSave() {
+  if (autoBusy) { autoAgain = true; return; }
+  autoBusy = true;
+  try {
+    // Un envío por jornada (la actual y las adelantadas), solo con partidos que aún no han empezado
+    const groups = [{ jornada: state.matchday, ms: state.matches, adel: null }].concat((state.adelantadas || []).map((a) => ({ jornada: a.matchday, ms: a.matches, adel: a })));
+    for (const g of groups) {
+      const sub = {};
+      g.ms.forEach((m) => { if (!m.started && picks[m.id]) sub[m.id] = picks[m.id]; });
+      if (!Object.keys(sub).length) continue;
+      const res = await fetch(API + "/prediccion", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jornada: g.jornada, picks: sub }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "No se pudo guardar");
+      // Se anota lo guardado sin repintar (así no hay saltos en pantalla)
+      const mine = (data.state && data.state.myPicks) || sub;
+      Object.assign(g.adel ? g.adel.myPicks : state.myPicks, mine);
+      if (!g.adel) state.hasPrediction = true;
+    }
+    picksDirty = false;
+    showSaveMsg("Guardado ✔", "ok");
+  } catch (e) {
+    showSaveMsg(e.message + " · Vuelve a tocar para reintentar.", "err");
+  } finally {
+    autoBusy = false;
+    if (autoAgain) { autoAgain = false; autoSave(); }
   }
 }
 
 function selectPick(matchId, opt) {
   if (!editing) return;
-  const mm = state.matches.find((x) => x.id === matchId);
+  const f = findMatch(matchId);
+  const mm = f && f.m;
   if (mm && mm.started) return;
   picks[matchId] = opt;
   picksDirty = true;
@@ -476,7 +542,8 @@ function selectPick(matchId, opt) {
   document.querySelectorAll(`.bq-pick[data-match="${matchId}"]`).forEach((b) => {
     b.classList.toggle("selected", b.dataset.pick === opt);
   });
-  $("saveMsg").textContent = "";
+  showSaveMsg("Guardando…", "");
+  autoSave();
 }
 
 function renderRanking() {
@@ -1038,8 +1105,9 @@ async function refresh(auto) {
     if (!picksDirty) {
       picks = {};
       Object.entries(state.myPicks || {}).forEach(([k, v]) => (picks[k] = v));
+      (state.adelantadas || []).forEach((a) => Object.entries(a.myPicks || {}).forEach(([k, v]) => (picks[k] = v)));
     }
-    if (state.openCount > 0) editing = true;
+    if (state.openCount > 0 || (state.adelantadas || []).some((a) => a.matches.some((m) => !m.started))) editing = true;
     renderAll();
     updateCountdown();
     // Vuelves de la ficha de un club: misma pestaña y misma altura que dejaste
@@ -1202,7 +1270,7 @@ document.querySelectorAll(".tab").forEach((t) => {
 /* El cambio de pestaña deslizando con el dedo se quitó: en móvil daba
    saltos sin querer al hacer scroll. Las pestañas se cambian con su botón. */
 
-$("saveBtn").addEventListener("click", save);
+$("saveBtn").addEventListener("click", () => { clearTimeout(autoTimer); doAutoSave(); });
 
 $("themeToggle").addEventListener("click", () => {
   const isLight = document.documentElement.getAttribute("data-theme") === "light";
