@@ -270,3 +270,7 @@ html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .gm.pt.ptn .pr{backgr
 
 :is(#inicioTop,#tab-inicio) .gm .pr.pend{background:#f1f5f9;color:#64748b}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .gm .pr.pend{background:#1e293b;color:#94a3b8}
+/* partido sin dato fresco aún (copia vieja): sin marcador hasta que llega el real */
+:is(#inicioTop,#tab-inicio) .gm .mid .ld{display:block;width:34px;height:10px;margin:4px auto 3px;border-radius:5px;background:var(--line);animation:ini-ld 1.2s ease-in-out infinite}
+@keyframes ini-ld{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){:is(#inicioTop,#tab-inicio) .gm .mid .ld{animation:none}}
