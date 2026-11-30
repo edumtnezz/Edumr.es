@@ -1,9 +1,11 @@
 import re,json,sys,time,html,urllib.request,os
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import bal
 UA="edumr.es/palas (comparador personal; https://edumr.es)"
 def get(u):
     r=urllib.request.Request(u,headers={"user-agent":UA,"accept-language":"es"})
     return urllib.request.urlopen(r,timeout=30).read().decode('utf-8','replace')
-def txt(s): return html.unescape(re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',s))).replace('\u00ad','').strip()
+def txt(s): return html.unescape(re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',s))).strip()
 def parse(slug,s):
     o={"id":slug,"url":"https://www.padelful.com/es/palas/"+slug}
     m=re.search(r'<h1[^>]*>(.*?)</h1>',s,re.S); o["nombre"]=txt(m.group(1)) if m else None
@@ -30,6 +32,13 @@ def parse(slug,s):
     o["img"]=("https://www.padelful.com/images/rackets/variants/"+slug+"-512.webp") if ("/images/rackets/variants/"+slug+"-512.webp") in s else None
     if not o["img"]:
         m=re.search(r'"image":\["(/images/rackets/[^"]+)"',s); o["img"]=("https://www.padelful.com"+m.group(1)) if m else None
+    tiendas=[]
+    for m in re.finditer(r'data-racket-field="price"[^>]*>\s*<div[^>]*><img alt="([^"]+)"(.*?)</a>',s,re.S):
+        pm=re.findall(r'€\s*([\d.,]+)',re.sub(r'<[^>]+>',' ',m.group(2)))
+        if pm: tiendas.append([html.unescape(m.group(1)),float(pm[-1].replace('.','').replace(',','.'))])
+    o["tiendas"]=tiendas
+    bn,bt=bal.balance(s)
+    if bn: o["bal"]=bn; o["bal_txt"]=bt["t"]; o["bal_frase"]=bt["frase"]
     return o
 if __name__=="__main__":
     slugs=[l.strip() for l in open(sys.argv[1]) if l.strip()]

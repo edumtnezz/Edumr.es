@@ -1,32 +1,48 @@
-/* Palas · edumr.es — catálogo, ficha, analizador de anuncios y comparador.
-   Datos: window.PALAS (padel/datos.js, sacado de Padelful). Nada se inventa: sin dato = «sin dato». */
+/* Pádel · edumr.es — catálogo, listas, ficha, analizador de anuncios y comparador.
+   Datos: window.PALAS (padel/datos.js: Padelful, Padel Market y PadelPROShop). Nada se inventa: sin dato = «sin dato». */
 (function () {
   "use strict";
-  var D = window.PALAS || { list: [] };
+  var D = window.PALAS || { list: [], listas: [] };
   var L = D.list || [];
+  var LISTAS = D.listas || [];
   var BY = {};
   L.forEach(function (p) { BY[p.i] = p; });
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
-  var eur = function (n) { return n == null ? "" : (Math.round(n) === n ? n : n.toFixed(2).replace(".", ",")) + " €"; };
+  var eur = function (n) { return n == null ? "" : (Math.round(n) === n ? String(n) : n.toFixed(2).replace(".", ",")) + " €"; };
   var norm = function (s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim(); };
   var store = {
     get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
 
-  /* ---------- Iconos ---------- */
-  var FORMAS = { "Redonda": "M12 3c4.6 0 7 3.3 7 7.4 0 4.5-3 8-7 8.6-4-.6-7-4.1-7-8.6C5 6.3 7.4 3 12 3Z", "Lágrima": "M12 3c4 0 6.2 3.4 5.4 8-.6 3.3-2.7 6-4.2 8h-2.4c-1.5-2-3.6-4.7-4.2-8C5.8 6.4 8 3 12 3Z", "Diamante": "M12 2.6 18.6 10l-3.6 9h-6L5.4 10Z" };
-  function icoForma(f) {
-    var d = FORMAS[f]; if (!d) return "";
-    return '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="' + d + '"/><path d="M10.6 19h2.8v8.4h-2.8z"/></svg>';
+  /* ---------- Iconos (dibujados a mano: cabeza, puente y mango) ---------- */
+  var CAB = {
+    "Redonda": "M20 3c9.4 0 16 6.6 16 16.2 0 9.4-5.6 17-12.2 21.3h-7.6C9.6 36.2 4 28.6 4 19.2 4 9.6 10.6 3 20 3Z",
+    "Lágrima": "M20 2.5c9 0 15.3 6.4 15.3 15.2 0 9.8-5.6 17.4-11.6 22.8h-7.4C10.3 35.1 4.7 27.5 4.7 17.7 4.7 8.9 11 2.5 20 2.5Z",
+    "Diamante": "M20 2.5c6.3 0 11.3 2.6 13.8 6.5l2.3 9.6c-1.6 8.2-6.6 15.6-12.4 21.9h-7.4C10.5 34.2 5.5 26.8 3.9 18.6L6.2 9C8.7 5.1 13.7 2.5 20 2.5Z",
+    "Híbrida": "M20 2.5c8.4 0 14.9 5.4 15.6 13.6.6 10-5.4 18.4-11.8 24.4h-7.6C9.8 34.5 3.8 26.1 4.4 16.1 5.1 7.9 11.6 2.5 20 2.5Z"
+  };
+  function agujeros() {
+    var h = "";
+    [[14, 12], [20, 10], [26, 12], [12, 18], [18, 17], [22, 17], [28, 18], [15, 24], [20, 23], [25, 24], [20, 29]].forEach(function (c) { h += '<circle cx="' + c[0] + '" cy="' + c[1] + '" r="1.25"/>'; });
+    return h;
   }
-  var SIL = '<svg class="sil" viewBox="0 0 24 30" aria-hidden="true"><path d="' + FORMAS["Lágrima"] + '"/><path d="M10.6 19h2.8v8.4h-2.8z"/></svg>';
+  function icoForma(f, cls) {
+    var d = CAB[f]; if (!d) return "";
+    return '<svg class="ico-f ' + (cls || "") + '" viewBox="0 0 40 64" aria-hidden="true"><path class="cab" d="' + d + '"/><path class="puente" d="M16.2 40.5 20 34.6l3.8 5.9"/><rect class="mango" x="16.6" y="40.5" width="6.8" height="20.5" rx="2.4"/><g class="ag">' + agujeros() + "</g></svg>";
+  }
+  var SIL = '<span class="sil">' + icoForma("Lágrima") + "</span>";
   var I_MAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   var I_OK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
   var I_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   var I_ATRAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
-  var I_CMP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4v16M16 4v16M3 8h5M16 16h5"/></svg>';
+  var I_IR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+  var I_EXT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
+  var I_CMP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2"/></svg>';
+  var I_OKC = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.7L16 9.6"/></svg>';
+  var I_AV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.2M12 16.8v.2"/></svg>';
+  var I_MED = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>';
 
   function img(p, size) {
     if (!p || !p.img) return null;
@@ -35,62 +51,116 @@
   }
   function foto(p, size, cls) {
     var u = img(p, size);
-    return u ? '<img' + (cls ? ' class="' + cls + '"' : "") + ' src="' + esc(u) + '" alt="' + esc(p.n) + '" loading="lazy" decoding="async">' : SIL;
+    return u ? '<img' + (cls ? ' class="' + cls + '"' : "") + ' src="' + esc(u) + '" alt="' + esc(p.n) + '"' + (size >= 512 ? "" : ' loading="lazy"') + ' decoding="async">' : SIL;
   }
-  // Una imagen que no carga se cambia por la silueta (sin atributos onerror: la CSP no los permite)
   document.addEventListener("error", function (e) {
     var t = e.target;
-    if (t && t.tagName === "IMG" && !t.dataset.f && t.id !== "prev") { t.dataset.f = 1; var s = document.createElement("span"); s.innerHTML = SIL; t.replaceWith(s.firstChild); }
+    if (t && t.tagName === "IMG" && !t.dataset.f && t.id !== "prev") {
+      t.dataset.f = 1;
+      if (t.closest(".gal-pista")) { var sl = t.closest(".gal-foto"); if (sl) sl.remove(); return; }
+      var s = document.createElement("span"); s.innerHTML = SIL; t.replaceWith(s.firstChild);
+    }
   }, true);
-
-  // La CSP del sitio no permite atributos style: los anchos de las barras se ponen desde JS
+  // La CSP del sitio no permite atributos style: los anchos se ponen desde JS
   function anchos(root) { (root || document).querySelectorAll("[data-w]").forEach(function (b) { b.style.width = Math.max(0, Math.min(100, +b.dataset.w)) + "%"; }); }
 
-  /* ---------- Reglas a la vista (siempre con dato real detrás) ---------- */
-  var TACTOS = ["Blando", "Medio-Blando", "Medio", "Medio-Duro", "Duro"];
-  function gama(p) {
-    if (p.p == null) return null;
-    return p.p >= 250 ? "Alta" : p.p >= 150 ? "Media" : "De iniciación";
+  /* ---------- Cómo juega: cada nota comparada con todo el catálogo ---------- */
+  var ATR = ["Potencia", "Control", "Salida de bola", "Manejo", "Punto dulce"];
+  var ORDEN = ATR.map(function (_, i) { return L.map(function (p) { return p.r && p.r[i]; }).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }); });
+  var ORDEN_S = L.map(function (p) { return p.s; }).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; });
+  function pct(arr, v) { if (v == null || !arr.length) return null; var n = 0; while (n < arr.length && arr[n] < v) n++; return n / arr.length; }
+  var NIV = ["Muy baja", "Baja", "Media", "Alta", "Muy alta"];
+  function nivel(q) { return q == null ? null : q >= 0.8 ? 4 : q >= 0.6 ? 3 : q >= 0.4 ? 2 : q >= 0.2 ? 1 : 0; }
+  function valoracion(p) {
+    var q = pct(ORDEN_S, p.s); if (q == null) return null;
+    if (q >= 0.9) return { t: "Excelente", d: "entre el 10 % mejor valorado", c: "top" };
+    if (q >= 0.75) return { t: "Muy buena", d: "entre el 25 % mejor valorado", c: "bien" };
+    if (q >= 0.4) return { t: "Buena", d: "en la media", c: "" };
+    return { t: "Normal", d: "por debajo de la media", c: "" };
   }
-  // Guía de Padelful sobre epicondilitis: diamante duro y balance alto es lo menos recomendable; redonda o lágrima con tacto blando, lo más amable.
+
+  /* ---------- Codo y muñeca: qué tiene la pala que carga o cuida el brazo ---------- */
   function codo(p) {
-    var duro = p.t === "Duro" || p.t === "Medio-Duro", blando = p.t === "Blando" || p.t === "Medio-Blando";
-    if (!p.t || !p.f) return null;
-    if (p.f === "Diamante" && duro) return { c: "mal", t: p.bn === "Alto" ? "Exigente: diamante, dura y balance alto" : "Exigente: diamante y dura" };
-    if ((p.f === "Redonda" || p.f === "Lágrima") && blando) return { c: "ok", t: "Amable: " + p.f.toLowerCase() + " y tacto " + p.t.toLowerCase() };
-    return { c: "", t: "Normal" };
+    var f = [], malos = 0, buenos = 0;
+    if (p.f) {
+      if (p.f === "Diamante") { f.push({ c: "av", t: "Forma de diamante", d: "punto dulce arriba y pequeño: los golpes descentrados vibran más" }); malos++; }
+      else if (p.f === "Redonda") { f.push({ c: "ok", t: "Forma redonda", d: "punto dulce grande y centrado: perdona los fallos" }); buenos++; }
+      else { f.push({ c: "md", t: "Forma de " + p.f.toLowerCase(), d: "punto dulce algo alto, intermedio" }); }
+    }
+    if (p.t) {
+      if (/Duro/.test(p.t)) { f.push({ c: "av", t: "Tacto " + p.t.toLowerCase(), d: "goma dura: transmite más vibración al brazo" }); malos++; }
+      else if (/Blando/.test(p.t)) { f.push({ c: "ok", t: "Tacto " + p.t.toLowerCase(), d: "goma blanda: absorbe la vibración" }); buenos++; }
+      else f.push({ c: "md", t: "Tacto medio", d: "ni absorbe ni castiga especialmente" });
+    }
+    if (p.bn) {
+      var hab = p.bh ? " (lo habitual en su forma)" : "";
+      if (p.bn === "Alto") { f.push({ c: "av", t: "Balance alto" + hab, d: "peso en la cabeza: más palanca sobre codo y muñeca" }); malos++; }
+      else if (p.bn === "Bajo") { f.push({ c: "ok", t: "Balance bajo" + hab, d: "peso cerca del mango: menos carga" }); buenos++; }
+      else f.push({ c: "md", t: "Balance medio" + hab, d: "carga intermedia" });
+    }
+    var g = parseInt(String(p.w || "").match(/\d{3}/), 10), gM = parseInt((String(p.w || "").match(/\d{3}/g) || [])[1], 10) || g;
+    if (g) {
+      if (gM > 375) { f.push({ c: "av", t: "Pesada (" + p.w + ")", d: "más inercia en cada golpe" }); malos++; }
+      else if (gM < 350) { f.push({ c: "md", t: "Ligera (" + p.w + ")", d: "fácil de mover, pero absorbe menos el impacto" }); }
+      else f.push({ c: "ok", t: "Peso normal (" + p.w + ")", d: "ni ligera ni pesada" });
+    }
+    if (!f.length) return null;
+    var tit = malos >= 2 ? { t: "Exigente con el brazo", c: "mal" } : buenos >= 2 && malos === 0 ? { t: "Amable con el brazo", c: "ok" } : { t: "Carga media para el brazo", c: "md" };
+    return { tit: tit, f: f };
   }
-  var GUIA_CODO = "https://www.padelful.com/es/palas-padel-epicondilitis";
   function veredictoPrecio(pide, p) {
     if (!pide || !p || p.h == null) return null;
     var r = pide / p.h;
     return { r: r, nivel: r <= 0.75 ? 0 : r <= 1 ? 1 : 2, pct: Math.round((1 - r) * 100) };
   }
+  function busqueda(p) { return (p.m + " " + (p.mo || p.n)).replace(/\s+-\s+/g, " ").replace(/\b(Ale Gal[aá]n|Agust[ií]n Tapia)\b/g, "").replace(/\s+/g, " ").trim(); }
+  var TIENDAS_ES = [
+    ["Padel Nuestro", "https://www.padelnuestro.com/catalogsearch/result/?q="],
+    ["PadelPROShop", "https://padelproshop.com/search?q="],
+    ["Padel Market", "https://padelmarket.com/search?q="],
+    ["Zona de Padel", "https://www.zonadepadel.es/buscar?search_query="],
+    ["Decathlon", "https://www.decathlon.es/es/search?Ntt="]
+  ];
 
   /* ---------- Estado ---------- */
   var cmp = store.get("palas:cmp", []).filter(function (id) { return BY[id]; }).slice(0, 4);
   var F = { forma: [], tacto: [], anio: [], precio: false };
   var Q = "", ORD = "destacadas", MOSTRAR = 24, scrollCat = 0;
-
-  function guardaCmp() { store.set("palas:cmp", cmp); var c = $("#cmpCnt"); c.textContent = cmp.length; c.hidden = !cmp.length; }
+  function guardaCmp() {
+    store.set("palas:cmp", cmp);
+    var c = $("#cmpCnt"); c.textContent = cmp.length; c.hidden = !cmp.length;
+    pintaBarra();
+  }
   function toggleCmp(id) {
     var i = cmp.indexOf(id);
     if (i >= 0) cmp.splice(i, 1); else { if (cmp.length >= 4) cmp.shift(); cmp.push(id); }
     guardaCmp();
     return cmp.indexOf(id) >= 0;
   }
+  // Barra fija abajo: qué llevas elegido para comparar y el botón para verlo
+  function pintaBarra() {
+    var b = $("#barraCmp"); if (!b) return;
+    var enCmp = history.state && history.state.v === "comparar";
+    if (!cmp.length || enCmp) { b.hidden = true; document.body.classList.remove("con-barra"); return; }
+    b.hidden = false; document.body.classList.add("con-barra");
+    b.innerHTML = '<div class="bc-fotos">' + cmp.map(function (id) { return '<span class="bc-f">' + foto(BY[id], 128) + "</span>"; }).join("") + "</div>" +
+      '<div class="bc-t"><b>' + cmp.length + (cmp.length === 1 ? " pala" : " palas") + "</b><span>" + (cmp.length < 2 ? "Elige otra para comparar" : "Listas para comparar") + "</span></div>" +
+      '<a class="bc-btn' + (cmp.length < 2 ? " off" : "") + '" href="/padel/?v=comparar" data-go="comparar">Comparar' + I_IR + "</a>";
+  }
 
   /* ---------- Navegación sin recargas ---------- */
   function url(st) {
     if (st.p) return "/padel/?p=" + encodeURIComponent(st.p);
+    if (st.l) return "/padel/?l=" + encodeURIComponent(st.l);
     if (st.v === "analizar") return "/padel/?v=analizar";
     if (st.v === "comparar") return "/padel/?v=comparar";
     return "/padel/";
   }
   function leeUrl() {
     var u = new URLSearchParams(location.search);
-    if (u.get("c")) { var ids = u.get("c").split(",").filter(function (x) { return BY[x]; }); if (ids.length) { cmp = ids.slice(0, 4); guardaCmp(); } }
+    if (u.get("c")) { var ids = u.get("c").split(",").filter(function (x) { return BY[x]; }); if (ids.length) { cmp = ids.slice(0, 4); store.set("palas:cmp", cmp); } }
     if (u.get("p") && BY[u.get("p")]) return { p: u.get("p") };
+    if (u.get("l") && (u.get("l") === "elegir" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
     var v = u.get("v");
     return { v: v === "analizar" || v === "comparar" ? v : "catalogo" };
   }
@@ -100,21 +170,28 @@
     pinta(st);
   }
   function pinta(st) {
-    var v = st.p ? "ficha" : st.v;
-    ["catalogo", "ficha", "analizar", "comparar"].forEach(function (k) { $("#v-" + k).hidden = k !== v; });
-    document.querySelectorAll(".tab").forEach(function (t) { t.classList.toggle("on", t.dataset.go === (v === "ficha" ? "catalogo" : v)); });
+    var v = st.p ? "ficha" : st.l ? "lista" : st.v;
+    ["catalogo", "ficha", "lista", "analizar", "comparar"].forEach(function (k) { $("#v-" + k).hidden = k !== v; });
+    document.querySelectorAll(".tab").forEach(function (t) { t.classList.toggle("on", t.dataset.go === (v === "ficha" || v === "lista" ? "catalogo" : v)); });
     if (v === "catalogo") { pintaCatalogo(); window.scrollTo(0, scrollCat); }
     else window.scrollTo(0, 0);
     if (v === "ficha") pintaFicha(BY[st.p]);
+    if (v === "lista") pintaLista(st.l);
     if (v === "comparar") pintaComparar();
-    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Palas · edumr.es";
+    pintaBarra();
+    var lt = st.l && st.l !== "elegir" ? LISTAS.filter(function (l) { return l.id === st.l; })[0] : null;
+    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "lista" ? (lt ? lt.t : "Cómo elegir pala") + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Pádel · edumr.es";
   }
   window.addEventListener("popstate", function (e) { pinta(e.state || leeUrl()); });
   document.addEventListener("click", function (e) {
     var a = e.target.closest("[data-go]");
-    if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); ir({ v: a.dataset.go }); return; }
+    if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (a.classList.contains("off")) return; ir({ v: a.dataset.go }); return; }
     var f = e.target.closest("[data-ficha]");
     if (f && !e.metaKey && !e.ctrlKey) { e.preventDefault(); ir({ p: f.dataset.ficha }); return; }
+    var li = e.target.closest("[data-lista]");
+    if (li && !e.metaKey && !e.ctrlKey) { e.preventDefault(); ir({ l: li.dataset.lista }); return; }
+    var dc = e.target.closest("[data-duo]");
+    if (dc) { e.preventDefault(); cmp = dc.dataset.duo.split(","); guardaCmp(); pintaComparar(); window.scrollTo(0, 0); return; }
     var c = e.target.closest("[data-cmp]");
     if (c) {
       e.preventDefault();
@@ -122,9 +199,15 @@
       document.querySelectorAll('[data-cmp="' + c.dataset.cmp + '"]').forEach(function (b) {
         b.setAttribute("aria-pressed", on);
         if (b.classList.contains("btn-sec")) b.innerHTML = (on ? I_OK + "En comparar" : I_CMP + "Comparar");
-        else b.querySelector("span").innerHTML = on ? I_OK : I_MAS;
+        else if (b.classList.contains("add")) b.innerHTML = "<span>" + (on ? I_OK : I_MAS) + "</span><em>" + (on ? "Elegida" : "Comparar") + "</em>";
       });
       if (!$("#v-comparar").hidden) pintaComparar();
+    }
+    var fl = e.target.closest("[data-filtro]");
+    if (fl) {
+      e.preventDefault();
+      var kv = fl.dataset.filtro.split(":"); F = { forma: [], tacto: [], anio: [], precio: false }; F[kv[0]] = kv[1].split("|");
+      pintado = false; ir({ v: "catalogo" }); scrollCat = 0; setTimeout(function () { var r = $("#filtros"); if (r) window.scrollTo(0, r.getBoundingClientRect().top + window.scrollY - 70); }, 30);
     }
   });
 
@@ -133,14 +216,22 @@
     var s = {}; L.forEach(function (p) { if (p.y) s[p.y] = (s[p.y] || 0) + 1; });
     return Object.keys(s).filter(function (y) { return s[y] >= 10; }).sort().reverse().slice(0, 6);
   })();
+  function pintaListas() {
+    var h = LISTAS.map(function (l) {
+      var fotos = l.items.slice(0, 3).map(function (it) { var p = it.i && BY[it.i]; return '<span class="lc-f">' + (p ? foto(p, 128) : it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy">' : SIL) + "</span>"; }).join("");
+      return '<a class="lc" href="' + url({ l: l.id }) + '" data-lista="' + l.id + '"><span class="lc-fotos">' + fotos + '</span><b>' + esc(l.t) + "</b><span>" + l.items.length + " palas</span></a>";
+    }).join("");
+    h += '<a class="lc lc-guia" href="' + url({ l: "elegir" }) + '" data-lista="elegir"><span class="lc-fotos">' + icoForma("Redonda") + icoForma("Lágrima") + icoForma("Diamante") + "</span><b>Cómo elegir pala</b><span>En 1 minuto</span></a>";
+    $("#listas").innerHTML = h;
+  }
   function pintaFiltros() {
     var h = "";
-    ["Redonda", "Lágrima", "Diamante"].forEach(function (f) { h += '<button type="button" class="chip' + (F.forma.indexOf(f) >= 0 ? " on" : "") + '" data-f="forma" data-val="' + f + '" aria-pressed="' + (F.forma.indexOf(f) >= 0) + '">' + icoForma(f) + f + "</button>"; });
+    ["Redonda", "Lágrima", "Diamante"].forEach(function (f) { var on = F.forma.indexOf(f) >= 0; h += '<button type="button" class="chip' + (on ? " on" : "") + '" data-f="forma" data-val="' + f + '" aria-pressed="' + on + '">' + icoForma(f) + f + "</button>"; });
     h += '<span class="chip-sep"></span>';
     ["Blando", "Medio", "Duro"].forEach(function (t) { var on = F.tacto.indexOf(t) >= 0; h += '<button type="button" class="chip' + (on ? " on" : "") + '" data-f="tacto" data-val="' + t + '" aria-pressed="' + on + '">' + t + "</button>"; });
     h += '<span class="chip-sep"></span>';
     ANIOS.forEach(function (y) { var on = F.anio.indexOf(y) >= 0; h += '<button type="button" class="chip' + (on ? " on" : "") + '" data-f="anio" data-val="' + y + '" aria-pressed="' + on + '">' + y + "</button>"; });
-    h += '<span class="chip-sep"></span><button type="button" class="chip' + (F.precio ? " on" : "") + '" data-f="precio" aria-pressed="' + F.precio + '">Con precio hoy</button>';
+    h += '<span class="chip-sep"></span><button type="button" class="chip' + (F.precio ? " on" : "") + '" data-f="precio" aria-pressed="' + F.precio + '">A la venta hoy</button>';
     $("#filtros").innerHTML = h;
   }
   $("#filtros").addEventListener("click", function (e) {
@@ -150,7 +241,6 @@
     else { var a = F[g], i = a.indexOf(b.dataset.val); if (i >= 0) a.splice(i, 1); else a.push(b.dataset.val); }
     MOSTRAR = 24; pintaFiltros(); pintaRejilla();
   });
-  // «Blando» incluye medio-blando; «Duro» incluye medio-duro
   function tactoGrupo(t) { return !t ? null : /Blando/.test(t) ? "Blando" : /Duro/.test(t) ? "Duro" : "Medio"; }
   function filtra() {
     var q = norm(Q).split(" ").filter(Boolean);
@@ -164,7 +254,6 @@
     });
     var n = function (x) { return x == null ? -1 : x; };
     var cmpf = {
-      // Destacadas: primero las que se venden hoy en tiendas (las que más vas a ver), luego las más nuevas y con mejor nota
       destacadas: function (a, b) { return (b.h != null) - (a.h != null) || (b.ve ? 1 : 0) - (a.ve ? 1 : 0) || n(b.y) - n(a.y) || n(b.s) - n(a.s); },
       nuevas: function (a, b) { return n(b.y) - n(a.y) || n(b.s) - n(a.s); },
       nota: function (a, b) { return n(b.s) - n(a.s); },
@@ -175,15 +264,19 @@
     }[ORD];
     return r.sort(cmpf);
   }
+  function precioCorto(p) {
+    if (p.h != null) return "<b>" + eur(p.h) + "</b>" + (p.p && p.p > p.h ? "<s>" + eur(p.p) + "</s>" : "");
+    if (p.p != null) return "<b>" + eur(p.p) + '</b><span class="sd">de salida</span>';
+    return '<span class="sd">Sin precio en tiendas</span>';
+  }
   function tarjeta(p) {
-    var on = cmp.indexOf(p.i) >= 0;
-    var precio = p.h != null ? "<b>" + eur(p.h) + "</b>" + (p.p && p.p > p.h ? "<s>" + eur(p.p) + "</s>" : "") : p.p != null ? "<b>" + eur(p.p) + "</b><span class=\"sd\">PVP</span>" : '<span class="sd">Sin precio</span>';
+    var on = cmp.indexOf(p.i) >= 0, v = valoracion(p);
     return '<article class="pc"><a href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '">' +
-      '<div class="foto">' + foto(p, 256) + (p.s != null ? '<span class="nota" title="Nota de Padelful">' + Math.round(p.s) + "</span>" : "") + "</div>" +
+      '<div class="foto">' + foto(p, 256) + (v && v.c === "top" ? '<span class="sello">Top 10 %</span>' : "") + "</div>" +
       '<div class="pc-txt"><span class="pc-m">' + esc(p.m || "") + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + "</span>" +
-      '<span class="pc-t">' + esc([p.f, p.t].filter(Boolean).join(" · ")) + "</span>" +
-      '<span class="pc-p">' + precio + "</span></div></a>" +
-      '<button type="button" class="add" data-cmp="' + esc(p.i) + '" aria-pressed="' + on + '" aria-label="Añadir ' + esc(p.n) + ' a comparar"><span>' + (on ? I_OK : I_MAS) + "</span></button></article>";
+      '<span class="pc-t">' + (p.f ? icoForma(p.f, "mini") : "") + esc([p.f, p.t].filter(Boolean).join(" · ")) + "</span>" +
+      '<span class="pc-p">' + precioCorto(p) + "</span></div></a>" +
+      '<button type="button" class="add" data-cmp="' + esc(p.i) + '" aria-pressed="' + on + '" aria-label="Comparar ' + esc(p.n) + '"><span>' + (on ? I_OK : I_MAS) + "</span><em>" + (on ? "Elegida" : "Comparar") + "</em></button></article>";
   }
   function pintaRejilla() {
     var r = filtra();
@@ -192,106 +285,205 @@
     $("#mas").hidden = r.length <= MOSTRAR;
   }
   var pintado = false;
-  function pintaCatalogo() { if (!pintado) { pintaFiltros(); pintado = true; } pintaRejilla(); }
+  function pintaCatalogo() { if (!pintado) { pintaListas(); pintaFiltros(); pintado = true; } pintaRejilla(); }
   var tq;
   $("#q").addEventListener("input", function (e) { clearTimeout(tq); tq = setTimeout(function () { Q = e.target.value; MOSTRAR = 24; pintaRejilla(); }, 120); });
   $("#orden").addEventListener("change", function (e) { ORD = e.target.value; MOSTRAR = 24; pintaRejilla(); });
   $("#mas").addEventListener("click", function () { MOSTRAR += 24; pintaRejilla(); });
 
+  /* ---------- Listas ---------- */
+  var BK = function (t) { return '<button type="button" class="bk" data-go="catalogo"><i>' + I_ATRAS + "</i>" + (t || "Catálogo") + "</button>"; };
+  function chipsPala(p) {
+    return [p.f, p.t ? "Tacto " + p.t.toLowerCase() : null, p.bn ? "Balance " + p.bn.toLowerCase() : null].filter(Boolean).map(function (x) { return '<span class="mc">' + esc(x) + "</span>"; }).join("");
+  }
+  function pintaLista(id) {
+    if (id === "elegir") return pintaElegir();
+    var l = LISTAS.filter(function (x) { return x.id === id; })[0];
+    var h = BK() + '<h1 class="h-vista">' + esc(l.t) + '</h1><p class="sub">' + esc(l.c) + '</p><ol class="ranking">';
+    l.items.forEach(function (it, k) {
+      var p = it.i && BY[it.i];
+      if (p) {
+        h += '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-c">' + chipsPala(p) + "</span>" +
+          (it.nota ? '<span class="rk-nota">' + esc(it.nota) + "</span>" : "") + '<span class="pc-p">' + precioCorto(p) + "</span></span></a>" +
+          '<button type="button" class="add add-rk" data-cmp="' + esc(p.i) + '" aria-pressed="' + (cmp.indexOf(p.i) >= 0) + '" aria-label="Comparar ' + esc(p.n) + '"><span>' + (cmp.indexOf(p.i) >= 0 ? I_OK : I_MAS) + "</span><em>" + (cmp.indexOf(p.i) >= 0 ? "Elegida" : "Comparar") + "</em></button></li>";
+      } else {
+        h += '<li><' + (it.u ? 'a class="rk" href="' + esc(it.u) + '" target="_blank" rel="noopener"' : 'div class="rk"') + '><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + (it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy">' : SIL) + '</span><span class="rk-t"><span class="pc-n">' + esc(it.n) + "</span>" +
+          (it.nota ? '<span class="rk-nota">' + esc(it.nota) + "</span>" : "") + '<span class="pc-p">' + (it.p ? "<b>" + eur(it.p) + "</b>" : "") + '<span class="sd">' + (it.u ? "Ver en " + esc(it.t) : "Aún no está en el catálogo") + "</span></span></span></" + (it.u ? "a" : "div") + "></li>";
+      }
+    });
+    h += '</ol><p class="fuentes">Fuente: ' + l.src.map(function (s) { return '<a href="' + esc(s.u) + '" target="_blank" rel="noopener">' + esc(s.n) + "</a>"; }).join(" · ") + "</p>";
+    $("#v-lista").innerHTML = h;
+  }
+  function pintaElegir() {
+    var niveles = [
+      { n: "Empiezas", f: "Redonda", b: "Bajo", t: "Control", x: "Punto dulce grande, goma blanda y caras de fibra de vidrio. Evita diamantes y balances altos.", fl: "forma:Redonda" },
+      { n: "Nivel medio", f: "Lágrima", b: "Medio", t: "Polivalente", x: "Equilibrio entre control y pegada. Goma de densidad media y algo de rigidez.", fl: "forma:Lágrima" },
+      { n: "Nivel alto", f: "Diamante", b: "Alto", t: "Potencia", x: "Pegada en el remate a cambio de técnica. Si cuidas el brazo, mejor lágrima.", fl: "forma:Diamante|Lágrima" }
+    ];
+    var h = BK() + '<h1 class="h-vista">Cómo elegir pala</h1><p class="sub">Primero tu nivel. Luego cinco cosas.</p><div class="niveles">';
+    niveles.forEach(function (n) {
+      h += '<div class="nv">' + icoForma(n.f, "grande") + '<div class="nv-t"><b>' + n.n + '</b><span class="rk-c"><span class="mc">' + n.f + '</span><span class="mc">Balance ' + n.b.toLowerCase() + '</span><span class="mc">' + n.t + "</span></span><p>" + n.x + '</p><a href="/padel/" class="ver" data-filtro="' + n.fl + '">Ver palas así' + I_IR + "</a></div></div>";
+    });
+    h += '</div><div class="claves">' +
+      clave("Forma", "Dónde está el punto dulce. Redonda: grande y centrado. Lágrima: algo más arriba. Diamante: arriba y pequeño.") +
+      clave("Balance", "Dónde va el peso. Bajo (hacia el mango): más manejo y menos carga en el brazo. Alto (en la cabeza): más pegada y más exigencia.") +
+      clave("Peso", "Casi todas van de 340 a 380 g. Para empezar, de 340 a 365 g. Peso y balance se notan juntos.") +
+      clave("Goma y caras", "Goma blanda: cómoda y absorbe vibración. Dura: salida de bola más directa. Fibra de vidrio: tacto blando. Carbono (3K, 12K, 18K): más rígida y más técnica.") +
+      clave("Mango", "Se ajusta con overgrips. Si aprietas mucho la pala, el antebrazo lo nota.") +
+      '</div><p class="fuentes">Fuente: <a href="https://padelmarket.com/es-eu/blogs/blog/como-elegir-pala-padel-segun-tu-nivel" target="_blank" rel="noopener">Padel Market · Cómo elegir pala según tu nivel</a></p>';
+    $("#v-lista").innerHTML = h;
+  }
+  function clave(t, x) { return '<div class="cl"><b>' + t + "</b><p>" + x + "</p></div>"; }
+
   /* ---------- Ficha ---------- */
+  var TACTOS = ["Blando", "Medio-Blando", "Medio", "Medio-Duro", "Duro"];
   function seg(lab, ops, val, extra) {
     var sin = val == null || ops.indexOf(val) < 0;
-    return '<div class="bloque"><div class="lab">' + lab + (extra ? "<small>" + extra + "</small>" : "") + '</div><div class="seg' + (sin ? " sin" : "") + '">' +
-      ops.map(function (o) { return '<div class="' + (o === val ? "on" : "") + '">' + (lab === "Forma" ? icoForma(o) : "") + esc(o) + "</div>"; }).join("") + "</div></div>";
+    return '<div class="bloque"><div class="lab">' + lab + (extra ? "<small>" + extra + "</small>" : "") + '</div><div class="seg' + (sin ? " sin" : "") + (lab === "Forma" ? " seg-f" : "") + '">' +
+      ops.map(function (o) { return '<div class="' + (o === val ? "on" : "") + '">' + (lab === "Forma" ? icoForma(o) : "") + "<span>" + esc(o) + "</span></div>"; }).join("") + "</div></div>";
   }
-  function dato(lab, val, cls, link) {
+  function dato(lab, val) {
     if (val == null || val === "") return '<div class="dato sin"><small>' + lab + "</small><b>sin dato</b></div>";
-    return '<div class="dato"><small>' + lab + '</small><b class="' + (cls || "") + '">' + esc(val) + "</b>" + (link || "") + "</div>";
+    return '<div class="dato"><small>' + lab + "</small><b>" + esc(val) + "</b></div>";
   }
-  function barras(p) {
-    if (!p.r) return '<div class="dato sin"><small>Rendimiento</small><b>sin dato</b></div>';
-    var n = ["Potencia", "Control", "Rebote", "Manejo", "Punto dulce"], mx = Math.max.apply(null, p.r.filter(function (x) { return x != null; }));
-    return '<div class="bloque"><div class="lab">Rendimiento<small>notas de Padelful, sobre 100</small></div><div class="barras">' +
-      p.r.map(function (v, i) { return v == null ? "" : '<div class="barra' + (v === mx ? " top" : "") + '"><span>' + n[i] + '</span><i><b data-w="' + v + '"></b></i><em>' + Math.round(v) + "</em></div>"; }).join("") + "</div></div>";
+  function comoJuega(p) {
+    if (!p.r) return "";
+    var h = '<div class="bloque"><div class="lab">Cómo juega<small>comparada con ' + L.length.toLocaleString("es") + ' palas</small></div><div class="cj">';
+    p.r.forEach(function (v, i) {
+      var n = nivel(pct(ORDEN[i], v)); if (n == null) return;
+      var pts = ""; for (var k = 0; k < 5; k++) pts += '<i class="' + (k <= n ? "on" : "") + '"></i>';
+      h += '<div class="cj-f"><span>' + ATR[i] + '</span><span class="pts n' + n + '">' + pts + "</span><b>" + NIV[n] + "</b></div>";
+    });
+    return h + "</div></div>";
   }
-  function cajas(p) {
-    var a = p.p != null ? '<div class="caja"><small>Precio de salida (PVP)</small><b>' + eur(p.p) + '</b><span class="pie-c">recomendado por la marca</span></div>' : '<div class="caja sin"><small>Precio de salida (PVP)</small><b>sin dato</b></div>';
-    var b = p.h != null ? '<div class="caja"><small>Nueva hoy, desde</small><b>' + eur(p.h) + '</b><span class="pie-c">' + esc((p.ht ? p.ht + " · " : "") + (p.hf || "")) + "</span></div>" : '<div class="caja sin"><small>Nueva hoy</small><b>sin dato</b></div>';
-    return a + b;
+  function galeria(p) {
+    var fotos = [];
+    var u1 = img(p, 512); if (u1) fotos.push(u1);
+    (p.g || []).forEach(function (u) { fotos.push(u); });
+    if (!fotos.length) return '<div class="gal"><div class="gal-pista"><div class="gal-foto">' + SIL + "</div></div></div>";
+    return '<div class="gal"><div class="gal-pista" id="galPista">' + fotos.map(function (u, k) { return '<div class="gal-foto' + (k ? " tienda" : "") + '"><img src="' + esc(u) + '" alt="' + esc(p.n) + " · foto " + (k + 1) + '"' + (k ? ' loading="lazy"' : "") + "></div>"; }).join("") + "</div>" +
+      (fotos.length > 1 ? '<div class="gal-puntos" id="galPuntos">' + fotos.map(function (_, k) { return '<i class="' + (k ? "" : "on") + '"></i>'; }).join("") + "</div>" : "") + "</div>";
   }
-  function cajasPrecio(p) { return '<div class="bloque"><div class="lab">Precio<small>2.ª mano: sin fuente fiable</small></div><div class="precios" id="cajasPrecio">' + cajas(p) + "</div></div>"; }
+  function bloquePrecio(p) {
+    var h = '<div class="bloque precio-b"><div class="lab">Nueva</div><div class="pn">';
+    if (p.h != null) h += '<div><small>Desde</small><b class="gr">' + eur(p.h) + '</b><span class="pie-c">' + esc((p.hn > 1 ? p.hn + " tiendas" : (p.ht || "1 tienda")) + (p.hf ? " · " + p.hf : "")) + "</span></div>";
+    else h += '<div class="sin"><small>Hoy</small><b>sin precio en tiendas</b></div>';
+    if (p.p != null) h += '<div><small>Precio de salida</small><b class="tach">' + eur(p.p) + "</b>" + (p.h != null && p.p > p.h ? '<span class="pie-c baja">' + Math.round((1 - p.h / p.p) * 100) + " % más barata hoy</span>" : "") + "</div>";
+    h += "</div>";
+    var ti = (p.ti || []).filter(function (t) { return t.p != null || t.u; });
+    if (ti.length) {
+      h += '<ul class="tiendas">' + ti.map(function (t) {
+        var dentro = "<span>" + esc(t.t) + "</span><b>" + (t.p != null ? eur(t.p) : "Ver") + "</b>" + (t.u ? I_EXT : "");
+        return "<li>" + (t.u ? '<a href="' + esc(t.u) + '" target="_blank" rel="noopener">' + dentro + "</a>" : '<div class="nl">' + dentro + "</div>") + "</li>";
+      }).join("") + "</ul>";
+    }
+    var q = encodeURIComponent(busqueda(p));
+    h += '<div class="buscar-en"><span>Buscar en</span>' + TIENDAS_ES.map(function (t) { return '<a href="' + t[1] + q + '" target="_blank" rel="noopener">' + t[0] + "</a>"; }).join("") + "</div></div>";
+    // Segunda mano
+    h += '<div class="bloque segunda"><div class="lab">Segunda mano</div><div class="sm-b">' +
+      '<a class="sm vinted" href="https://www.vinted.es/catalog?search_text=' + q + '&order=price_low_to_high" target="_blank" rel="noopener"><b>Vinted</b><span>Ver anuncios, de más barato a más caro</span>' + I_EXT + "</a>" +
+      '<a class="sm walla" href="https://es.wallapop.com/app/search?keywords=' + q + '&order_by=price_low_to_high" target="_blank" rel="noopener"><b>Wallapop</b><span>Ver anuncios, de más barato a más caro</span>' + I_EXT + "</a></div>" +
+      (p.h != null ? '<div class="sm-ref"><div><small>Buen precio si piden</small><b>' + eur(Math.floor(p.h * 0.75)) + ' o menos</b></div><div><small>Si piden más de</small><b>' + eur(p.h) + '</b><span>mejor nueva</span></div></div>' : "") +
+      '<p class="nota-p">Vinted y Wallapop no dejan leer sus precios desde fuera, así que no hay media de segunda mano. La referencia es el precio de la nueva hoy: el 75 % o menos es buen precio.</p></div>';
+    return h;
+  }
+  function bloqueCodo(p) {
+    var c = codo(p); if (!c) return "";
+    return '<div class="bloque"><div class="lab">Codo y muñeca</div><div class="codo"><div class="codo-t ' + c.tit.c + '">' + (c.tit.c === "ok" ? I_OKC : c.tit.c === "mal" ? I_AV : I_MED) + "<b>" + c.tit.t + "</b></div><ul>" +
+      c.f.map(function (f) { return '<li class="' + f.c + '">' + (f.c === "ok" ? I_OKC : f.c === "av" ? I_AV : I_MED) + "<span><b>" + esc(f.t) + "</b>" + esc(f.d) + "</span></li>"; }).join("") + "</ul></div></div>";
+  }
   function pintaFicha(p) {
-    var on = cmp.indexOf(p.i) >= 0, cd = codo(p), g = gama(p);
-    var tags = (p.y ? '<span class="tag lima">' + p.y + "</span>" : "") + (p.j ? '<span class="tag ink">' + esc(p.j) + "</span>" : "") + (p.ve ? '<span class="tag">Muy vendida</span>' : "");
+    var on = cmp.indexOf(p.i) >= 0, v = valoracion(p);
+    var tags = (p.y ? '<span class="tag lima">' + p.y + "</span>" : "") + (p.j ? '<span class="tag ink">' + esc(p.j) + "</span>" : "");
+    var balExtra = p.bh ? "lo habitual en su forma" : (p.b && p.b !== p.bn ? p.b : "");
     $("#v-ficha").innerHTML =
-      '<button type="button" class="bk" data-go="catalogo"><i>' + I_ATRAS + "</i>Catálogo</button>" +
-      '<div class="fi"><div class="fi-foto">' + foto(p, 512) + '<div class="fi-tags">' + tags + "</div></div>" +
+      BK() +
+      '<div class="fi"><div class="fi-izq">' + galeria(p) + '<div class="fi-tags">' + tags + "</div></div>" +
       '<div class="bloque fi-der">' +
         '<div class="fi-cab"><span class="pc-m">' + esc(p.m || "") + '</span><h1 class="fi-n">' + esc(p.mo || p.n) + "</h1>" +
-          (p.v ? '<p class="fi-ver">«' + esc(p.v) + '» <cite>— Padelful</cite></p>' : "") + "</div>" +
-        seg("Forma", ["Redonda", "Lágrima", "Diamante"], p.f) +
+          '<div class="insignias">' +
+            (v ? '<span class="ins ' + v.c + '"><b>' + v.t + "</b>" + v.d + "</span>" : "") +
+            (p.ga ? '<span class="ins"><b>Gama ' + p.ga.toLowerCase() + "</b>" + esc(p.gp || "") + "</span>" : "") +
+            (p.ve ? '<span class="ins top"><b>Ventas</b>' + esc(p.ve) + "</span>" : "") +
+          "</div>" +
+          (p.v ? '<p class="fi-ver">' + esc(p.v) + "</p>" : "") + "</div>" +
+        bloquePrecio(p) +
+        seg("Forma", ["Redonda", "Lágrima", "Diamante"], p.f === "Híbrida" ? null : p.f, p.f === "Híbrida" ? "Híbrida" : "") +
         seg("Tacto", TACTOS, p.t) +
-        seg("Balance", ["Bajo", "Medio", "Alto"], p.bn, p.b && !p.bn ? p.b : (p.bn ? "" : "sin dato")) +
-        barras(p) +
-        cajasPrecio(p) +
-        '<div class="datos">' +
-          dato("Peso", p.w) + dato("Gama (por su PVP)", g) +
-          dato("Codo y muñeca", cd && cd.t, cd && cd.c, cd ? '<a href="' + GUIA_CODO + '" target="_blank" rel="noopener">Según la guía de Padelful</a>' : "") +
-          dato("Ventas", p.ve, "", p.vs ? '<a href="' + esc(p.vs) + '" target="_blank" rel="noopener">Fuente</a>' : "") +
-          dato("Núcleo", p.nu) + dato("Caras", p.ca) + dato("Marco", p.ma) + dato("Jugador", p.j) +
-        "</div>" +
-        '<div class="acciones"><button type="button" class="btn-sec" data-cmp="' + esc(p.i) + '" aria-pressed="' + on + '">' + (on ? I_OK + "En comparar" : I_CMP + "Comparar") + "</button>" +
-        '<a class="btn-sec" href="https://www.padelful.com/es/padel/' + encodeURIComponent(p.i) + '" target="_blank" rel="noopener">Ver en Padelful</a></div>' +
+        seg("Balance", ["Bajo", "Medio", "Alto"], p.bn, balExtra) +
+        comoJuega(p) +
+        bloqueCodo(p) +
+        '<div class="bloque"><div class="lab">Ficha técnica</div><div class="datos">' + dato("Peso", p.w) + dato("Jugador", p.j) + dato("Núcleo", p.nu) + dato("Caras", p.ca) + dato("Marco", p.ma) + dato("Año", p.y) + "</div></div>" +
+        '<div class="acciones"><button type="button" class="btn-sec" data-cmp="' + esc(p.i) + '" aria-pressed="' + on + '">' + (on ? I_OK + "En comparar" : I_CMP + "Comparar") + "</button></div>" +
       "</div></div>";
     anchos($("#v-ficha"));
+    var g = $("#galPista"), pu = $("#galPuntos");
+    if (g && pu) g.addEventListener("scroll", function () { var k = Math.round(g.scrollLeft / g.clientWidth); pu.querySelectorAll("i").forEach(function (d, j) { d.classList.toggle("on", j === k); }); }, { passive: true });
     precioVivo(p);
   }
-  // Precio del día: se pide al servidor (copia de 12 h). Si falla, se queda el guardado.
   var pedidos = {};
   function precioVivo(p) {
     if (pedidos[p.i]) return;
     pedidos[p.i] = 1;
-    fetch("/api/padel/precio?id=" + encodeURIComponent(p.i)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (!d || !d.ok) return;
-      var cambia = false;
-      if (d.pvp != null && d.pvp !== p.p) { p.p = d.pvp; cambia = true; }
-      if (d.hoy != null && (d.hoy !== p.h || d.fecha !== p.hf)) { p.h = d.hoy; p.ht = d.tienda; p.hf = d.fecha; cambia = true; }
-      if (cambia && !$("#v-ficha").hidden && $("#cajasPrecio") && history.state && history.state.p === p.i) $("#cajasPrecio").innerHTML = cajas(p);
+    fetch("/api/palas/precio?id=" + encodeURIComponent(p.i)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+      if (!d || !d.ok || d.hoy == null) return;
+      // Padelful da el más barato de sus tiendas: se suma a los de las tiendas y se queda el menor
+      var t = (p.ti || []).filter(function (x) { return x.t.toLowerCase() === String(d.tienda || "").toLowerCase(); })[0];
+      if (!t && d.tienda && !/tiendas/.test(d.tienda)) { p.ti = (p.ti || []).concat([{ t: d.tienda, p: d.hoy }]); }
+      if (p.h == null || d.hoy < p.h) { p.h = d.hoy; p.ht = d.tienda; p.hf = d.fecha; }
+      if (d.pvp != null && p.p == null) p.p = d.pvp;
+      if (!$("#v-ficha").hidden && history.state && history.state.p === p.i) { var b = $(".precio-b"); if (b) { var seg2 = $(".segunda"); var tmp = document.createElement("div"); tmp.innerHTML = bloquePrecio(p); b.replaceWith(tmp.children[0]); if (seg2) seg2.replaceWith(tmp.children[0]); } }
     }).catch(function () {});
   }
 
   /* ---------- Comparar ---------- */
+  var DUOS = [
+    ["nox-at10-luxury-genius-18k-alum-2026-agustin-tapia", "adidas-metalbone-hrd-plus-2026-ale-galan"],
+    ["bullpadel-vertex-05-2026-juan-tello", "bullpadel-hack-04-2026-paquito-navarro"],
+    ["nox-at10-genius-18k-alum-2025-agustin-tapia", "nox-at10-luxury-genius-18k-alum-2026-agustin-tapia"],
+    ["babolat-viper-3-0-2026-juan-lebron", "head-extreme-pro-2026"],
+    ["bullpadel-neuron-02-2026-fede-chingotto", "babolat-counter-viper-2026"],
+    ["adidas-metalbone-3-4-2025-ale-galan", "adidas-metalbone-hrd-plus-2026-ale-galan"],
+    ["nox-at10-genius-attack-18k-alum-2026", "bullpadel-hack-04-2026-paquito-navarro"],
+    ["bullpadel-indiga-ctr-2026", "head-extreme-evo-2026"]
+  ].filter(function (d) { return BY[d[0]] && BY[d[1]]; });
+  function duos() {
+    return '<div class="bloque"><div class="lab">Comparaciones rápidas</div><div class="duos">' + DUOS.map(function (d) {
+      var a = BY[d[0]], b = BY[d[1]];
+      return '<button type="button" class="duo" data-duo="' + d.join(",") + '"><span class="duo-f">' + foto(a, 256) + "</span><span class=\"vs-t\">vs</span><span class=\"duo-f\">" + foto(b, 256) + '</span><span class="duo-n">' + esc(a.mo || a.n) + "<i>vs</i>" + esc(b.mo || b.n) + "</span></button>";
+    }).join("") + "</div></div>";
+  }
   function pintaComparar() {
     var ps = cmp.map(function (id) { return BY[id]; }).filter(Boolean);
-    var buscador = '<div class="cmp-add"><label class="sr" for="cmpQ">Añadir pala</label><input id="cmpQ" type="search" placeholder="' + (ps.length >= 4 ? "Máximo 4: quita una para añadir" : "Añade una pala: escribe su nombre") + '" autocomplete="off"' + (ps.length >= 4 ? " disabled" : "") + '><div class="sug" id="sug" hidden></div></div>';
+    var buscador = '<div class="cmp-add"><label class="sr" for="cmpQ">Añadir pala</label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="cmpQ" type="search" placeholder="' + (ps.length >= 4 ? "Máximo 4: quita una para añadir" : ps.length ? "Añade otra pala" : "Escribe una pala para empezar") + '" autocomplete="off"' + (ps.length >= 4 ? " disabled" : "") + '><div class="sug" id="sug" hidden></div></div>';
     var h = '<h1 class="h-vista">Comparar</h1>' + buscador;
-    if (!ps.length) {
-      h += '<div class="cmp-vacio">' + I_CMP + '<p>Añade hasta 4 palas con el botón + del catálogo o con el buscador.</p><a class="btn-prim" href="/padel/" data-go="catalogo">Ir al catálogo</a></div>';
-      $("#v-comparar").innerHTML = h; conectaBuscador(); return;
+    if (ps.length < 2) {
+      if (ps.length === 1) h += '<div class="cmp-uno"><span class="duo-f">' + foto(ps[0], 128) + '</span><div><b>' + esc(ps[0].mo || ps[0].n) + '</b><span>Añade otra pala con el buscador de arriba o con «Comparar» en el catálogo.</span></div><button type="button" class="quita" data-cmp="' + esc(ps[0].i) + '" aria-label="Quitar"><span>' + I_X + "</span></button></div>";
+      $("#v-comparar").innerHTML = h + duos(); conectaBuscador(); return;
     }
-    var nc = Math.max(2, ps.length);
-    var cols = "c" + nc;
+    var cols = "c" + ps.length;
     h += '<div class="cmp-wrap"><div class="cmp"><div class="cmp-cab ' + cols + '">' +
       ps.map(function (p) {
         return '<div class="cmp-col"><a href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '" class="sinsub"><div class="foto">' + foto(p, 256) + '</div><div class="pc-txt"><span class="pc-m">' + esc(p.m || "") + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + "</span></div></a>" +
           '<button type="button" class="quita" data-cmp="' + esc(p.i) + '" aria-label="Quitar ' + esc(p.n) + '"><span>' + I_X + "</span></button></div>";
-      }).join("") + (ps.length < 2 ? '<label class="cmp-col cmp-hueco" for="cmpQ">' + I_MAS + "<span>Añade otra pala</span></label>" : "") + "</div>";
+      }).join("") + "</div>";
     var filas = [
+      ["Nueva hoy desde", function (p) { return p.h; }, 2],
+      ["Valoración", function (p) { var v = valoracion(p); return v && v.t; }],
       ["Forma", function (p) { return p.f; }],
       ["Tacto", function (p) { return p.t; }],
-      ["Balance", function (p) { return p.bn || p.b; }],
+      ["Balance", function (p) { return p.bn ? p.bn + (p.bh ? " (habitual)" : "") : null; }],
       ["Peso", function (p) { return p.w; }],
-      ["Nota Padelful", function (p) { return p.s == null ? null : Math.round(p.s); }, 1],
-      ["Potencia", function (p) { return p.r && p.r[0]; }, 1],
-      ["Control", function (p) { return p.r && p.r[1]; }, 1],
-      ["Rebote", function (p) { return p.r && p.r[2]; }, 1],
-      ["Manejo", function (p) { return p.r && p.r[3]; }, 1],
-      ["Punto dulce", function (p) { return p.r && p.r[4]; }, 1],
-      ["PVP", function (p) { return p.p; }, 2],
-      ["Nueva hoy desde", function (p) { return p.h; }, 2],
-      ["Codo y muñeca", function (p) { var c = codo(p); return c && c.t.split(":")[0]; }],
-      ["Núcleo", function (p) { return p.nu; }],
+      ["Potencia", function (p) { return p.r && p.r[0]; }, 1, 0],
+      ["Control", function (p) { return p.r && p.r[1]; }, 1, 1],
+      ["Salida de bola", function (p) { return p.r && p.r[2]; }, 1, 2],
+      ["Manejo", function (p) { return p.r && p.r[3]; }, 1, 3],
+      ["Punto dulce", function (p) { return p.r && p.r[4]; }, 1, 4],
+      ["Codo y muñeca", function (p) { var c = codo(p); return c && c.tit.t.replace(" con el brazo", "").replace(" para el brazo", ""); }],
+      ["Gama", function (p) { return p.ga; }],
+      ["Precio de salida", function (p) { return p.p; }, 2],
       ["Caras", function (p) { return p.ca; }],
+      ["Núcleo", function (p) { return p.nu; }],
       ["Jugador", function (p) { return p.j; }]
     ];
     filas.forEach(function (f) {
@@ -299,27 +491,26 @@
       var con = vals.filter(function (v) { return v != null && v !== ""; });
       var mejor = null;
       if (f[2] === 1 && con.length > 1) mejor = Math.max.apply(null, con);
-      if (f[2] === 2 && con.length > 1) mejor = f[0] === "Nueva hoy desde" ? Math.min.apply(null, con) : null;
-      // Texto: en lima la que se sale de lo que tienen las demás (si las demás coinciden)
+      if (f[2] === 2 && f[0] === "Nueva hoy desde" && con.length > 1) mejor = Math.min.apply(null, con);
       var moda = null;
-      if (!f[2] && con.length > 1) { var cu = {}; con.forEach(function (v) { cu[v] = (cu[v] || 0) + 1; }); var top = Object.keys(cu).sort(function (a, b) { return cu[b] - cu[a]; })[0]; if (cu[top] >= 2 && cu[top] < con.length) moda = top; if (con.length === 2 && String(con[0]) !== String(con[1])) moda = "__dos"; }
-      h += '<div class="fila"><div class="lab">' + f[0] + '</div><div class="celdas ' + cols + '">' + vals.concat(ps.length < 2 ? ["__hueco"] : []).map(function (v) {
-        if (v === "__hueco") return "<div></div>";
+      if (!f[2] && con.length > 1) { var cu = {}; con.forEach(function (v) { cu[v] = (cu[v] || 0) + 1; }); var top = Object.keys(cu).sort(function (a, b) { return cu[b] - cu[a]; })[0]; if (cu[top] >= 2 && cu[top] < con.length) moda = top; }
+      h += '<div class="fila"><div class="lab">' + f[0] + '</div><div class="celdas ' + cols + '">' + vals.map(function (v) {
         if (v == null || v === "") return '<div class="celda sin">sin dato</div>';
         var dif = (mejor != null && v === mejor && con.some(function (x) { return x !== mejor; })) || (moda != null && String(v) !== moda);
-        var inner = f[2] === 1 ? '<span class="mb"><i><b data-w="' + v + '"></b></i>' + Math.round(v) + "</span>" : f[2] === 2 ? eur(v) : esc(v);
+        var inner;
+        if (f[2] === 1) { var n = nivel(pct(ORDEN[f[3]], v)); var pts = ""; for (var k = 0; k < 5; k++) pts += '<i class="' + (k <= n ? "on" : "") + '"></i>'; inner = '<span class="pts n' + n + '">' + pts + "</span>" + NIV[n]; }
+        else inner = f[2] === 2 ? eur(v) : esc(v);
         return '<div class="celda' + (dif ? " dif" : "") + '">' + inner + "</div>";
       }).join("") + "</div></div>";
     });
-    h += '</div></div><p class="leyenda"><i></i>En lima: lo que la distingue de las demás; en notas, la mejor; en precio, la más barata.</p>';
+    h += '</div></div><p class="leyenda"><i></i>En lima: la mejor en cada punto de juego y la más barata. Con 3 o 4 palas, también la que se sale de las demás.</p>' + duos();
     $("#v-comparar").innerHTML = h;
-    anchos($("#v-comparar"));
     conectaBuscador();
   }
   function busca(q, n) {
     var t = norm(q).split(" ").filter(Boolean); if (!t.length) return [];
     return L.filter(function (p) { var s = p._q || (p._q = norm(p.n + " " + p.m + " " + (p.j || ""))); return t.every(function (w) { return s.indexOf(w) >= 0; }); })
-      .sort(function (a, b) { return (b.y || 0) - (a.y || 0); }).slice(0, n || 6);
+      .sort(function (a, b) { return (b.h != null) - (a.h != null) || (b.y || 0) - (a.y || 0); }).slice(0, n || 6);
   }
   function conectaBuscador() {
     var inp = $("#cmpQ"), sug = $("#sug"); if (!inp) return;
@@ -358,8 +549,6 @@
   ["dragenter", "dragover"].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add("sobre"); }); });
   ["dragleave", "drop"].forEach(function (ev) { drop.addEventListener(ev, function () { drop.classList.remove("sobre"); }); });
   drop.addEventListener("drop", function (e) { e.preventDefault(); cargaImagen(e.dataTransfer.files[0]); });
-
-  // Empareja lo que lee la IA con el catálogo: mismas palabras, misma marca, mismo año
   function empareja(l) {
     var marca = norm(l.marca), modelo = norm(l.modelo), anio = String(l.anio || "").match(/20\d\d/);
     var tk = (marca + " " + modelo).split(" ").filter(function (w) { return w && w !== "pala" && w !== "padel"; });
@@ -371,7 +560,7 @@
       if (marca && norm(p.m) === marca) sc += 2;
       if (anio && String(p.y) === anio[0]) sc += 3;
       var sobran = ws.filter(function (w) { return tk.indexOf(w) < 0 && !/^20\d\d$/.test(w); }).length;
-      return { p: p, sc: sc - sobran * 0.3 };
+      return { p: p, sc: sc - sobran * 0.3 + (p.h != null ? 0.2 : 0) };
     }).filter(function (x) { return x.sc >= 4; }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, 8);
   }
   var ULT = null;
@@ -379,7 +568,7 @@
     if (!IMG) return;
     var btn = this; btn.disabled = true;
     $("#resultado").innerHTML = '<div class="cargando"><i></i>Leyendo la captura…</div>';
-    fetch("/api/padel/analizar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ img: IMG }) })
+    fetch("/api/palas/analizar", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ img: IMG }) })
       .then(function (r) { return r.json().catch(function () { return { error: "Respuesta no válida" }; }); })
       .then(function (d) {
         btn.disabled = false;
@@ -387,7 +576,6 @@
         var l = d.lectura || {};
         if (l.precio && !$("#pide").value) $("#pide").value = l.precio;
         var cand = empareja(l);
-        // Dudosa si la lectura es poco segura o si hay otra pala con la misma puntuación (p. ej. solo «Metalbone», sin versión)
         var duda = !cand.length || l.confianza === "baja" || (cand[1] && cand[1].sc >= cand[0].sc - 0.5);
         ULT = { l: l, cand: cand, elegida: cand[0] ? cand[0].p.i : null, duda: duda };
         pintaResultado();
@@ -405,24 +593,22 @@
       h += '<div class="otra"><label class="lab" for="otraSel">' + (ULT.duda && !ULT.tocada ? "Hay varias parecidas: elige la del anuncio" : "¿No es esa? Elige la buena") + '</label><select id="otraSel">' +
         ULT.cand.map(function (c) { return '<option value="' + esc(c.p.i) + '"' + (c.p.i === ULT.elegida ? " selected" : "") + ">" + esc(c.p.n) + "</option>"; }).join("") + '<option value="">Ninguna de estas</option></select></div>';
     }
-    // Precio
     var v = veredictoPrecio(pide, p);
     h += '<div class="tarj"><div class="lab">Precio</div>' +
       '<div class="vs"><div><small>Piden</small><b>' + (pide ? eur(pide) : "—") + '</b></div><div><small>Nueva hoy desde</small><b>' + (p && p.h != null ? eur(p.h) : "—") + "</b></div></div>" +
       '<div class="verd"><div class="' + (v && v.nivel === 0 ? "on v-bien" : "") + '">Buen precio</div><div class="' + (v && v.nivel === 1 ? "on" : "") + '">Normal</div><div class="' + (v && v.nivel === 2 ? "on v-mal" : "") + '">Cara</div></div>' +
-      '<p class="nota-p">' + (v ? (v.pct > 0 ? v.pct + " % menos que nueva" : v.pct === 0 ? "Lo mismo que nueva" : Math.abs(v.pct) + " % más que nueva") + (p.ht ? " en " + esc(p.ht) : "") + (p.hf ? " (" + esc(p.hf) + ")" : "") + ". Buen precio = 25 % o más por debajo." : !pide ? "Escribe lo que piden para compararlo." : "Esta pala no tiene precio de tienda hoy: no hay con qué comparar.") + "</p></div>";
-    // ¿Original?
+      '<p class="nota-p">' + (v ? (v.pct > 0 ? v.pct + " % menos que nueva" : v.pct === 0 ? "Lo mismo que nueva" : Math.abs(v.pct) + " % más que nueva") + (p.ht ? " en " + esc(p.ht) : "") + ". Buen precio = 25 % o más por debajo." : !pide ? "Escribe lo que piden para compararlo." : "Esta pala no tiene precio de tienda hoy: no hay con qué comparar.") + "</p></div>";
     var al = (l.alertas || []).filter(Boolean);
     var est = al.length ? 2 : l.confianza === "alta" ? 0 : 1;
     h += '<div class="tarj"><div class="lab">¿Original?</div><div class="verd"><div class="' + (est === 0 ? "on v-bien" : "") + '">Nada raro a la vista</div><div class="' + (est === 1 ? "on" : "") + '">No se puede asegurar</div><div class="' + (est === 2 ? "on v-mal" : "") + '">Revisa esto</div></div>' +
       (al.length ? '<ul class="alertas">' + al.map(function (a) { return "<li>" + esc(a) + "</li>"; }).join("") + "</ul>" : "") +
-      '<p class="nota-p">Con una foto nadie puede asegurar que es original. Compara los detalles con la foto oficial.</p>' +
+      '<p class="nota-p">Con una foto nadie puede asegurar que es original. Compara los detalles con las fotos oficiales.</p>' +
       (p ? '<div class="dos"><figure><div class="ph"><img src="' + IMG + '" alt="Foto del anuncio"></div><figcaption>Anuncio</figcaption></figure><figure><div class="ph">' + foto(p, 512, "of") + "</div><figcaption>Oficial</figcaption></figure></div>" : "") + "</div>";
     if (l.estado) h += '<div class="tarj"><div class="lab">Estado según el anuncio</div><p class="m0">' + esc(l.estado) + "</p></div>";
     if (p) {
-      var cd = codo(p);
-      h += '<div class="tarj"><div class="lab">La pala</div>' + seg("Forma", ["Redonda", "Lágrima", "Diamante"], p.f) + seg("Tacto", TACTOS, p.t) + seg("Balance", ["Bajo", "Medio", "Alto"], p.bn, p.bn ? "" : (p.b || "sin dato")) +
-        '<div class="datos">' + dato("Gama (por su PVP)", gama(p)) + dato("PVP", p.p != null ? eur(p.p) : null) + dato("Codo y muñeca", cd && cd.t, cd && cd.c) + dato("Nota Padelful", p.s != null ? Math.round(p.s) + " / 100" : null) + "</div>" +
+      var cd = codo(p), vv = valoracion(p);
+      h += '<div class="tarj"><div class="lab">La pala</div><div class="insignias">' + (vv ? '<span class="ins ' + vv.c + '"><b>' + vv.t + "</b>" + vv.d + "</span>" : "") + (p.ga ? '<span class="ins"><b>Gama ' + p.ga.toLowerCase() + "</b>" + esc(p.gp || "") + "</span>" : "") + (cd ? '<span class="ins"><b>' + cd.tit.t + "</b></span>" : "") + "</div>" +
+        seg("Forma", ["Redonda", "Lágrima", "Diamante"], p.f) + seg("Tacto", TACTOS, p.t) + seg("Balance", ["Bajo", "Medio", "Alto"], p.bn, p.bh ? "lo habitual en su forma" : "") +
         '<a class="btn-prim" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '">Ver ficha completa</a></div>';
     }
     $("#resultado").innerHTML = h;
@@ -430,8 +616,8 @@
   }
 
   /* ---------- Arranque ---------- */
-  guardaCmp();
   var st = leeUrl();
   history.replaceState(st, "", url(st));
+  guardaCmp();
   pinta(st);
 })();

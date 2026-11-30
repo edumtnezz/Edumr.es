@@ -1,24 +1,150 @@
-"""Construye palas/datos.js a partir de lo leído de Padelful (padelful.py) + extra.json.
-Uso:
-  python3 scripts/palas/padelful.py slugs.txt cat.jsonl     # lee fichas (1 por segundo, se identifica como edumr.es)
-  python3 scripts/palas/construir.py cat.jsonl [más.jsonl…]  # escribe padel/datos.js
-Regla: nada inventado. Si Padelful no da un dato, no se pone (la web enseña «sin dato»)."""
-import json, re, sys, os, datetime
+"""Construye padel/datos.js juntando varias fuentes reales:
+  - Padelful (padelful.py): ficha técnica, valoraciones, balance del análisis, precios por tienda.
+  - Padel Market y PadelPROShop (products.json de sus tiendas): precio, fotos de varios ángulos, balance de su descripción, «más vendidas».
+  - scripts/palas/extra.json: datos sueltos con su fuente.  scripts/palas/listas.json: listas de la web con su fuente.
+Uso: python3 scripts/palas/construir.py --pf r2/*.jsonl --pm pm/*.json --pps pps/*.json
+Regla: nada inventado. Lo que se deduce con una regla se marca como tal (p. ej. balance «habitual en su forma»)."""
+import json, re, sys, os, glob, datetime, html, unicodedata, argparse
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bal  # noqa: E402
+
 TACTOS = ["Blando", "Medio-Blando", "Medio", "Medio-Duro", "Duro"]
-FORMAS = {"redonda": "Redonda", "lagrima": "Lágrima", "lágrima": "Lágrima", "diamante": "Diamante"}
+FORMAS = {"redonda": "Redonda", "lagrima": "Lágrima", "lágrima": "Lágrima", "diamante": "Diamante", "hibrida": "Híbrida", "híbrida": "Híbrida"}
+# Padel Market, «Cómo elegir pala según tu nivel»: balance habitual de cada forma
+BAL_FORMA = {"Redonda": "Bajo", "Lágrima": "Medio", "Híbrida": "Alto", "Diamante": "Alto"}
+BAL_FORMA_SRC = "https://padelmarket.com/es-eu/blogs/blog/como-elegir-pala-padel-segun-tu-nivel"
+STOP = {"plus", "pro", "edition", "ltd", "limited", "comfort", "hybrid", "light", "lite", "black", "white", "woman", "w", "attack", "control",
+        "power", "soft", "series", "edt", "x", "geo", "edge", "xtrem", "junior", "jr", "air", "carbon", "tour", "team", "elite", "master"}
+
+def norm(s):
+    s = unicodedata.normalize("NFD", str(s or "").lower())
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 def num(x):
     return None if x is None else (int(x) if float(x).is_integer() else round(float(x), 2))
 
-def main(fs):
+def texto(h):
+    return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", h or ""))).strip()
+
+RUIDO = {"pala", "padel", "de", "by", "the", "racket", "exclusiva", "exclusive", "padelproshop", "edicion", "la", "el", "y", "and", "luxury", "alum", "nfa"}
+def tokens(s):
+    return [t for t in norm(s).split() if t not in RUIDO]
+
+def carga_tienda(pats, nombre, base):
+    out = []
+    for f in sorted(set(sum([glob.glob(p) for p in pats], []))):
+        try:
+            ps = json.load(open(f)).get("products", [])
+        except Exception:
+            continue
+        for p in ps:
+            v = p.get("variants") or [{}]
+            precios = [float(x["price"]) for x in v if x.get("price") and x.get("available", True)]
+            todos = [float(x["price"]) for x in v if x.get("price")]
+            cmp_ = [float(x["compare_at_price"]) for x in v if x.get("compare_at_price")]
+            out.append({
+                "tienda": nombre, "titulo": p["title"], "url": base + "/products/" + p["handle"],
+                "precio": min(precios) if precios else (min(todos) if todos else None), "hay": bool(precios),
+                "pvp": max(cmp_) if cmp_ else None, "tags": p.get("tags") or [],
+                "imgs": [i["src"] for i in (p.get("images") or []) if not re.search(r"test|none_|placeholder", i["src"], re.I)][:6], "texto": texto(p.get("body_html")),
+                "tk": set(tokens(re.sub(r"\(pala\)", "", p["title"], flags=re.I))),
+            })
+    return out
+
+VARIANTE = {"jr", "junior", "boy", "girl", "kids", "attack", "atk", "lite", "light", "hybrid", "comfort", "limited", "edition", "ltd", "edt",
+            "buenos", "aires", "riyadh", "london", "paris", "negro", "oro", "black", "white", "gold", "w", "woman", "geo", "edge", "x", "ctrl",
+            "ctr", "control", "pwr", "power", "soft", "team", "carbon", "pro", "plus", "superlight", "fip", "wc", "espana", "mexico", "premier",
+            "reserve", "classics", "series", "xtrem", "xtreme", "12k", "18k", "3k", "24k", "16k", "hrd", "air", "evo", "master", "tour", "smash"}
+JUG_TK = set()
+
+def empareja(pal, prods):
+    """Producto de tienda que es ESTA pala: misma marca, mismo año y las mismas palabras salvo el nombre del jugador.
+    Si una de las dos dice «Junior», «Attack», «Light», una edición… y la otra no, NO es la misma pala."""
+    tk = set(tokens(pal["n"]))
+    marca = norm(pal["m"]).split()[0] if pal.get("m") else ""
+    anio = str(pal.get("y") or "")
+    for q in prods:
+        if marca and marca not in q["tk"]:
+            continue
+        qa = [t for t in q["tk"] if re.fullmatch(r"20[12]\d", t)]
+        if not anio or anio not in qa:
+            continue
+        dif = tk ^ q["tk"]
+        if all((t in JUG_TK and t not in VARIANTE) for t in dif):
+            return q
+    return None
+
+def jugador(nombre, conocidos):
+    m = re.search(r"\b20[12]\d\b\s*-?\s*(.+)$", nombre)
+    if not m:
+        return None
+    cola = m.group(1).strip()
+    pal = cola.split()
+    if not (2 <= len(pal) <= 3) or any(norm(w) in STOP for w in pal) or not all(w[:1].isupper() for w in pal):
+        return None
+    return cola if norm(cola) in conocidos else None
+
+def gama(p):
+    ca = norm(p.get("ca")); ma = norm(p.get("ma"))
+    ks = [int(k) for k in re.findall(r"(\d+)\s*k\b", ca)]
+    carbono = "carbon" in ca or "carbono" in ca or bool(ks)
+    vidrio = "vidrio" in ca or "glass" in ca or "fibrix" in ca
+    por = []
+    if p.get("ca"): por.append("caras de " + p["ca"])
+    if p.get("ma") and ("carbon" in ma): por.append("marco de carbono")
+    if p.get("j"): por.append("pala de " + p["j"])
+    if p.get("p"): por.append("salió a " + str(num(p["p"])) + " €")
+    if (ks and max(ks) >= 12) or (carbono and p.get("j") and (p.get("p") or 0) >= 250):
+        g = "Alta"
+    elif carbono:
+        g = "Media"
+    elif vidrio:
+        g = "De iniciación"
+    else:
+        return None, None
+    return g, " · ".join(por)
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--pf", nargs="+", required=True)
+    ap.add_argument("--pm", nargs="*", default=[])
+    ap.add_argument("--pps", nargs="*", default=[])
+    a = ap.parse_args()
     extra = json.load(open(os.path.join(RAIZ, "scripts/palas/extra.json")))
+    listas = json.load(open(os.path.join(RAIZ, "scripts/palas/listas.json")))["listas"]
+    pm = carga_tienda(a.pm, "Padel Market", "https://padelmarket.com")
+    pps = carga_tienda(a.pps, "PadelPROShop", "https://padelproshop.com")
+
     vistos = {}
-    for f in fs:
+    for f in sorted(set(sum([glob.glob(p) for p in a.pf], []))):
         for l in open(f):
-            o = json.loads(l.replace("\u00ad", ""))
-            vistos[o["id"]] = o  # el último leído manda
+            o = json.loads(l.replace("­", ""))
+            vistos[o["id"]] = o
+
+    # Jugadores conocidos: etiquetas de Padel Market o nombre que se repite en dos o más palas de Padelful
+    conocidos = {norm(t) for q in pm for t in q["tags"] if len(t.split()) in (2, 3) and t[:1].isupper()}
+    colas = {}
+    for o in vistos.values():
+        m = re.search(r"\b20[12]\d\b\s*-?\s*(.+)$", o.get("nombre") or "")
+        if m: colas[norm(m.group(1))] = colas.get(norm(m.group(1)), 0) + 1
+    conocidos |= {k for k, v in colas.items() if v >= 2 and len(k.split()) in (2, 3) and not (set(k.split()) & STOP)}
+
+    for k in conocidos: JUG_TK.update(k.split())
+    # Forma bonita del nombre (con tildes) de cada jugador
+    bonito = {}
+    for o in vistos.values():
+        m = re.search(r"\b20[12]\d\b\s*-?\s*(.+)$", o.get("nombre") or "")
+        if m and norm(m.group(1)) in conocidos:
+            c = m.group(1).strip()
+            if sum(ch in "áéíóúñÁÉÍÓÚÑ" for ch in c) >= sum(ch in "áéíóúñÁÉÍÓÚÑ" for ch in bonito.get(norm(c), "")):
+                bonito[norm(c)] = c
+    vendidas = {}
+    for it in next(l for l in listas if l["id"] == "mas-vendidas")["items"]:
+        if it.get("i"): vendidas[it["i"]] = it["nota"]
+
     out = []
     for sl, o in vistos.items():
         if not o.get("nombre") or not o.get("marca"):
@@ -28,8 +154,7 @@ def main(fs):
         mo = o["nombre"]
         if mo.lower().startswith(o["marca"].lower() + " "):
             mo = mo[len(o["marca"]) + 1:]
-        if mo != o["nombre"]:
-            p["mo"] = mo
+        if mo != o["nombre"]: p["mo"] = mo
         y = re.findall(r"(20[12]\d)", sl)
         if y: p["y"] = int(y[-1])
         fo = FORMAS.get((sp.get("Forma") or "").strip().lower())
@@ -47,22 +172,102 @@ def main(fs):
             vals = [sub.get(k) for k in keys]
             esc = 10 if all(v is None or v <= 10 for v in vals) else 1
             p["r"] = [None if v is None else num(v * esc) for v in vals]
-        if o.get("pvp"): p["p"] = num(o["pvp"])
-        if o.get("hoy"):
-            p["h"] = num(o["hoy"]); p["ht"] = o.get("tienda"); p["hf"] = o.get("hoy_fecha")
         v = (o.get("veredicto") or "").strip()
         if v and len(v) <= 220 and not v.lower().startswith("analizamos"): p["v"] = v
         im = o.get("img")
-        if im:
-            p["img"] = 1 if im == "https://www.padelful.com/images/rackets/variants/" + sl + "-512.webp" else im
+        if im: p["img"] = 1 if im == "https://www.padelful.com/images/rackets/variants/" + sl + "-512.webp" else im
+        if o.get("pvp"): p["p"] = num(o["pvp"])
+        j = jugador(o["nombre"], conocidos)
+        if j: p["j"] = bonito.get(norm(j), j); p["js"] = "https://www.padelful.com/es/palas/" + sl
+
+        # Tiendas: Padelful (precio por tienda) + Padel Market + PadelPROShop
+        precios = {}  # clave: nombre de tienda en minúsculas (Padelful escribe «PadelProShop», la tienda «PadelPROShop»)
+        for nom, pr in o.get("tiendas") or []:
+            k = nom.lower()
+            if pr and (k not in precios or pr < precios[k]["p"]):
+                precios[k] = {"t": nom, "p": num(pr)}
+        prods = [q for q in (empareja(p, pps), empareja(p, pm)) if q]
+        for q in prods:
+            k = q["tienda"].lower()
+            ya = precios.get(k)
+            if q["precio"] and q["hay"]:
+                pr = min(num(q["precio"]), ya["p"]) if ya and ya.get("p") else num(q["precio"])
+                precios[k] = {"t": q["tienda"], "p": pr, "u": q["url"]}
+            elif ya:
+                ya["u"] = q["url"]
+            else:
+                precios[k] = {"t": q["tienda"], "u": q["url"]}
+            if not p.get("p") and q["pvp"]:
+                p["p"] = num(q["pvp"]); p["ps"] = q["url"]
+        if precios:
+            p["ti"] = sorted(precios.values(), key=lambda x: x.get("p") or 1e9)
+            conp = [x for x in p["ti"] if x.get("p")]
+            if conp:
+                p["h"] = conp[0]["p"]; p["ht"] = conp[0]["t"]; p["hn"] = len(conp)
+                if o.get("hoy_fecha"): p["hf"] = o["hoy_fecha"]
+        # Fotos de varios ángulos de la tienda
+        for q in prods:
+            if len(q["imgs"]) > 1:
+                p["g"] = [u + ("&" if "?" in u else "?") + "width=700" for u in q["imgs"][:6]]
+                p["gs"] = q["url"]
+                break
+        # Balance: análisis de Padelful > descripción de la tienda > habitual de su forma (Padel Market)
+        if o.get("bal"):
+            p["bn"] = o["bal"]; p["b"] = o["bal_txt"].capitalize(); p["bs"] = "https://www.padelful.com/es/palas/" + sl
+        else:
+            for q in prods:
+                bn, bt = bal.balance("Análisis técnico " + q["texto"])
+                if bn:
+                    p["bn"] = bn; p["b"] = bt["t"].capitalize(); p["bs"] = q["url"]; break
+        if not p.get("bn") and p.get("f") in BAL_FORMA:
+            p["bn"] = BAL_FORMA[p["f"]]; p["bh"] = 1; p["bs"] = BAL_FORMA_SRC
+        # Ventas
+        if sl in vendidas:
+            p["ve"] = vendidas[sl] + " (ventas 2026)"; p["vs"] = "https://www.padeladdict.com/palas-padel-mas-vendidas-2026/"
+        else:
+            for q in prods:
+                if q["tienda"] == "Padel Market" and "Bestsellers" in q["tags"]:
+                    p["ve"] = "Entre las más vendidas de Padel Market"; p["vs"] = q["url"]; break
         for k, val in (extra.get(sl) or {}).items():
             p[k] = val
+        if p.get("bn") and not p.get("bh") and p.get("b") is None:
+            p["b"] = p["bn"]
+        g, gp = gama(p)
+        if g: p["ga"] = g; p["gp"] = gp
         out.append(p)
+
     out.sort(key=lambda p: (-(p.get("y") or 0), p["n"]))
+    ids = {p["i"] for p in out}
+    # Listas: comprobar ids; las que no están en el catálogo se buscan por nombre en las tiendas
+    for l in listas:
+        for it in l["items"]:
+            if it.get("i") and it["i"] not in ids:
+                raise SystemExit("Lista " + l["id"] + ": id que no está en el catálogo: " + it["i"])
+            if it.get("n"):
+                tk = set(tokens(it["n"]))
+                q = None
+                for prods in (pps, pm):
+                    cands = [(len(tk & x["tk"]) / len(tk | x["tk"]), x) for x in prods if tk and tk <= (x["tk"] | {"limited", "edition"})]
+                    if cands:
+                        q = max(cands, key=lambda c: c[0])[1]; break
+                if q:
+                    if q["imgs"]: it["img"] = q["imgs"][0] + ("&" if "?" in q["imgs"][0] else "?") + "width=400"
+                    it["u"] = q["url"]; it["t"] = q["tienda"]
+                    if q["precio"] and q["hay"]: it["p"] = num(q["precio"])
+    # Calidad-precio: entre las mejor valoradas (el 25 % con más nota), las más baratas hoy
+    notas = sorted([p["s"] for p in out if p.get("s") is not None])
+    corte = notas[int(len(notas) * 0.75)] if notas else 100
+    cp = sorted([p for p in out if p.get("s") is not None and p["s"] >= corte and p.get("h") and p.get("y", 0) >= 2024], key=lambda p: p["h"])[:10]
+    listas.append({"id": "calidad-precio", "t": "Calidad-precio", "c": "Entre las mejor valoradas (el 25 % con más nota), las más baratas hoy en tienda.",
+                   "src": [{"n": "Notas de Padelful y precios de tiendas del " + datetime.date.today().strftime("%d/%m/%Y"), "u": "https://www.padelful.com/es/palas"}],
+                   "items": [{"i": p["i"]} for p in cp]})
     hoy = datetime.date.today().isoformat()
-    js = "/* Catálogo de palas: datos, notas, imágenes y precios de Padelful (padelful.com), leídos el " + hoy + ".\n   Generado con scripts/palas/construir.py. No editar a mano. */\nwindow.PALAS=" + json.dumps({"act": hoy, "list": out}, ensure_ascii=False, separators=(",", ":")) + ";\n"
+    datos = {"act": hoy, "list": out, "listas": listas}
+    js = ("/* Catálogo de palas: Padelful, Padel Market y PadelPROShop (fichas, notas, balance, precios y fotos), leídos el " + hoy +
+          ".\n   Generado con scripts/palas/construir.py. No editar a mano. */\nwindow.PALAS=" + json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + ";\n")
     open(os.path.join(RAIZ, "padel/datos.js"), "w").write(js)
-    print(len(out), "palas ·", round(len(js) / 1024), "KB")
+    c = lambda k: sum(1 for p in out if p.get(k))
+    print(len(out), "palas ·", round(len(js) / 1024), "KB · balance", c("bn"), "(habitual", c("bh"), ") · jugador", c("j"), "· tiendas", c("ti"), "· fotos", c("g"), "· gama", c("ga"), "· ventas", c("ve"))
 
 if __name__ == "__main__":
-    main(sys.argv[1:])
+    main()

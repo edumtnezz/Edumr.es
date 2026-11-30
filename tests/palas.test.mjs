@@ -33,6 +33,21 @@ test("catálogo: cada pala con id válido, nombre y fuente; sin campos vacíos i
     if (p.h != null) assert.ok(p.h > 0 && p.h < 2000, "precio hoy " + p.i);
     if (p.ve) assert.ok(p.vs, "ventas sin fuente " + p.i);
     if (p.bn) assert.ok(p.bs, "balance sin fuente " + p.i);
+    if (p.ga) assert.ok(p.gp, "gama sin motivo " + p.i);
+    for (const t of p.ti || []) assert.ok(t.t && (t.p == null || (t.p > 0 && t.p < 2000)), "tienda " + p.i);
     if (p.j) assert.ok(p.js, "jugador sin fuente " + p.i);
+  }
+});
+
+test("listas: 10 palas cada una, con fuente, y las del catálogo existen", () => {
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(new URL("../padel/datos.js", import.meta.url), "utf8"), ctx);
+  const d = ctx.window.PALAS, ids = new Set(d.list.map((p) => p.i));
+  for (const id of ["mejores-2026", "mas-vendidas", "control", "ataque", "menos-100", "calidad-precio"]) {
+    const l = d.listas.find((x) => x.id === id);
+    assert.ok(l, "falta la lista " + id);
+    assert.equal(l.items.length, 10, id);
+    assert.ok(l.src.length && l.src.every((s) => /^https:/.test(s.u)), "fuente " + id);
+    for (const it of l.items) assert.ok(it.i ? ids.has(it.i) : it.n, id + " " + JSON.stringify(it));
   }
 });

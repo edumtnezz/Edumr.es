@@ -1,0 +1,85 @@
+{
+  "_nota": "Listas de la web. Cada pala con su fuente. 'i' = id del catálogo; 'n' = nombre tal cual lo da la fuente cuando la pala no está en el catálogo (se busca en las tiendas).",
+  "listas": [
+    {
+      "id": "mejores-2026", "t": "Mejores palas de 2026", "c": "Las 10 que marcan el año, de todos los estilos.",
+      "src": [{"n": "Padelful · Las mejores palas de 2026", "u": "https://www.padelful.com/es/mejores-palas-padel"}],
+      "items": [
+        {"i": "nox-at10-luxury-genius-18k-alum-2026-agustin-tapia"},
+        {"i": "bullpadel-vertex-05-2026-juan-tello"},
+        {"i": "bullpadel-hack-04-2026-paquito-navarro"},
+        {"i": "head-extreme-pro-2026"},
+        {"i": "star-vie-raptor-2026-plus"},
+        {"i": "bullpadel-neuron-02-2026-fede-chingotto"},
+        {"i": "nox-at10-genius-attack-18k-alum-2026"},
+        {"i": "star-vie-black-titan-2026"},
+        {"i": "babolat-viper-3-0-2026-juan-lebron"},
+        {"i": "adidas-metalbone-hrd-plus-2026-ale-galan"}
+      ]
+    },
+    {
+      "id": "mas-vendidas", "t": "Las más vendidas", "c": "Ranking de ventas de 2026 de PadelPROShop, y la más vendida de Padel Market.",
+      "src": [{"n": "Padel Addict · Palas más vendidas en 2026 (PadelPROShop)", "u": "https://www.padeladdict.com/palas-padel-mas-vendidas-2026/"}, {"n": "Padel Market · Bestsellers", "u": "https://padelmarket.com/es-eu/collections/best-sellers"}],
+      "items": [
+        {"i": "nox-at10-genius-18k-alum-2025-agustin-tapia", "nota": "N.º 1 en PadelPROShop"},
+        {"i": "nox-at10-luxury-genius-12k-alum-xtrem-2026-agustin-tapia", "nota": "N.º 2 en PadelPROShop"},
+        {"n": "Siux Fenix Pro 5 Black 2025", "nota": "N.º 3 en PadelPROShop"},
+        {"n": "Siux Electra Pro ST4 2025", "nota": "N.º 4 en PadelPROShop"},
+        {"i": "adidas-metalbone-hrd-plus-2024", "nota": "N.º 5 en PadelPROShop"},
+        {"i": "adidas-metalbone-3-3-2024", "nota": "N.º 6 en PadelPROShop"},
+        {"n": "Nox AT10 Genius 18K Limited Edition", "nota": "N.º 7 en PadelPROShop"},
+        {"n": "Nox AT10 Genius 18K Negro/Oro", "nota": "N.º 8 en PadelPROShop"},
+        {"n": "Nox AT10 Genius Attack 18K Limited Edition", "nota": "N.º 9 en PadelPROShop"},
+        {"n": "Nox Future Hybrid 12K NFA Series 2025", "nota": "La más vendida de Padel Market"}
+      ]
+    },
+    {
+      "id": "control", "t": "Mejores de control", "c": "Para ganar el punto colocando la bola: redondas y punto dulce grande.",
+      "src": [{"n": "Padelful · Mejores palas de control", "u": "https://www.padelful.com/es/mejores-palas-padel-control"}, {"n": "Padelful · Mejores palas para nivel avanzado", "u": "https://www.padelful.com/es/mejores-palas-padel-avanzado"}],
+      "items": [
+        {"i": "oxdog-pure-pro-plus-2026"},
+        {"i": "babolat-counter-viper-2026"},
+        {"i": "siux-trilogy-pro-2026"},
+        {"i": "dunlop-galactica-os-lite-2025"},
+        {"i": "kuikma-control-pro-2025"},
+        {"i": "bullpadel-neuron-02-2026-fede-chingotto"},
+        {"i": "babolat-counter-veron-2026"},
+        {"i": "nox-ml10-pro-cup-rough-surface-edition-2025"},
+        {"i": "alkemia-terra-2026", "nota": "Control con pegada"},
+        {"i": "oxdog-hyper-pro-2-0-2026", "nota": "Polivalente que tira a control"}
+      ]
+    },
+    {
+      "id": "ataque", "t": "Mejores de ataque", "c": "Para cerrar los puntos en la red: diamantes con mucha pegada.",
+      "src": [{"n": "Padelful · Mejores palas de ataque", "u": "https://www.padelful.com/es/mejores-palas-padel-ataque"}, {"n": "Padelful · Mejores palas para nivel avanzado", "u": "https://www.padelful.com/es/mejores-palas-padel-avanzado"}],
+      "items": [
+        {"i": "bullpadel-hack-04-2026-paquito-navarro"},
+        {"i": "head-extreme-pro-2026"},
+        {"i": "star-vie-triton-power-2026-plus"},
+        {"i": "nox-at10-genius-attack-18k-alum-2026"},
+        {"i": "nox-ea10-ventus-attack-12k-xtrem-2026"},
+        {"i": "siux-pegasus-pro-2026"},
+        {"i": "adidas-metalbone-hrd-plus-2026-ale-galan"},
+        {"i": "babolat-viper-3-0-2026-juan-lebron"},
+        {"i": "head-coello-pro-2026"},
+        {"i": "oxdog-ultimate-pro-plus-2026"}
+      ]
+    },
+    {
+      "id": "menos-100", "t": "Por menos de 100 €", "c": "Palas baratas que merecen la pena.",
+      "src": [{"n": "Padelful · Mejores palas por menos de 100 €", "u": "https://www.padelful.com/es/mejores-palas-padel-menos-100-euros"}, {"n": "Padelspeak · Top 10 por menos de 100 € (12/11/2026)", "u": "https://padelspeak.com/es/?p=64534"}],
+      "items": [
+        {"i": "joma-slam-soft-gris-negro-2025"},
+        {"i": "joma-tournament-soft-rojo-blanco-2025"},
+        {"i": "bullpadel-indiga-ctr-2026"},
+        {"i": "head-extreme-evo-2026"},
+        {"i": "bullpadel-indiga-pwr-2026"},
+        {"i": "siux-beat-hybrid-3-2026"},
+        {"i": "nox-x-zero-2026"},
+        {"i": "babolat-air-crest-2026"},
+        {"i": "babolat-counter-crest-2026"},
+        {"i": "babolat-counter-x-crest-2026"}
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Palas · edumr.es</title>
+<title>Pádel · edumr.es</title>
 <meta name="description" content="Comparador de palas de pádel: fichas con datos reales, analizador de anuncios de Vinted y comparativa lado a lado.">
 <meta name="theme-color" content="#F2F2EC">
 <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
@@ -29,6 +29,7 @@
 
 <main id="app">
   <section id="v-catalogo" class="vista" hidden>
+    <div class="listas" id="listas" aria-label="Listas"></div>
     <div class="buscar">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
       <label class="sr" for="q">Buscar pala</label>
@@ -54,6 +55,8 @@
 
   <section id="v-ficha" class="vista" hidden></section>
 
+  <section id="v-lista" class="vista" hidden></section>
+
   <section id="v-analizar" class="vista" hidden>
     <h1 class="h-vista">Analizar un anuncio</h1>
     <p class="sub">Sube o pega la captura del anuncio de Vinted o Wallapop.</p>
@@ -76,8 +79,10 @@
   <section id="v-comparar" class="vista" hidden></section>
 </main>
 
+<div class="barra-cmp" id="barraCmp" hidden></div>
+
 <footer class="pie">
-  <p>Datos, notas, imágenes y precios de <a href="https://www.padelful.com/es/palas" rel="noopener" target="_blank">Padelful</a>. Lo que no tiene fuente sale como «sin dato».</p>
+  <p>Datos de <a href="https://www.padelful.com/es/palas" rel="noopener" target="_blank">Padelful</a>, <a href="https://padelmarket.com" rel="noopener" target="_blank">Padel Market</a> y <a href="https://padelproshop.com" rel="noopener" target="_blank">PadelPROShop</a>. Lo que no tiene fuente sale como «sin dato».</p>
   <p><a href="/">edumr.es</a></p>
 </footer>
 
