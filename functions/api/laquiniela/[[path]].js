@@ -5350,10 +5350,20 @@ async function fetchTeamFixtures(env, teamId) {
   const seasonStart = y0 + "-08-01";
   // Toda la temporada (hasta el 31/07): la Porra se puede pronosticar por adelantado (pedido de Edu, 30/11/2026).
   const seasonEnd = (y0 + 1) + "-07-31";
-  const url = `https://api.football-data.org/v4/teams/${teamId}/matches?competitions=PD&dateFrom=${seasonStart}&dateTo=${seasonEnd}`;
-  const res = await fetch(url, { headers: { "X-Auth-Token": token } });
-  if (!res.ok) return null;
-  const j = await res.json();
+  const base = `https://api.football-data.org/v4/teams/${teamId}/matches?competitions=PD`;
+  const fmt = (ms) => new Date(ms).toISOString().slice(0, 10);
+  // 1.º la temporada entera; si football-data no lo acepta, rangos de fechas cada vez más cortos (el último es el de siempre).
+  const urls = [base + "&season=" + y0, base + "&dateFrom=" + seasonStart + "&dateTo=" + seasonEnd, base + "&dateFrom=" + seasonStart + "&dateTo=" + fmt(Date.now() + 60 * 86400000)];
+  let j = null;
+  for (const url of urls) {
+    try {
+      const res = await fetch(url, { headers: { "X-Auth-Token": token } });
+      if (!res.ok) continue;
+      const d = await res.json();
+      if (d && Array.isArray(d.matches) && d.matches.length) { j = d; break; }
+    } catch (e) {}
+  }
+  if (!j) return null;
   return (j.matches || [])
     .filter((m) => m.utcDate && (!m.competition || !m.competition.code || m.competition.code === "PD") && !["POSTPONED", "SUSPENDED", "CANCELLED"].includes(m.status))
     .sort((a, b) => new Date(a.utcDate) - new Date(b.utcDate))
@@ -5385,6 +5395,8 @@ async function getPorraFixtures(env) {
   const now = Date.now();
   let cached = null;
   try { cached = await env.PORRA.get(PORRA_FIX_KEY, "json"); } catch (e) {}
+  // Si aún no hay copia nueva, se usa la anterior (nunca una Porra vacía).
+  if (!cached) { try { cached = await env.PORRA.get("porra:fixtures:v3", "json"); if (cached) cached.updatedAt = 0; } catch (e) {} }
   let lists = cached && cached.lists;
   if (!(cached && cached.updatedAt && now - cached.updatedAt < PORRA_FIX_TTL && lists)) {
     const [rm, barca] = await Promise.all([fetchTeamFixtures(env, TEAM_RM).catch(() => null), fetchTeamFixtures(env, TEAM_BARCA).catch(() => null)]);
