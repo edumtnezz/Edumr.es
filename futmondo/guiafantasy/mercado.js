@@ -2599,6 +2599,12 @@
       if (!finished && !(xiKind === "confirmada") && oPre) {
         const notas = ["home", "away"].map((k) => oPre[k] && oPre[k].antes ? antesTxt(oPre[k].name || m[k], oPre[k].antes) : "").filter(Boolean);
         if (notas.length) {
+          // El campo vacío de ese equipo no se pinta (salía «0-0-0»): basta con el aviso
+          ["home", "away"].forEach((k) => {
+            if (!(oPre[k] && oPre[k].antes)) return;
+            const nm = String(oPre[k].name || m[k]);
+            box.querySelectorAll(".al").forEach((c) => { const f = c.querySelector(".al-foot"); if (f && f.textContent.indexOf(nm + " ·") === 0 && !c.querySelector("a[href*='/jugador/']")) c.remove(); });
+          });
           const nt = el("p", "muted small mpage-live-note", notas.join(" "));
           const an = box.querySelector(".mpage-xi-h");
           if (an) an.insertAdjacentElement("afterend", nt); else box.insertBefore(nt, box.children[1] || null);
