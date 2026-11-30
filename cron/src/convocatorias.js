@@ -25,7 +25,7 @@ export async function vigilarConvocatorias(env, f = fetch, now = Date.now()) {
       if (!url || st.done[url]) continue;
       const ra = await f(url, { headers: UA });
       if (!ra.ok) continue;
-      const c = leerConvocatoria(await ra.text());
+      const c = leerConvocatoria(await ra.text(), club);
       if (!c) { st.done[url] = now; continue; } // sin lista de nombres: no es una convocatoria
       // Solo si es de LaLiga: el rival citado por el club tiene que ser el de nuestro próximo partido
       const partido = partidoDe(jor, club.team, c.titulo + " " + c.resumen + " " + url.replace(/-/g, " "));

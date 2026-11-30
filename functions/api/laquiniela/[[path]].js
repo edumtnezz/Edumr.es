@@ -2889,7 +2889,7 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
         if (abierto && !(duelo.hechos || {})[dk]) {
           // Se guarda la E de TODA la plantilla (no solo la de los titulares de FutbolFantasy) y cómo fue cambiando su once: sirve para afinar la fórmula
           if (convSt === undefined) { try { convSt = (await env.PORRA.get("conv:v1", "json")) || null; } catch (e) { convSt = null; } }
-          const convClub = convSt && convSt.club ? (Object.entries(convSt.club).find(([ck, c]) => c && clubKey(c.team || ({ realmadrid: "Real Madrid", betis: "Real Betis", osasuna: "Osasuna" })[ck] || ck) === k) || [])[1] || null : null;
+          const convClub = convSt && convSt.club ? (Object.entries(convSt.club).find(([ck, c]) => c && clubKey(c.team || ({ realmadrid: "Real Madrid", betis: "Real Betis", osasuna: "Osasuna", celta: "Celta", barcelona: "Barcelona", sevilla: "Sevilla" })[ck] || ck) === k) || [])[1] || null : null;
           const ant = duelo.previos[dk], hist = ((ant && ant.hist) || []).slice(-9);
           const pfm = (await prevFmDe(m, k)) || (ant && ant.pfm) || undefined;
           if (!hist.length || hist[hist.length - 1].f !== cmp.firma) hist.push({ at: now, f: cmp.firma });

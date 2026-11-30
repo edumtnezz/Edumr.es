@@ -8,6 +8,13 @@ export const CLUBES = [
   { key: "realmadrid", team: "Real Madrid", lista: "https://www.realmadrid.com/es-ES/noticias", enlace: /href="((?:https:\/\/www\.realmadrid\.com)?\/es-ES\/noticias\/futbol\/primer-equipo\/convocatorias\/[^"#?]+)"/g, base: "https://www.realmadrid.com" },
   // Osasuna (21/11/2026): «/convocatoria-osasunamalaga-2026/27», con «Porteros: … / Defensas: …». Las del femenino llevan «fem»: fuera.
   { key: "osasuna", team: "Osasuna", lista: "https://www.osasuna.es/noticias", enlace: /href="((?:https:\/\/www\.osasuna\.es)?\/convocatoria-(?![^"]*fem)[^"#?]+)"/g, base: "https://www.osasuna.es" },
+  // 30/11/2026 (investigación de convocatorias): estos tres dan la lista en una frase, sin puestos. `frase` saca esa frase del texto.
+  // Celta: «La lista de convocados la formarán Altay Bayındır (1), … y Jones El-Abdellaoui (39).» Se busca por su RSS.
+  { key: "celta", team: "Celta", lista: "https://rccelta.es/feed/?post_type=actualidad-equipo", enlace: /<link>(https:\/\/rccelta\.es\/equipo\/actualidad\/convocatoria-del-celta[^<]+)<\/link>/g, base: "", frase: /la formar[aá]n\s+(.+?)\.\s/i },
+  // Barcelona: «… la lista es la siguiente: Joan Garcia, Cancelo, …, Campos.» Se busca en su sitemap de noticias (el título cambia).
+  { key: "barcelona", team: "Barcelona", lista: "https://www.fcbarcelona.es/es/sitemap/articles/detailed.xml", enlace: /<loc>(https:\/\/www\.fcbarcelona\.es\/es\/futbol\/primer-equipo\/noticias\/[^<]*convoca[^<]*)<\/loc>/g, base: "", frase: /la lista es la siguiente:\s*(.+?)\.(?:\s|$)/i },
+  // Sevilla: «La convocatoria completa la conforman: Odysseas, …, Isaac y Stassin.» (dentro de los datos de la página). Fuera femenino, sub-19 y selecciones.
+  { key: "sevilla", team: "Sevilla", lista: "https://sevillafc.es/actualidad/noticias", enlace: /noticias\/((?:convocatoria|lista-de-convocados)-(?![^"\\]*(?:femenino|sub-|internacional|juvenil))[a-z0-9-]*sevilla[a-z0-9-]*)/g, base: "https://sevillafc.es/actualidad/noticias/", frase: /la conforman:\s*(.+?)\.(?:\s|\\u003c|<)/i },
   { key: "betis", team: "Real Betis", lista: "https://www.realbetisbalompie.es/noticias/actualidad", enlace: /href="((?:https:\/\/www\.realbetisbalompie\.es)?\/noticias\/actualidad\/lista-de-convocados[^"#?]+)"/g, base: "https://www.realbetisbalompie.es" },
 ];
 
@@ -15,6 +22,7 @@ export function urlsConvocatoria(club, html) {
   const out = [];
   for (const m of String(html || "").matchAll(club.enlace)) {
     const u = m[1].startsWith("http") ? m[1] : club.base + m[1];
+    if (club.frase && !/^https?:/.test(u)) continue;
     if (!out.includes(u)) out.push(u);
   }
   return out;
@@ -49,8 +57,18 @@ export function parsearLista(html) {
 }
 
 // Datos de la página: título, hora de publicación y lista. Sin lista reconocible → null.
-export function leerConvocatoria(html) {
-  const lista = parsearLista(html);
+// Lista en una sola frase (Celta, Barça, Sevilla): nombres separados por comas y «y», quitando los dorsales «(13)».
+export function parsearFrase(html, re) {
+  // Sin quitar los <script>: el Sevilla mete el texto dentro de los datos de la página
+  const crudo = String(html || "").replace(/\\u003c/g, "<").replace(/\\u003e/g, ">").replace(/\\"/g, '"').replace(/<style[\s\S]*?<\/style>/gi, "");
+  const plano = ent(crudo.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").replace(/\(\s*\d+\s*\)/g, "");
+  const m = plano.match(re); if (!m) return null;
+  const nombres = m[1].split(/,|\s+y\s+/).map((x) => x.trim().replace(/\.$/, "")).filter((x) => x.length >= 2 && x.length <= 40);
+  return nombres.length >= 15 && nombres.length <= 30 ? { puestos: { 0: nombres, 1: [], 2: [], 3: [], 4: [] }, total: nombres.length, intro: "" } : null;
+}
+
+export function leerConvocatoria(html, club) {
+  const lista = club && club.frase ? parsearFrase(html, club.frase) : parsearLista(html);
   if (!lista) return null;
   const t = lineas(html).find((l) => /convocad|convocatoria/i.test(l) && l.length < 140) || "";
   const pub = meta(html, "article:published_time") || ((String(html).match(/(20\d\d-\d\d-\d\d[ T]\d\d:\d\d)/) || [])[1] || "").replace(" ", "T");
@@ -75,7 +93,7 @@ const ROL = { 1: "portero", 2: "defensa", 3: "centrocampista", 4: "delantero" };
 // Une la lista del club con los jugadores de Futmondo del equipo. `sinEmparejar` = nombres que no se han podido identificar.
 export function emparejarLista(puestos, team, fmPlayers) {
   const bw = [], pos = {};
-  for (const p of [1, 2, 3, 4]) for (const nombre of puestos[p] || []) { const id = bw.length + 1; bw.push({ id, name: nombre, teamID: 1, position: p }); pos[id] = nombre; }
+  for (const p of [0, 1, 2, 3, 4]) for (const nombre of puestos[p] || []) { const id = bw.length + 1; bw.push({ id, name: nombre, teamID: 1, position: p }); pos[id] = nombre; }
   const m = emparejar(bw, { 1: { name: team } }, fmPlayers, { estricto: true });
   const ids = new Set(), sinEmparejar = [];
   for (const b of bw) { const f = m.get(b.id); if (f) ids.add(String(f.id)); else sinEmparejar.push(b.name); }
@@ -124,6 +142,6 @@ export function dudososConvocatoria(team, ids, sinEmparejar, fmPlayers) {
   const ok = new Set(ids || []);
   return (fmPlayers || []).filter((p) => p.team === team && !ok.has(p.id)).filter((p) => {
     const pt = toks(p.name);
-    return sin.some((a) => pt.some((b) => a === b || (a[0] === b[0] && a.length < b.length && sub(a, b))));
+    return sin.some((a) => pt.some((b) => a === b || (a[0] === b[0] && a.length < b.length && sub(a, b)) || (b.length >= 4 && a.startsWith(b)))); // «Rodrigo» puede ser «Rodri»
   }).map((p) => p.id);
 }
