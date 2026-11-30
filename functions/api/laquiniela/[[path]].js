@@ -3251,10 +3251,15 @@ async function proximosPorEquipo(env) {
   });
   return { teams: (cal && cal.teams) || {}, best };
 }
+// Nombre igual primero; si no, el de mejor parecido SOLO si no hay empate («Real Sociedad» y «Real Madrid» empatan por «real»).
 function equipoId(px, name) {
-  let id = null, bs = 1;
-  Object.keys(px.teams || {}).forEach((k) => { const s = teamScore(px.teams[k].n, name); if (s > bs) { bs = s; id = k; } });
-  return id;
+  const nk = (x) => stripAccents(String(x || "").toLowerCase()).replace(/[^a-z0-9]+/g, " ").trim();
+  const ks = Object.keys(px.teams || {}), n0 = nk(name);
+  const ex = ks.find((k) => nk(px.teams[k].n) === n0);
+  if (ex) return ex;
+  let id = null, bs = 1, tie = false;
+  ks.forEach((k) => { const s = teamScore(px.teams[k].n, name) + teamScore(name, px.teams[k].n); if (s > bs) { bs = s; id = k; tie = false; } else if (s === bs && id) tie = true; });
+  return tie ? null : id;
 }
 // null si el próximo partido de "team" es contra "rival"; si antes juega otro, cuál (jornada, rival, día y hora de Madrid).
 function partidoAntes(px, team, rival) {
