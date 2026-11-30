@@ -17,7 +17,7 @@ def main(fs):
     vistos = {}
     for f in fs:
         for l in open(f):
-            o = json.loads(l)
+            o = json.loads(l.replace("\u00ad", ""))
             vistos[o["id"]] = o  # el último leído manda
     out = []
     for sl, o in vistos.items():

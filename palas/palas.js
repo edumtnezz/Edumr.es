@@ -380,7 +380,9 @@
         var l = d.lectura || {};
         if (l.precio && !$("#pide").value) $("#pide").value = l.precio;
         var cand = empareja(l);
-        ULT = { l: l, cand: cand, elegida: cand[0] ? cand[0].p.i : null };
+        // Dudosa si la lectura es poco segura o si hay otra pala con la misma puntuación (p. ej. solo «Metalbone», sin versión)
+        var duda = !cand.length || l.confianza === "baja" || (cand[1] && cand[1].sc >= cand[0].sc - 0.5);
+        ULT = { l: l, cand: cand, elegida: cand[0] ? cand[0].p.i : null, duda: duda };
         pintaResultado();
       })
       .catch(function () { btn.disabled = false; $("#resultado").innerHTML = '<div class="error">Sin conexión con el analizador. Prueba otra vez.</div>'; });
@@ -390,10 +392,10 @@
     var l = ULT.l, p = BY[ULT.elegida], pide = parseFloat(String($("#pide").value).replace(",", ".")) || null;
     var leido = [l.marca, l.modelo, l.anio].filter(Boolean).join(" ") || "No se distingue el modelo";
     var h = "";
-    h += '<div class="det"><div class="mini">' + (p ? foto(p, 256) : SIL) + '</div><div class="det-t"><small>' + (p ? "Es esta pala" : "No está en el catálogo") + '</small><span class="pc-n">' + esc(p ? p.n : leido) + "</span>" +
+    h += '<div class="det"><div class="mini">' + (p ? foto(p, 256) : SIL) + '</div><div class="det-t"><small>' + (!p ? "No está en el catálogo" : ULT.duda && !ULT.tocada ? "Puede ser esta: confírmala abajo" : "Es esta pala") + '</small><span class="pc-n">' + esc(p ? p.n : leido) + "</span>" +
       "<small>La captura dice: " + esc(leido) + (l.confianza ? " · seguridad " + esc(l.confianza) : "") + "</small></div></div>";
     if (ULT.cand.length) {
-      h += '<div class="otra"><label class="lab" for="otraSel">¿No es esa? Elige la buena</label><select id="otraSel">' +
+      h += '<div class="otra"><label class="lab" for="otraSel">' + (ULT.duda && !ULT.tocada ? "Hay varias parecidas: elige la del anuncio" : "¿No es esa? Elige la buena") + '</label><select id="otraSel">' +
         ULT.cand.map(function (c) { return '<option value="' + esc(c.p.i) + '"' + (c.p.i === ULT.elegida ? " selected" : "") + ">" + esc(c.p.n) + "</option>"; }).join("") + '<option value="">Ninguna de estas</option></select></div>';
     }
     // Precio
@@ -417,7 +419,7 @@
         '<a class="btn-prim" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '">Ver ficha completa</a></div>';
     }
     $("#resultado").innerHTML = h;
-    var s = $("#otraSel"); if (s) s.addEventListener("change", function () { ULT.elegida = s.value || null; pintaResultado(); });
+    var s = $("#otraSel"); if (s) s.addEventListener("change", function () { ULT.elegida = s.value || null; ULT.tocada = true; pintaResultado(); });
   }
 
   /* ---------- Arranque ---------- */

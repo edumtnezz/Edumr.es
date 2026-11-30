@@ -3,7 +3,7 @@ UA="edumr.es/palas (comparador personal; https://edumr.es)"
 def get(u):
     r=urllib.request.Request(u,headers={"user-agent":UA,"accept-language":"es"})
     return urllib.request.urlopen(r,timeout=30).read().decode('utf-8','replace')
-def txt(s): return html.unescape(re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',s))).strip()
+def txt(s): return html.unescape(re.sub(r'\s+',' ',re.sub(r'<[^>]+>',' ',s))).replace('\u00ad','').strip()
 def parse(slug,s):
     o={"id":slug,"url":"https://www.padelful.com/es/palas/"+slug}
     m=re.search(r'<h1[^>]*>(.*?)</h1>',s,re.S); o["nombre"]=txt(m.group(1)) if m else None

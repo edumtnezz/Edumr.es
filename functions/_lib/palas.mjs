@@ -8,7 +8,7 @@ export const K_TOKEN = "palas:tok:v1"; // contraseña compartida (KV) entre la F
 export const PROMPT_ANUNCIO =
   "Eres un experto en palas de pádel. Te paso la captura de un anuncio de segunda mano (Vinted, Wallapop…).\n" +
   "LEE solo lo que se ve. No adivines nada que no esté en la imagen.\n" +
-  "1) marca y modelo de la pala: del título del anuncio y de lo impreso en la propia pala. Si no se lee, null.\n" +
+  "1) marca y modelo COMPLETO de la pala, con su versión y apellido tal como se lean (p. ej. «Metalbone 3.4», «Metalbone CTRL», «AT10 Genius 18K», «Vertex 05 Hybrid»): del título del anuncio y de lo impreso en la pala. Si no se lee, null.\n" +
   "2) año o temporada si aparece (título, descripción o impreso). Si no, null.\n" +
   "3) precio que pide el vendedor en euros, solo si se ve en la captura. Si no, null.\n" +
   "4) estado que dice el anuncio (p. ej. «Muy bueno», «Nuevo sin etiquetas») si se ve. Si no, null.\n" +
