@@ -631,6 +631,9 @@
       const jugado = (m) => !!(m.live && m.live.state === "final");
       // Primero los que ya se jugaron (de la jornada en curso) y luego los que quedan.
       ms.filter(jugado).forEach((m) => anota(m, "last", jmDay));
+      // Un adelantado (J23 el 2/12/2026) se juega antes que lo que queda de la jornada: es el próximo partido de esos equipos
+      (cur.adelantados || []).filter((m) => !jugado(m)).forEach((m) => anota(m, "next", Number(m.adelantado)));
+      (cur.adelantados || []).filter(jugado).forEach((m) => anota(m, "last", Number(m.adelantado)));
       ms.filter((m) => !jugado(m)).forEach((m) => anota(m, "next", jmDay));
     } catch (e) {}
     try {
@@ -667,7 +670,7 @@
       box.appendChild(a);
     }
     const e = jm[teamCanon(club)] || {};
-    const partidoHref = (o) => "/futmondo/guiafantasy/partido/" + matchSlug(o.m.home, o.m.away) + "?j=" + (o.m.aplazado || o.dia || "");
+    const partidoHref = (o) => "/futmondo/guiafantasy/partido/" + matchSlug(o.m.home, o.m.away) + "?j=" + (o.m.aplazado || o.m.adelantado || o.dia || "");
     const near = e.next || e.last;
     if (near) {
       // Dos botones distintos: el del PRÓXIMO partido (alineación) y el del ÚLTIMO partido jugado (puntos)
@@ -1903,6 +1906,10 @@
       return (h.length || a.length) ? { home: h, away: a } : null;
     } catch (e) { return null; }
   }
+  // "Real Sociedad juega antes la J23 contra Real Madrid (mié 2/12 · 19:00): su once para este partido sale después."
+  function antesTxt(team, a) {
+    return team + " juega antes la J" + a.jornada + (a.rival ? (a.local ? " contra " : " en casa del ") + a.rival : "") + (a.cuando ? " (" + a.cuando + ")" : "") + ": su once para este partido sale después.";
+  }
   function kickoffMs(m) {
     const dm = String((m && m.date) || "").match(/^(\d{1,2})\/(\d{1,2})$/), tm = String((m && m.time) || "").match(/^(\d{1,2}):(\d{2})$/);
     if (!dm || !tm) return 0;
@@ -2513,7 +2520,8 @@
       const hasMs = (r) => !!(r && r.matches && r.matches.length);
       let jr = await getJ(API + "/jornada" + (qj ? "?jornada=" + encodeURIComponent(qj) : ""), hasMs);
       let ms = (jr && jr.matches) || [];
-      if (!ms.some((x) => matchSlug(x.home, x.away) === slug) && !qj) {
+      const enAd = (r) => ((r && r.adelantados) || []).some((x) => matchSlug(x.home, x.away) === slug);
+      if (!ms.some((x) => matchSlug(x.home, x.away) === slug) && !qj && !enAd(jr)) {
         // Sin ?j=: busca en las jornadas cercanas, de varias en varias a la vez (antes una a una = lentísimo)
         const cur = Number(jr && jr.matchday) || 0;
         const tryBatch = async (list) => {
@@ -2523,8 +2531,10 @@
         };
         if (cur) { (await tryBatch([cur - 1, cur + 1, cur - 2, cur + 2])) || (await tryBatch([cur + 3, cur - 3, cur - 4, cur - 5, cur - 6, cur - 7])); }
       }
-      const jn = Number(jr && jr.matchday) || 0;
-      const m = ms.find((x) => matchSlug(x.home, x.away) === slug);
+      let jn = Number(jr && jr.matchday) || 0;
+      let m = ms.find((x) => matchSlug(x.home, x.away) === slug);
+      // Partido adelantado de otra jornada (J23 el 2/12/2026): va con su jornada real
+      if (!m) { const ad = ((jr && jr.adelantados) || []).find((x) => matchSlug(x.home, x.away) === slug); if (ad) { m = ad; jn = Number(ad.adelantado) || jn; } }
       if (!m) { if (first) box.innerHTML = '<p class="muted small">No se pudo cargar el partido. <a href="" onclick="location.reload();return false">Reintentar</a></p>'; return false; }
       // Partido en juego: lo útil son los datos en directo, no la alineación; se abre directamente esa página
       if (first && m.live && m.live.state === "live" && !/[?&]xi=1/.test(location.search)) { location.replace("/futmondo/guiafantasy/directo/" + slug + (jn ? "?j=" + encodeURIComponent(jn) : "")); return false; }
@@ -2583,6 +2593,15 @@
         if (fb) { ffData = ffData || { home: {}, away: {} }; ffData.home = ffData.home || {}; ffData.away = ffData.away || {}; if (fb.home.length) ffData.home.bench = fb.home; if (fb.away.length) ffData.away.bench = fb.away; }
       }
       renderMatchDetail(box, m, d, jn, xi, xiKind, finished, ffData);
+      // Un equipo juega ANTES otro partido (adelantado/aplazado): su once probable aún no es el de este partido
+      if (!finished && !(xiKind === "confirmada") && oPre) {
+        const notas = ["home", "away"].map((k) => oPre[k] && oPre[k].antes ? antesTxt(oPre[k].name || m[k], oPre[k].antes) : "").filter(Boolean);
+        if (notas.length) {
+          const nt = el("p", "muted small mpage-live-note", notas.join(" "));
+          const an = box.querySelector(".mpage-xi-h");
+          if (an) an.insertAdjacentElement("afterend", nt); else box.insertBefore(nt, box.children[1] || null);
+        }
+      }
       box.appendChild(buildOtherMatches(ms, m, jn));
       // Los puntos de MI liga Futmondo se piden aparte (por jugador y con
       // caché en el backend) y se pintan encima en cuanto llegan.
@@ -5938,11 +5957,20 @@
       const cur = Number(jr && jr.matchday) || 0;
       const jrs = [{ n: cur, ms: (jr && jr.matches) || [] }];
       await Promise.all([cur - 2, cur - 1, cur + 1, cur + 2, cur + 3, cur + 4, cur + 5].filter((n) => n >= 1 && n <= 38).map(async (n) => {
-        try { const j2 = await (await fetch(API + "/jornada?jornada=" + n)).json(); jrs.push({ n, ms: (j2 && j2.matches) || [] }); } catch (e) {}
+        try { const j2 = await (await fetch(API + "/jornada?jornada=" + n)).json(); jrs.push({ n, ms: (j2 && j2.matches) || [], ad: (j2 && j2.adelantados) || [] }); } catch (e) {}
       }));
       jrs.sort((a, b) => a.n - b.n);
       const mine = [];
       jrs.forEach((j) => j.ms.forEach((m) => { if (teamCanon(m.home) === tc || teamCanon(m.away) === tc) mine.push(Object.assign({ jn: j.n }, m)); }));
+      // Partidos ADELANTADOS de una jornada posterior (J23 Real Sociedad–Real Madrid y Barça–Atleti, 2/12/2026): van con su jornada real
+      // y, como se juegan antes, son el próximo partido del club (también su once probable).
+      const adSeen = new Set();
+      jrs.forEach((j) => (j.ad || []).forEach((m) => {
+        if (!(teamCanon(m.home) === tc || teamCanon(m.away) === tc)) return;
+        const k = m.adelantado + "|" + m.home + "|" + m.away; if (adSeen.has(k)) return; adSeen.add(k);
+        mine.push(Object.assign({}, m, { jn: Number(m.adelantado) }));
+      }));
+      mine.sort((a, b) => (kickoffMs(a) || 9e15) - (kickoffMs(b) || 9e15) || a.jn - b.jn);
       const stOf = (m) => (m.live && m.live.state) || "";
       // Calendario completo de la temporada (todas las jornadas). Las jornadas cercanas (arriba) son más frescas: en directo, aplazados, canal.
       // El resto sale de /calendario (football-data). Si falla, queda lo que ya había.
@@ -6117,6 +6145,7 @@
           try {
             const o = await (await fetch(API + "/once?home=" + encodeURIComponent(next.home) + "&away=" + encodeURIComponent(next.away) + "&jornada=" + next.jn)).json();
             if (o && o.home && ((o.home.starters || []).length || (o.away.starters || []).length || (o.home.bench || []).length || (o.away.bench || []).length)) ff = o[isHome ? "home" : "away"];
+            else if (o && o[isHome ? "home" : "away"] && o[isHome ? "home" : "away"].antes) ff = o[isHome ? "home" : "away"];
           } catch (e) {}
           const sure = (o) => o && o.starters && o.starters.length >= 10 && o.starters.every((p) => p.prob === 100);
           if (conf) { side = conf; kind = "confirmada"; } else if (ff && (ff.starters || []).length) { side = ff; kind = sure(ff) && !(kickoffMs(next) && kickoffMs(next) - Date.now() > 3 * 3600 * 1000) ? "confirmada" : "probable"; }
@@ -6136,7 +6165,7 @@
             sec.appendChild(wrap);
             if (benchEl) sec.appendChild(benchEl);
           } else {
-            sec.appendChild(el("p", "muted small", "Aún no hay alineación publicada para este partido."));
+            sec.appendChild(el("p", "muted small", ff && ff.antes ? antesTxt(name, ff.antes) : "Aún no hay alineación publicada para este partido."));
           }
           })().catch(() => {});
         }
@@ -6154,7 +6183,7 @@
       const fPlayed = full.filter(isPast).sort(byT);
       const fLive = full.filter((m) => stOf(m) === "live");
       const fPost = full.filter((m) => stOf(m) === "suspended").sort((a, b) => a.jn - b.jn);
-      const fNext = full.filter((m) => !isPast(m) && !stOf(m)).sort((a, b) => a.jn - b.jn);
+      const fNext = full.filter((m) => !isPast(m) && !stOf(m)).sort(byT); // por fecha: un adelantado (J23 el 2/12) va antes que la J15
       // Fila de partido al estilo de las apps de resultados: local · escudo · hora o resultado · escudo · visitante
       const mkRow = (m) => {
         const home = teamCanon(m.home) === tc;
@@ -6166,7 +6195,7 @@
         const sc = (m.live && m.live.score) || "";
         const jugado = (st === "final" || st === "live") && sc;
         const fecha = m.tbc ? "" : [m.day, m.date].filter(Boolean).join(" ");
-        a.appendChild(el("span", "eq-fx-top", "J" + m.jn + (fecha ? " · " + fecha : "")));
+        a.appendChild(el("span", "eq-fx-top", "J" + m.jn + (m.adelantado ? " adelantada" : "") + (fecha ? " · " + fecha : "")));
         const crest = (u) => { const c = el("img"); c.src = u || ""; c.alt = ""; c.loading = "lazy"; c.width = 26; c.height = 26; return c; };
         a.appendChild(el("span", "eq-fx-t h" + (home ? " me" : ""), m.home));
         a.appendChild(crest(m.homeCrest));

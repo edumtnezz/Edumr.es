@@ -270,3 +270,8 @@ html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .gm.pt.ptn .pr{backgr
 
 :is(#inicioTop,#tab-inicio) .gm .pr.pend{background:#f1f5f9;color:#64748b}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .gm .pr.pend{background:#1e293b;color:#94a3b8}
+/* Jornada adelantada (J23 el 2/12/2026): bloque aparte debajo de la jornada */
+:is(#inicioTop,#tab-inicio) .ad-b{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
+:is(#inicioTop,#tab-inicio) .ad-h{display:flex;align-items:center;gap:8px;margin:0 0 8px}
+:is(#inicioTop,#tab-inicio) .ad-h b{font-size:14px;font-weight:800;color:var(--tx)}
+:is(#inicioTop,#tab-inicio) .ad-h span{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#b45309;background:#fef3c7;border-radius:999px;padding:2px 8px}

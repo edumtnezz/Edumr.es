@@ -354,10 +354,17 @@ export async function avisar(env, deps) {
   }
 
   // 2) Alineaciones confirmadas (todos los partidos; ⭐ marca a tus jugadores). Solo cerca de cada partido.
-  if (wantConf && rConf.status === "fulfilled" && Array.isArray(rConf.value.matches)) {
-    const md = rConf.value.matchday || 0;
+  // Partidos ADELANTADOS (J23 el 2/12/2026): su once confirmado está en su jornada real, se pide aparte si están cerca
+  const confAd = [];
+  if (wantConf) {
+    const adMd = [...new Set((st.ml || []).filter((m) => m.md && near(m.ko, -20 * 60e3, 150 * 60e3)).map((m) => m.md))];
+    for (const n of adMd) { try { const c = await getJson(f, "alineaciones-confirmadas?jornada=" + n + "&fresh=1&t=" + now); (c.matches || []).forEach((m) => confAd.push({ md: n, m })); } catch (e) {} }
+  }
+  if (wantConf && ((rConf.status === "fulfilled" && Array.isArray(rConf.value.matches)) || confAd.length)) {
+    const md0 = (rConf.status === "fulfilled" && rConf.value.matchday) || 0;
     const seenConf = new Set(st.conf || []);
-    for (const m of rConf.value.matches) {
+    const lista = (rConf.status === "fulfilled" && Array.isArray(rConf.value.matches) ? rConf.value.matches.map((m) => ({ md: md0, m })) : []).concat(confAd);
+    for (const { md, m } of lista) {
       if (!m || !m.home || !m.away) continue;
       const key = md + ":" + norm(m.home.name) + "-" + norm(m.away.name);
       if (seenConf.has(key)) continue;
@@ -383,8 +390,9 @@ export async function avisar(env, deps) {
   }
 
   // Partidos que ya tienen el once confirmado en esta pasada (para no mandar además el probable)
-  const confSet = wantConf && rConf.status === "fulfilled" && Array.isArray(rConf.value.matches)
-    ? rConf.value.matches.filter((m) => m && m.home && m.away).map((m) => ({ home: m.home.name, away: m.away.name })) : [];
+  const confSet = (wantConf && rConf.status === "fulfilled" && Array.isArray(rConf.value.matches)
+    ? rConf.value.matches.filter((m) => m && m.home && m.away).map((m) => ({ home: m.home.name, away: m.away.name })) : [])
+    .concat(confAd.filter((x) => x.m && x.m.home && x.m.away).map((x) => ({ home: x.m.home.name, away: x.m.away.name })));
 
   // 2b) Once probable actualizado: quién entra y quién sale. Se lee directo de FutbolFantasy (partidos de las próximas 72 h, más seguido cuanto más cerca); solo avisa si el once cambia de verdad.
   if (!quiet) {
@@ -392,6 +400,15 @@ export async function avisar(env, deps) {
       if (doList) {
         const est = await getJson(f, "alineaciones-estado");
         const items = (est.items || []).filter((i) => i && i.home && i.away).map((i) => ({ home: i.home, away: i.away, ko: i.ko || 0, hc: i.hc || "", ac: i.ac || "" }));
+        // Partidos ADELANTADOS de otra jornada (J23 el 2/12/2026): también avisan de su once probable, con su jornada real
+        try {
+          const ap = await getJson(f, "aplazados");
+          const adJ = [...new Set(((ap && ap.adelantados) || []).map((x) => Number(x.matchday)).filter((n) => n && n !== Number(est.matchday)))];
+          for (const n of adJ) {
+            const e2 = await getJson(f, "alineaciones-estado?jornada=" + n);
+            (e2.items || []).filter((i) => i && i.home && i.away).forEach((i) => items.push({ home: i.home, away: i.away, ko: i.ko || 0, hc: i.hc || "", ac: i.ac || "", md: n }));
+          }
+        } catch (e) {}
         if (items.length && JSON.stringify(items) !== JSON.stringify(st.ml || null)) { st.ml = items; st.mlMd = est.matchday || 0; dirty = true; }
       }
       st.pr = st.pr || {};
@@ -408,7 +425,7 @@ export async function avisar(env, deps) {
       for (const r of res) {
         if (!r) continue;
         const { m, d } = r;
-        const key = (st.mlMd || 0) + ":" + norm(m.home) + "-" + norm(m.away);
+        const key = (m.md || st.mlMd || 0) + ":" + norm(m.home) + "-" + norm(m.away);
         const prev = st.pr[key];
         const posCod = (v) => { v = norm(v); return /portero/.test(v) ? "POR" : /defens/.test(v) ? "DEF" : /medi|centro/.test(v) ? "MED" : /delant/.test(v) ? "DEL" : ""; };
         const X = (side) => (side && side.starters || []).map((p) => ({ n: p.name, p: Number.isFinite(p.prob) ? p.prob : null, s: posCod(p.pos) }));

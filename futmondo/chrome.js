@@ -241,7 +241,8 @@
     }
     if (!silent && !(cached && cached.matches && cached.matches.length)) grid.innerHTML = '<span class="cx-sk cx-sk-strip"></span>';
     var renderJ = function (d) {
-        var ms = (d && d.matches) || [];
+        // Partidos adelantados de otra jornada (J23 el 2/12/2026) al final, con su etiqueta
+        var ms = ((d && d.matches) || []).concat((d && (d.matches || []).length && d.adelantados) || []);
         jornada = Number(d && d.matchday) || (n > 0 ? n : 0);
         lastJornadaMatches = ms;
         renderTeamDots();
@@ -287,6 +288,7 @@
           }
           if (m.aplazado && !statusRow && m.probable) { statusRow = '<div class="cx-jn-statusrow-prob">Once probable' + (/^\d/.test(m.probable) && m.probable.indexOf(":") > 0 ? ' <span class="cx-prob-t">· ' + esc(m.probable) + "</span>" : "") + "</div>"; cardCls += " cx-jn-probable"; }
           if (m.aplazado) { statusRow = '<div class="cx-jn-aplaz">Aplazado · J' + esc(m.aplazado) + '</div>' + statusRow; cardCls += " cx-jn-isaplaz"; }
+          if (m.adelantado) { statusRow = '<div class="cx-jn-aplaz">Adelantado · J' + esc(m.adelantado) + '</div>' + statusRow; cardCls += " cx-jn-isaplaz"; }
           return '<div class="' + cardCls + '" data-home="' + esc(m.home) + '" data-away="' + esc(m.away) + '" data-hcrest="' + esc(m.homeCrest) + '" data-acrest="' + esc(m.awayCrest) + '">' +
             statusRow +
             '<div class="cx-jn-row">' +
@@ -299,6 +301,7 @@
         }).join("");
         grid.style.minHeight = "";
         applyProb(jornada);
+        ms.forEach(function (m) { if (m.adelantado && Number(m.adelantado) !== jornada) applyProb(Number(m.adelantado)); });
         applyConfirmed(jornada);
         var pv = document.getElementById("cxJPrev"), nx = document.getElementById("cxJNext");
         if (pv) pv.disabled = jornada <= 1;
@@ -308,7 +311,7 @@
             var m = ms[idx] || {};
             document.dispatchEvent(new CustomEvent("cx:once", { detail: {
               home: m.home, away: m.away, homeCrest: m.homeCrest, awayCrest: m.awayCrest,
-              day: m.day, date: m.date, time: m.time, tv: m.tv, jornada: m.aplazado || jornada
+              day: m.day, date: m.date, time: m.time, tv: m.tv, jornada: m.aplazado || m.adelantado || jornada
             } }));
           });
         });

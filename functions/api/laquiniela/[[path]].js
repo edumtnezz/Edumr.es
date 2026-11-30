@@ -3237,6 +3237,39 @@ async function checkFFHealth(env, force) {
   return result;
 }
 
+// Próximo partido SIN JUGAR de cada equipo (calendario de football-data). FutbolFantasy enseña siempre el once del
+// PRÓXIMO partido del equipo: si en medio hay un partido adelantado (J23 Real Sociedad–Real Madrid y Barça–Atleti, 2/12/2026)
+// o un aplazado, su once es el de ESE partido y no el de la jornada que se pide. Nunca se enseña como si fuera del otro.
+async function proximosPorEquipo(env) {
+  const cal = await getCalendario(env);
+  const now = Date.now(), best = {};
+  ((cal && cal.matches) || []).forEach((r) => {
+    if (["SCHEDULED", "TIMED", "IN_PLAY", "PAUSED"].indexOf(r[4]) < 0) return;
+    const t = Date.parse(r[3]) || 0;
+    if (!t || t < now - 4 * 3600 * 1000) return;
+    [r[1], r[2]].forEach((id) => { if (!best[id] || t < best[id].t) best[id] = { t, md: r[0], h: r[1], a: r[2] }; });
+  });
+  return { teams: (cal && cal.teams) || {}, best };
+}
+function equipoId(px, name) {
+  let id = null, bs = 1;
+  Object.keys(px.teams || {}).forEach((k) => { const s = teamScore(px.teams[k].n, name); if (s > bs) { bs = s; id = k; } });
+  return id;
+}
+// null si el próximo partido de "team" es contra "rival"; si antes juega otro, cuál (jornada, rival, día y hora de Madrid).
+function partidoAntes(px, team, rival) {
+  const id = equipoId(px, team), rid = equipoId(px, rival);
+  if (!id || !rid) return null;
+  const b = px.best[id];
+  if (!b || String(b.h) === String(rid) || String(b.a) === String(rid)) return null;
+  const otro = String(b.h) === String(id) ? b.a : b.h;
+  const d = new Date(b.t), tbc = d.getUTCHours() === 0 && d.getUTCMinutes() === 0;
+  const w = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "short" }).format(d).replace(".", "");
+  const f = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "numeric" }).format(d);
+  const h = tbc ? "" : new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  return { jornada: b.md, rival: (px.teams[otro] && px.teams[otro].n) || "", local: String(b.h) === String(id), cuando: (w + " " + f + (h ? " · " + h : "")).trim() };
+}
+
 async function getOnce(env, home, away, jornada) {
   const j = Number(jornada) || 0;
   const key = "once:v13:" + j + ":" + normKey(String(home).toLowerCase()) + "-" + normKey(String(away).toLowerCase());
@@ -3783,13 +3816,19 @@ async function getProbableFlags(env, jornada) {
   const dj = await getJornada(env, null);
   const jd = jornada && Number(jornada) !== Number(dj.matchday) ? await getJornada(env, jornada) : dj;
   const jn = Number(jd.matchday) || 0, dn = Number(dj.matchday) || 0;
-  const ok = jn && (jn === dn || (jn === dn + 1 && (dj.matches || []).length && (dj.matches || []).every(isMatchDone)));
+  let ok = jn && (jn === dn || (jn === dn + 1 && (dj.matches || []).length && (dj.matches || []).every(isMatchDone)));
+  // Jornada adelantada (J23 el 2/12/2026): sus partidos de los próximos 6 días sí tienen once en FutbolFantasy.
+  const soon = (m) => { const t = Date.parse(m.utcDate) || 0; return t > Date.now() && t < Date.now() + 6 * 24 * 3600 * 1000; };
+  const adelMode = !ok && jn > dn && (jd.matches || []).some((m) => (m.status === "SCHEDULED" || m.status === "TIMED") && soon(m));
+  if (adelMode) ok = true;
   if (!ok) {
     try { const prev = (await edgeGet("probflags:" + (jornada || dn))) || (await env.PORRA.get("probflags:" + (jornada || dn), "json")); if (prev && prev.items && Date.now() - (prev.at || 0) < 6 * 3600 * 1000) return { matchday: Number(jornada || dn) || jn, items: prev.items }; } catch (e) {}
     return { matchday: jn, items: [] };
   }
   const nm = (t) => (t && (t.shortName || t.name)) || "";
-  const open = (jd.matches || []).filter((m) => m.status === "SCHEDULED" || m.status === "TIMED");
+  let open = (jd.matches || []).filter((m) => (m.status === "SCHEDULED" || m.status === "TIMED") && (!adelMode || soon(m)));
+  // Solo los partidos que son el PRÓXIMO de sus dos equipos: con un adelantado en medio, la página de FF enseña el once de ese.
+  try { const px = await proximosPorEquipo(env); open = open.filter((m) => !partidoAntes(px, nm(m.homeTeam), nm(m.awayTeam)) && !partidoAntes(px, nm(m.awayTeam), nm(m.homeTeam))); } catch (e) {}
   let prevItems = [];
   try { const pv = (await edgeGet("probflags:" + jn)) || (await env.PORRA.get("probflags:" + jn, "json")); if (pv && pv.items) prevItems = pv.items; } catch (e) {}
   const knownK = new Set(prevItems.map((i) => i.home + "|" + i.away));
@@ -3846,11 +3885,23 @@ async function getJornadaStrip(env, matchday) {
         homeTeam: { shortName: x.home, name: x.home, crest: x.homeCrest }, awayTeam: { shortName: x.away, name: x.away, crest: x.awayCrest },
         score: { fullTime: { home: x.score ? Number(String(x.score).split("-")[0]) : null, away: x.score ? Number(String(x.score).split("-")[1]) : null } },
       }));
-      if (extra.length) {
-        jd = Object.assign({}, jd, { matches: (jd.matches || []).concat(extra).sort((a, b) => (Date.parse(a.utcDate) || 0) - (Date.parse(b.utcDate) || 0)) });
+      // Adelantados de una jornada posterior (J23 el 2/12/2026): se procesan igual (canal, directo, once confirmado),
+      // pero salen en "adelantados", aparte de "matches", para no mezclarlos con la jornada (Quiniela, Porra, análisis).
+      const adel = ((ap && ap.adelantados) || []).filter((x) => {
+        if (!lo || Number(x.matchday) === Number(jd.matchday)) return false;
+        const t = Date.parse(x.utcDate) || 0;
+        return t >= lo && t <= hi + 4 * 24 * 3600 * 1000;
+      }).map((x) => ({
+        id: "ad" + x.matchday + x.home, utcDate: x.utcDate, status: x.status, _adel: x.matchday,
+        homeTeam: { shortName: x.home, name: x.home, crest: x.homeCrest }, awayTeam: { shortName: x.away, name: x.away, crest: x.awayCrest },
+        score: { fullTime: { home: x.score ? Number(String(x.score).split("-")[0]) : null, away: x.score ? Number(String(x.score).split("-")[1]) : null } },
+      }));
+      if (extra.length || adel.length) {
+        jd = Object.assign({}, jd, { matches: (jd.matches || []).concat(extra, adel).sort((a, b) => (Date.parse(a.utcDate) || 0) - (Date.parse(b.utcDate) || 0)) });
       }
     } catch (e) {}
   }
+  const adelJ = [...new Set((jd.matches || []).filter((m) => m && m._adel).map((m) => Number(m._adel)))];
   let fl = { byName: {}, list: [] }, ffc = { byName: {}, list: [] };
   try { fl = await fltvMap(env); } catch (e) {}
   try { ffc = await ffTvMap(env); } catch (e) {}
@@ -3860,6 +3911,11 @@ async function getJornadaStrip(env, matchday) {
   try { cmExtras = await getComuniateExtras(env, jnum); } catch (e) {}
   try { cmStrip = await getComuniateStrip(env, jnum); } catch (e) {}
   try { cmMin = await getComuniateLiveMinutes(env, jnum); } catch (e) {}
+  for (const aj of adelJ) {
+    try { cmExtras = cmExtras.concat(await getComuniateExtras(env, aj)); } catch (e) {}
+    try { cmStrip = cmStrip.concat(await getComuniateStrip(env, aj)); } catch (e) {}
+    try { cmMin = cmMin.concat(await getComuniateLiveMinutes(env, aj)); } catch (e) {}
+  }
   let cambiosCache = null;
   // Solo si hay un aplazado en la rejilla (leer y analizar el feed completo es costoso)
   // El resultado se recuerda 2 min por partido para no repetir el análisis en cada visita
@@ -3915,6 +3971,10 @@ async function getJornadaStrip(env, matchday) {
     const st = (await env.PORRA.get("cm:confset:v1:" + jnum, "json")) || [];
     st.forEach((p) => cfList.push({ home: { name: p[0] }, away: { name: p[1] } }));
   } catch (e) {}
+  for (const aj of adelJ) {
+    try { cfList = cfList.concat(((await getAlineacionesConfirmadas(env, aj)) || {}).matches || []); } catch (e) {}
+    try { ((await env.PORRA.get("cm:confset:v1:" + aj, "json")) || []).forEach((p) => cfList.push({ home: { name: p[0] }, away: { name: p[1] } })); } catch (e) {}
+  }
   // FotMob: lo más fresco para partidos que están jugándose ahora (la lista de Comuniate/football-data va con retraso)
   let fmList = [];
   try {
@@ -4009,10 +4069,15 @@ async function getJornadaStrip(env, matchday) {
         }
       }
     }
-    return { home: p.home, away: p.away, homeCrest: p.homeCrest, awayCrest: p.awayCrest, day: p.day, date: p.date, time: p.tbc ? "" : p.time, tbc: !!p.tbc, tv, live, confirmed: confirmed || apConf, probable: apProb, aplazado: (p.m && p.m._aplaz) || 0 };
+    const o = { home: p.home, away: p.away, homeCrest: p.homeCrest, awayCrest: p.awayCrest, day: p.day, date: p.date, time: p.tbc ? "" : p.time, tbc: !!p.tbc, tv, live, confirmed: confirmed || apConf, probable: apProb, aplazado: (p.m && p.m._aplaz) || 0 };
+    if (p.m && p.m._adel) o.adelantado = p.m._adel;
+    return o;
   });
   if (accumChanged) { try { await env.PORRA.put(accumKey, JSON.stringify(accum), { expirationTtl: 10 * 24 * 3600 }); } catch (e) {} }
-  return { matchday: jd.matchday || 0, matches };
+  const adelantados = matches.filter((m) => m.adelantado);
+  const out = { matchday: jd.matchday || 0, matches: matches.filter((m) => !m.adelantado) };
+  if (adelantados.length) out.adelantados = adelantados;
+  return out;
 }
 
 // Foto del estadio de cada club para la cabecera de su página: foto ancha del campo (Wikimedia Commons),
@@ -4101,7 +4166,7 @@ async function fetchCalendario(env) {
 // Partidos aplazados: de una jornada ANTERIOR a la actual que aún no se han jugado o se juegan/han jugado hace poco
 // (p. ej. Levante–Athletic de la J6). Todo sale de football-data; nada se inventa.
 async function getAplazados(env) {
-  const kv = env.PORRA, key = "aplaz:v4";
+  const kv = env.PORRA, key = "aplaz:v5";
   const c = (await edgeGet(key)) || (await kv.get(key, "json"));
   if (c && c.at && Date.now() - c.at < 5 * 60 * 1000) return c.data;
   let data = null;
@@ -4122,8 +4187,26 @@ async function getAplazados(env) {
     const wdF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "short" });
     const dtF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit" });
     const tF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false });
-    const items = [];
+    const items = [], adelantados = [];
     all.forEach((m) => {
+      // Partido ADELANTADO (30/11/2026: Real Sociedad–Real Madrid y Barça–Atleti de la J23, el 2/12): de una jornada
+      // POSTERIOR que se juega semanas antes que el resto de su jornada. Va aparte (campo "adelantados"), nunca en "items".
+      if (cur && m.matchday > cur) {
+        const t0 = Date.parse(m.utcDate) || 0;
+        const vivo = ["SCHEDULED", "TIMED", "IN_PLAY", "PAUSED", "FINISHED", "AWARDED"].indexOf(m.status) >= 0;
+        if (!vivo || !t0 || !(t0 < (med[m.matchday] || 0) - 7 * DAY) || t0 < now - 40 * 3600 * 1000 || t0 > now + 21 * DAY) return;
+        const d0 = new Date(t0), w0 = wdF.format(d0).replace(".", "");
+        const tbc0 = d0.getUTCHours() === 0 && d0.getUTCMinutes() === 0;
+        const ft0 = (m.score && m.score.fullTime) || {};
+        const nm0 = (x) => { const n = (x && (x.shortName || x.name)) || ""; return n === "Santander" ? "Racing de Santander" : n; };
+        adelantados.push({
+          matchday: m.matchday, status: m.status, utcDate: m.utcDate, home: nm0(m.homeTeam), away: nm0(m.awayTeam),
+          homeCrest: (m.homeTeam && (CREST_FIX[m.homeTeam.id] || m.homeTeam.crest)) || "", awayCrest: (m.awayTeam && (CREST_FIX[m.awayTeam.id] || m.awayTeam.crest)) || "",
+          day: w0.charAt(0).toUpperCase() + w0.slice(1), date: dtF.format(d0), time: tbc0 ? "" : tF.format(d0), tbc: tbc0,
+          score: ["IN_PLAY", "PAUSED", "FINISHED", "AWARDED"].indexOf(m.status) >= 0 && ft0.home != null && ft0.away != null ? ft0.home + " - " + ft0.away : "",
+        });
+        return;
+      }
       if (!cur || m.matchday >= cur) return;
       const t = Date.parse(m.utcDate) || 0;
       const open = ["POSTPONED", "SUSPENDED", "CANCELLED", "SCHEDULED", "TIMED", "IN_PLAY", "PAUSED"].indexOf(m.status) >= 0;
@@ -4145,7 +4228,8 @@ async function getAplazados(env) {
       });
     });
     items.sort((a, b) => Date.parse(a.utcDate) - Date.parse(b.utcDate));
-    data = { current: cur, items };
+    adelantados.sort((a, b) => Date.parse(a.utcDate) - Date.parse(b.utcDate));
+    data = { current: cur, items, adelantados };
   } catch (e) {
     return c && c.data ? c.data : { current: 0, items: [], error: String(e) };
   }
@@ -4910,7 +4994,10 @@ async function recordMatchPoints(env) {
   if (!cur) return out;
   const now = Date.now();
   let players = null;
-  for (const n of [cur, cur - 1]) {
+  // También las jornadas de los partidos ADELANTADOS (J23 el 2/12/2026): sus puntos se guardan en su jornada real.
+  let adJ = [];
+  try { adJ = [...new Set((((await getAplazados(env)) || {}).adelantados || []).map((x) => Number(x.matchday)).filter((n) => n > cur))]; } catch (e) {}
+  for (const n of [cur, cur - 1].concat(adJ)) {
     if (n < 1) continue;
     let jd = null;
     try { jd = await getJornada(env, n); } catch (e) {}
@@ -5944,6 +6031,15 @@ async function handleGet({ request, env: env0, params }) {
       let o = await getOnce(env, url.searchParams.get("home") || "", url.searchParams.get("away") || "", url.searchParams.get("jornada") || "");
       // Última barrera: aunque una copia guardada venga mal, nunca sale un once con más de 11 ni repetidos
       ["home", "away"].forEach((k) => { if (o && o[k] && Array.isArray(o[k].starters)) o[k].starters = cleanStarters(o[k].starters); });
+      // Si el equipo juega ANTES otro partido (adelantado o aplazado), el once de FutbolFantasy es el de ese partido: no se enseña aquí.
+      try {
+        const px = await proximosPorEquipo(env);
+        const qh = url.searchParams.get("home") || "", qa = url.searchParams.get("away") || "";
+        ["home", "away"].forEach((k) => {
+          const a = partidoAntes(px, k === "home" ? qh : qa, k === "home" ? qa : qh);
+          if (a && o && o[k]) o = { ...o, [k]: { ...o[k], starters: [], bench: [], antes: a } };
+        });
+      } catch (e) {}
       // Nuestro registro de estados manda: el lesionado o sancionado sale del once y entra su recambio (datos de minutos de Futmondo)
       let mkP = null;
       try {

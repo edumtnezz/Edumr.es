@@ -93,7 +93,53 @@
     $("#jPrev").disabled = selJ <= 1; $("#jNext").disabled = selJ >= 38;
     var pr = {};
     ((est && est.items) || []).forEach(function (i) { pr[i.home + "|" + i.away] = i.at || 1; });
-    $("#games").innerHTML = j.matches.map(function (m) {
+    $("#games").innerHTML = j.matches.map(function (m) { return gmCard(m, j.matchday, pr, ptMap, ptOk); }).join("");
+    paintAdelantados(j);
+    // barra de cuenta atrás (solo en la jornada actual): al primer partido que aún no ha empezado (también los adelantados)
+    var nx = $("#next");
+    if (selJ !== curJ) { nx.hidden = true;  return; }
+    var todos = j.matches.concat(j.adelantados || []);
+    var now = Date.now(), first = null;
+    todos.forEach(function (m) { var k = kickoff(m); if (k && k > now && !(m.live && m.live.state)) { if (!first || k < first.k) first = { k: k, m: m }; } });
+    if (!first) { nx.hidden = true; return; }
+    nx.href = "/futmondo/guiafantasy/partido/" + matchSlug(first.m.home, first.m.away) + "?j=" + (first.m.adelantado || j.matchday);
+    var started = j.matches.some(function (m) { var k = kickoff(m); return (m.live && m.live.state) || (k && k < now); });
+    var wp = whenParts(first.k);
+    var team = function (n, c) { return '<span class="nx-t"><img src="' + esc(c) + '" alt=""><b>' + esc(n) + '</b></span>'; };
+    nx.innerHTML = '<span class="nx-top">' + (first.m.adelantado ? "Jornada " + first.m.adelantado + " adelantada" : started ? "Próximo partido" : "Empieza la jornada") + '</span>' +
+      '<span class="nx-vs">' + team(first.m.home, first.m.homeCrest) +
+      '<span class="nx-mid"><b class="nx-h">' + esc(wp.hh) + '</b><span class="nx-day">' + esc(wp.day) + '</span></span>' +
+      team(first.m.away, first.m.awayCrest) + '</span>';
+    nx.hidden = false;
+  }
+  // Partidos ADELANTADOS de otra jornada (J23 Real Sociedad–Real Madrid y Barça–Atleti, 2/12/2026): bloque aparte, con su once y sus puntos
+  var adEst = {}, adPts = {}, adPtOk = {}, adBusy = {};
+  function paintAdelantados(j) {
+    var box = $("#gamesAd");
+    var ads = j.adelantados || [];
+    if (!ads.length) { if (box) box.hidden = true; return; }
+    if (!box) { box = document.createElement("div"); box.id = "gamesAd"; box.className = "ad-b"; $("#games").insertAdjacentElement("afterend", box); }
+    var byJ = {};
+    ads.forEach(function (m) { (byJ[m.adelantado] = byJ[m.adelantado] || []).push(m); });
+    box.innerHTML = Object.keys(byJ).map(function (n) {
+      loadAd(n);
+      var pr = {};
+      ((adEst[n] && adEst[n].items) || []).forEach(function (i) { pr[i.home + "|" + i.away] = i.at || 1; });
+      return '<div class="ad-h"><b>Jornada ' + esc(n) + '</b><span>adelantada</span></div><div class="gg">' +
+        byJ[n].map(function (m) { return gmCard(m, n, pr, adPts[n] || {}, !!adPtOk[n]); }).join("") + "</div>";
+    }).join("");
+    box.hidden = false;
+  }
+  function loadAd(n) {
+    if (adBusy[n]) return;
+    adBusy[n] = 1;
+    var er = "alineaciones-estado?jornada=" + n, pr = "puntos-jornada?jornada=" + n + "&items=1";
+    if (!adEst[n]) adEst[n] = cached(er);
+    var again = function () { if (lastJ) paintAdelantados(lastJ); };
+    get(er).then(function (d) { if (d) adEst[n] = d; again(); });
+    get(pr).then(function (d) { var m = {}; ((d && d.items) || []).forEach(function (i) { m[i.home + "|" + i.away] = i.at || 1; }); adPts[n] = m; adPtOk[n] = !!d; again(); });
+  }
+  function gmCard(m, jn, pr, ptMap, ptOk) {
       var st = m.live && m.live.state;
       var at = st === "final" ? 0 : pr[m.home + "|" + m.away];
       var pt = st === "final" ? ptMap[m.home + "|" + m.away] : 0; // hora a la que se guardaron los puntos (0 = aún sin publicar)
@@ -105,27 +151,11 @@
       var fresh = ago >= 0 && ago < 60;
       var live = st === "live", conf = !live && at && m.confirmed;
       var pago = pt > 1e9 ? Math.round((Date.now() - pt) / 60000) : -1, pfresh = pago >= 0 && pago < 60;
-      return '<a class="gm' + (pt ? " pt" + (pfresh ? " ptn" : "") : "") + (at || live ? " p" : "") + (fresh && !live && !conf ? " new" : "") + (conf ? " cf" : "") + (live ? " en" : "") + '" href="/futmondo/guiafantasy/partido/' + matchSlug(m.home, m.away) + "?j=" + j.matchday + '">' +
+      return '<a class="gm' + (pt ? " pt" + (pfresh ? " ptn" : "") : "") + (at || live ? " p" : "") + (fresh && !live && !conf ? " new" : "") + (conf ? " cf" : "") + (live ? " en" : "") + '" href="/futmondo/guiafantasy/partido/' + matchSlug(m.home, m.away) + "?j=" + jn + '">' +
         (live ? '<div class="pr"><b><i class="dot"></i>PARTIDO EN JUEGO</b></div>' : (st === "final" && !pt && ptOk) ? '<div class="pr pend"><b>Pendiente de puntos</b></div>' : pt ? '<div class="pr"><b>' + (pfresh ? '<i class="dot"></i>' : "") + "Puntos actualizados</b>" + (pt > 1e9 ? "<span>" + hm(pt) + "</span>" : "") + "</div>" : at ? '<div class="pr"><b>' + (fresh ? '<i class="dot"></i>' : "") + (m.confirmed ? "Once confirmado" : "Once probable") + "</b>" + (at > 1e9 ? "<span>" + (fresh ? "hace " + Math.max(1, ago) + " min" : hm(at)) + "</span>" : "") + "</div>" : "") +
         '<div class="in"><img class="c" src="' + esc(m.homeCrest) + '" alt="' + esc(m.home) + '">' +
         '<div class="mid"><b>' + esc(m.day) + " " + esc(m.date) + "</b>" + esc(lab) + sub + "</div>" +
         '<img class="c" src="' + esc(m.awayCrest) + '" alt="' + esc(m.away) + '"></div></a>';
-    }).join("");
-    // barra de cuenta atrás (solo en la jornada actual): al primer partido que aún no ha empezado
-    var nx = $("#next");
-    if (selJ !== curJ) { nx.hidden = true;  return; }
-    var now = Date.now(), first = null;
-    j.matches.forEach(function (m) { var k = kickoff(m); if (k && k > now && !(m.live && m.live.state)) { if (!first || k < first.k) first = { k: k, m: m }; } });
-    if (!first) { nx.hidden = true; return; }
-    nx.href = "/futmondo/guiafantasy/partido/" + matchSlug(first.m.home, first.m.away) + "?j=" + j.matchday;
-    var started = j.matches.some(function (m) { var k = kickoff(m); return (m.live && m.live.state) || (k && k < now); });
-    var wp = whenParts(first.k);
-    var team = function (n, c) { return '<span class="nx-t"><img src="' + esc(c) + '" alt=""><b>' + esc(n) + '</b></span>'; };
-    nx.innerHTML = '<span class="nx-top">' + (started ? "Próximo partido" : "Empieza la jornada") + '</span>' +
-      '<span class="nx-vs">' + team(first.m.home, first.m.homeCrest) +
-      '<span class="nx-mid"><b class="nx-h">' + esc(wp.hh) + '</b><span class="nx-day">' + esc(wp.day) + '</span></span>' +
-      team(first.m.away, first.m.awayCrest) + '</span>';
-    nx.hidden = false;
   }
   function loadJornada(n) {
     var q = n && n !== curJ ? "jornada?jornada=" + n : "jornada";
