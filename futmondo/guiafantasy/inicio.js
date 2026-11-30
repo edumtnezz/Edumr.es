@@ -15,13 +15,14 @@
     var key = "ini:" + route;
     return fetch(API + "/" + route, { cache: "no-store" })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { try { localStorage.setItem(key, JSON.stringify(d)); localStorage.setItem(key + "@t", String(Date.now())); } catch (e) {} return d; })
+      .then(function (d) { try { localStorage.setItem(key, JSON.stringify(d)); } catch (e) {} return d; })
       .catch(function () { try { var s = localStorage.getItem(key); if (s) return JSON.parse(s); } catch (e) {} return null; });
   }
 
+  // Datos que el servidor mete en la propia página al abrirla (recién leídos, nunca una copia vieja)
+  var SEED = window.__ini || {};
+  function seed(route) { var v = SEED[route]; delete SEED[route]; return v || null; }
   function cached(route) { try { var v = localStorage.getItem("ini:" + route); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  // minutos desde que se guardó (Infinity si no se sabe)
-  function cacheAge(route) { try { var t = +localStorage.getItem("ini:" + route + "@t"); return t > 0 ? (Date.now() - t) / 60000 : Infinity; } catch (e) { return Infinity; } }
 
   // ---------- mercado (fotos, escudos y cambios de valor) ----------
   var players = [], logoByTeam = {};
@@ -82,7 +83,7 @@
       ((d && d.items) || []).forEach(function (i) { m[i.home + "|" + i.away] = i.at || 1; });
       return m;
     };
-    var c0 = cacheAge(r) < 2 ? cached(r) : null; if (c0) { ptMap = apply(c0); ptOk = true; } else { ptMap = {}; }
+    var c0 = seed(r); if (c0) { ptMap = apply(c0); ptOk = true; } else { ptMap = {}; }
     get(r).then(function (d) { if (n !== selJ) return; ptMap = apply(d); ptOk = true; if (lastJ) paintJornada(lastJ, lastEst); });
   }
   // Copia guardada en el móvil: lo que ya acabó sigue valiendo, pero un marcador "en juego" o un
@@ -394,27 +395,24 @@
   var pNews = get("noticias");
   // Jornada: lo último guardado sale al instante; luego los partidos y, cuando llegan, los onces
   (function () {
-    // Guardado hace menos de 1 min: vale tal cual. Más viejo: sin marcadores en juego (sinVivo).
-    // Si la jornada guardada ya terminó del todo (todos jugados hace 3 h o más), puede que ya
-    // toque otra jornada: no se enseña y se espera al dato real (tarda menos de un segundo).
-    var cj = cached("jornada"), age = cacheAge("jornada");
-    if (cj && cj.matchday && cj.matches && cj.matches.length) {
-      var acabada = cj.matches.every(function (m) { var k = kickoff(m); return k && Date.now() - k > 3 * 3600e3; });
-      if (age < 1) paintJornada(cj, cached("alineaciones-estado?jornada=" + cj.matchday));
-      else if (!(acabada && age > 180)) paintJornada(sinVivo(cj), cached("alineaciones-estado?jornada=" + cj.matchday));
-    }
-    var firma = "";
+    // Sin copias guardadas: los partidos salen con el dato que el servidor mete en la página al
+    // abrirla (recién leído). Si no llegara, huecos del mismo tamaño hasta el dato real; la copia
+    // guardada solo se usa si la API falla (último dato bueno).
+    var sj = seed("jornada");
+    if (sj && sj.matches && sj.matches.length) paintJornada(sj, seed("alineaciones-estado?jornada=" + sj.matchday));
+    else $("#games").innerHTML = new Array(11).join('<div class="gm u"><div class="pr pend"><b>&nbsp;</b></div><div class="in"><i class="c ph"></i><div class="mid"><i class="ld"></i><i class="ld"></i></div><i class="c ph"></i></div></div>');
+    var firma = sj ? JSON.stringify(sj) : "";
     function cargar() {
       return get("jornada").then(function (jr) {
         if (!jr || !jr.matches) return;
         if (selJ && curJ && selJ !== curJ) return; // está mirando otra jornada: no se le cambia
         var er = "alineaciones-estado?jornada=" + jr.matchday, f = JSON.stringify(jr);
-        if (f !== firma) { firma = f; curJ = jr.matchday; paintJornada(jr, cached(er)); }
+        if (f !== firma) { firma = f; curJ = jr.matchday; paintJornada(jr, lastJ && lastJ.matchday === jr.matchday ? lastEst : null); }
         return get(er).then(function (est) { if (selJ === jr.matchday) paintJornada(jr, est); });
       });
     }
-    cargar();
-    // Con un partido a punto de empezar o en juego, el marcador se pone al día solo cada minuto,
+    if (!sj) cargar(); else get("alineaciones-estado?jornada=" + sj.matchday).then(function (est) { if (est && selJ === sj.matchday && lastJ) paintJornada(lastJ, est); });
+    // Con un partido a punto de empezar o en juego, el marcador se pone al día solo cada 30 s,
     // sin recargar la página ni mover nada (solo se repinta si algo ha cambiado).
     function hayVivo() {
       var now = Date.now();
@@ -422,13 +420,13 @@
         var k = kickoff(m); return (m.live && m.live.state === "live") || (k && k - now < 10 * 60e3 && now - k < 3 * 3600e3 && !(m.live && m.live.state === "final"));
       });
     }
-    setInterval(function () { if (!document.hidden && hayVivo()) cargar(); }, 60e3);
-    // Al volver a la app tras un rato: los marcadores en juego se quitan al momento (nunca uno viejo)
+    setInterval(function () { if (!document.hidden && hayVivo()) cargar(); }, 30e3);
+    // Al volver a la app (más de 15 s fuera): los marcadores en juego se quitan al momento (nunca uno viejo)
     // y se piden de nuevo.
     var oculto = 0;
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) { oculto = Date.now(); return; }
-      if (oculto && Date.now() - oculto > 60e3 && lastJ && selJ === curJ) { firma = ""; paintJornada(sinVivo(lastJ), lastEst); cargar(); }
+      if (oculto && Date.now() - oculto > 15e3 && lastJ && selJ === curJ) { firma = ""; paintJornada(sinVivo(lastJ), lastEst); cargar(); }
       oculto = 0;
     });
   })();

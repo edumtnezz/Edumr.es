@@ -274,3 +274,4 @@ html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .gm .pr.pend{backgrou
 :is(#inicioTop,#tab-inicio) .gm .mid .ld{display:block;width:34px;height:10px;margin:4px auto 3px;border-radius:5px;background:var(--line);animation:ini-ld 1.2s ease-in-out infinite}
 @keyframes ini-ld{50%{opacity:.45}}
 @media (prefers-reduced-motion:reduce){:is(#inicioTop,#tab-inicio) .gm .mid .ld{animation:none}}
+:is(#inicioTop,#tab-inicio) .gm .ph{display:block;width:32px;height:32px;border-radius:50%;background:var(--line);flex:none}
