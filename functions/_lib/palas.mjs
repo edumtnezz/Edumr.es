@@ -130,3 +130,82 @@ export function emparejaTitulo(titulo, lista) {
     return { p, sc: sc - sobran * 0.3 + (p.h != null ? 0.2 : 0) };
   }).filter((x) => x.sc >= 5).sort((a, b) => b.sc - a.sc).slice(0, 3);
 }
+
+/* ---------- Ofertas de Padelful: solo tiendas de España, de ESTA pala y con enlace directo ---------- */
+// Padelful mezcla tiendas de otros países (Italia, Suecia, Estonia…) y a veces enlaza otra pala (p. ej. la Metalbone
+// «Superleggero» a 84 € en la ficha de la Metalbone 2026). Se queda solo lo que se puede comprobar.
+export const VARIANTES = new Set(["jr", "junior", "boy", "girl", "kids", "attack", "atk", "lite", "light", "hybrid", "comfort", "limited", "edition", "ltd", "edt",
+  "buenos", "aires", "riyadh", "london", "paris", "negro", "oro", "black", "white", "gold", "w", "woman", "geo", "edge", "x", "ctrl", "ctr", "control", "pwr",
+  "power", "soft", "team", "carbon", "pro", "plus", "superlight", "superleggero", "leggero", "leggera", "ligera", "ligero", "fip", "wc", "espana", "mexico",
+  "premier", "reserve", "classics", "series", "xtrem", "xtreme", "12k", "18k", "3k", "24k", "16k", "hrd", "air", "evo", "master", "tour", "smash", "pack", "duo", "paletero"]);
+const RUIDO_OF = new Set(["pala", "palas", "padel", "de", "da", "del", "racchetta", "racket", "raquette", "raqueta", "the", "con", "y", "and", "es", "es-es", "products", "producto", "by", "exclusiva", "padelproshop"]);
+const ALIAS_OF = { w: "woman", women: "woman", mujer: "woman" };
+const tks = (s) => nrm(s).replace(/\bstar vie\b/g, "starvie").replace(/\bsiux\b/g, "siux").split(" ").filter((w) => w && !RUIDO_OF.has(w)).map((w) => ALIAS_OF[w] || w);
+// Nombres del producto que trae el enlace: el que dice la tienda (epi) y el de la dirección de destino. Todos tienen que ser esta pala.
+export function nombresOferta(link) {
+  try {
+    const u = new URL(link), out = [];
+    const epi = u.searchParams.get("epi");
+    if (epi) out.push(epi);
+    const dest = u.searchParams.get("url");
+    const path = dest ? new URL(dest).pathname : u.pathname;
+    const slug = decodeURIComponent(path.split("/").filter(Boolean).pop() || "").replace(/-/g, " ");
+    if (slug && (dest || !epi)) out.push(slug);
+    return out;
+  } catch (e) { return []; }
+}
+export function enlaceDirecto(link) {
+  try {
+    const u = new URL(link);
+    const dest = u.searchParams.get("url");
+    const d = new URL(dest || link);
+    if (!dest && /^(on|pin|go|track)\./.test(d.hostname) && /\/t\/t/.test(d.pathname)) return null; // enlace de seguimiento sin destino
+    for (const k of [...d.searchParams.keys()]) if (/^utm_|^(country|ref|aff|affiliate|gclid|fbclid)$/i.test(k)) d.searchParams.delete(k);
+    return d.toString();
+  } catch (e) { return null; }
+}
+// ¿El nombre del producto de la tienda es esta pala? Mismas palabras de modelo, mismos números, mismo año y ninguna variante de más o de menos.
+export function esLaMisma(pala, nombre) {
+  const of = new Set(tks(nombre));
+  if (!of.size) return false;
+  const anio = String(pala.y || "");
+  const nom = nrm(pala.n);
+  const antes = anio && nom.includes(anio) ? nom.slice(0, nom.indexOf(anio)) : nom; // lo que va tras el año es el jugador
+  const nucleo = tks(antes);
+  const todo = new Set(tks(pala.n));
+  if (!nucleo.length || !nucleo.every((w) => of.has(w))) return false;
+  const anioOf = [...of].filter((w) => /^20[12]\d$/.test(w));
+  if (anioOf.length && anio && !anioOf.includes(anio)) return false;
+  for (const w of of) {
+    if (VARIANTES.has(w) && !todo.has(w)) return false;
+    if (/\d/.test(w) && !/^20[12]\d$/.test(w) && w.length < 5 && !todo.has(w)) return false;
+  }
+  for (const w of nucleo) if (VARIANTES.has(w) && !of.has(w)) return false;
+  return true;
+}
+export function ofertasValidas(pala, ofertas) {
+  const out = [];
+  for (const o of ofertas || []) {
+    if (!o || o.country !== "es" || o.out_of_stock_since) continue;
+    const p = o.price && Number(o.price.value_eur);
+    if (!(p >= 10 && p <= 1500)) continue;
+    const noms = nombresOferta(o.link || "");
+    if (!noms.length || !noms.every((n) => esLaMisma(pala, n))) continue;
+    const u = enlaceDirecto(o.link || "");
+    if (!u) continue;
+    out.push({ t: /^padelproshop$/i.test(o.store) ? "PadelPROShop" : o.store, p: Math.round(p * 100) / 100, u });
+  }
+  return out.sort((a, b) => a.p - b.p);
+}
+// Lee la lista de ofertas del HTML de la ficha de Padelful (va dentro de los datos de la página)
+export function ofertasDeHtml(s) {
+  const i = s.indexOf('\\"offers\\":[');
+  if (i < 0) return [];
+  const j = s.indexOf("[", i);
+  let d = 0;
+  for (let k = j; k < Math.min(s.length, j + 200000); k++) {
+    if (s[k] === "[") d++;
+    else if (s[k] === "]" && --d === 0) { try { return JSON.parse(JSON.parse('"' + s.slice(j, k + 1) + '"')); } catch (e) { return []; } }
+  }
+  return [];
+}

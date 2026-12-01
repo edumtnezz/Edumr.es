@@ -4,7 +4,7 @@
 //   POST /api/palas/anuncio  {id, precio}                     → guarda el precio de un anuncio analizado (sin datos personales)
 //   GET  /api/palas/historial?run=1                           → (cron, una vez al día) apunta el precio de hoy de cada pala en las tiendas
 //   GET  /api/palas/veredicto?id=<id>|q=<título>&precio=<€>  → ¿Lo compro? (sí / espera / no) para el bot de Vinted
-import { leerAnuncio, parsePrecioPadelful, ID_VALIDO, K_TOKEN, cuboDe, preciosTienda, sumaPunto, veredicto, emparejaTitulo } from "../../_lib/palas.mjs";
+import { leerAnuncio, parsePrecioPadelful, ofertasDeHtml, ofertasValidas, ID_VALIDO, K_TOKEN, cuboDe, preciosTienda, sumaPunto, veredicto, emparejaTitulo } from "../../_lib/palas.mjs";
 import { TIENDAS } from "../../_lib/palas-tiendas.mjs";
 
 const UA = "edumr.es/palas (comparador personal; https://edumr.es)";
@@ -121,7 +121,7 @@ async function nuevaHoy(id, env, leer) {
   const a = hoy && hoy.p && hoy.p[id] ? hoy.p[id][0] : null;
   let b = null;
   if (leer) { const r = await precioPadelful(id, env); b = r && r.ok ? r.hoy : null; }
-  else { const g = await env.PORRA.get("palas:precio:" + id, "json"); b = g ? g.hoy : null; }
+  else { const g = await env.PORRA.get("palas:precio2:" + id, "json"); b = g ? g.hoy : null; }
   const v = [a, b].filter((x) => x > 0);
   return v.length ? Math.min(...v) : null;
 }
@@ -182,16 +182,23 @@ async function verdictoApi(request, url, env) {
   return json({ ok: true, id, nombre: pala ? pala.n : null, otras, precio: pr || null, nueva, veredicto: v ? v.v : null, motivos: v ? v.motivos : [], ficha: "https://edumr.es/padel/?p=" + id });
 }
 
+// Precio nuevo de hoy en tiendas de España, de ESTA pala y con enlace directo (Padelful mezcla tiendas de otros países
+// y a veces otra pala: la Metalbone «Superleggero» de Italia a 84 € salía en la Metalbone 2026). Copia de 12 h; si falla, la última buena.
 async function precioPadelful(id, env) {
-  const k = "palas:precio:" + id;
+  const k = "palas:precio2:" + id;
   const guardado = await env.PORRA.get(k, "json");
   if (guardado && Date.now() - guardado.at < 12 * 3600 * 1000) return { ok: true, ...guardado, copia: true };
   const leer = async () => {
     const r = await fetch("https://www.padelful.com/es/palas/" + id, { headers: { "user-agent": UA, "accept-language": "es" } });
     if (!r.ok) return null;
-    const p = parsePrecioPadelful(await r.text());
-    if (!p) return null;
-    const o = { ...p, at: Date.now() };
+    const html = await r.text();
+    const res = parsePrecioPadelful(html);
+    if (!res) return null;
+    const h1 = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || "";
+    const nombre = h1.replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+    const y = Number((nombre.match(/\b20[12]\d\b/) || [])[0]) || null;
+    const ofertas = nombre ? ofertasValidas({ n: nombre, y }, ofertasDeHtml(html)) : [];
+    const o = { pvp: res.pvp, hoy: ofertas.length ? ofertas[0].p : null, tienda: ofertas.length ? ofertas[0].t : null, ofertas, fecha: diaMadrid().split("-").reverse().slice(0, 2).map(Number).join("/"), at: Date.now() };
     await env.PORRA.put(k, JSON.stringify(o), { expirationTtl: 60 * 60 * 24 * 30 });
     return o;
   };

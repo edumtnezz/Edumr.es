@@ -112,7 +112,11 @@ def main():
     ap.add_argument("--pf", nargs="+", required=True)
     ap.add_argument("--pm", nargs="*", default=[])
     ap.add_argument("--pps", nargs="*", default=[])
+    ap.add_argument("--of", default=None, help="ofertas de Padelful ya filtradas (scripts/palas/ofertas-filtra.mjs)")
     a = ap.parse_args()
+    global OF, HOY_TXT
+    OF = json.load(open(a.of)) if a.of else {}
+    HOY_TXT = str(datetime.date.today().day) + " " + ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"][datetime.date.today().month - 1]
     extra = json.load(open(os.path.join(RAIZ, "scripts/palas/extra.json")))
     listas = json.load(open(os.path.join(RAIZ, "scripts/palas/listas.json")))["listas"]
     pm = carga_tienda(a.pm, "Padel Market", "https://padelmarket.com")
@@ -181,12 +185,13 @@ def main():
         j = jugador(o["nombre"], conocidos)
         if j: p["j"] = bonito.get(norm(j), j); p["js"] = "https://www.padelful.com/es/palas/" + sl
 
-        # Tiendas: Padelful (precio por tienda) + Padel Market + PadelPROShop
+        # Tiendas de España con enlace directo: ofertas de Padelful comprobadas + Padel Market + PadelPROShop.
+        # (Las tiendas de otros países y las ofertas de otra pala se descartan en ofertas-filtra.mjs.)
         precios = {}  # clave: nombre de tienda en minúsculas (Padelful escribe «PadelProShop», la tienda «PadelPROShop»)
-        for nom, pr in o.get("tiendas") or []:
-            k = nom.lower()
-            if pr and (k not in precios or pr < precios[k]["p"]):
-                precios[k] = {"t": nom, "p": num(pr)}
+        for x in OF.get(sl, []):
+            k = x["t"].lower()
+            if k not in precios or x["p"] < precios[k]["p"]:
+                precios[k] = {"t": x["t"], "p": num(x["p"]), "u": x["u"]}
         prods = [q for q in (empareja(p, pps), empareja(p, pm)) if q]
         for q in prods:
             mapa[("pps:" if q["tienda"] == "PadelPROShop" else "pm:") + q["url"].rsplit("/", 1)[-1]] = sl
@@ -194,8 +199,10 @@ def main():
             k = q["tienda"].lower()
             ya = precios.get(k)
             if q["precio"] and q["hay"]:
-                pr = min(num(q["precio"]), ya["p"]) if ya and ya.get("p") else num(q["precio"])
-                precios[k] = {"t": q["tienda"], "p": pr, "u": q["url"]}
+                if ya and ya.get("p") and ya["p"] < num(q["precio"]):
+                    pass  # la oferta de Padelful (con su enlace) es más barata
+                else:
+                    precios[k] = {"t": q["tienda"], "p": num(q["precio"]), "u": q["url"]}
             elif ya:
                 ya["u"] = q["url"]
             else:
@@ -203,11 +210,10 @@ def main():
             if not p.get("p") and q["pvp"]:
                 p["p"] = num(q["pvp"]); p["ps"] = q["url"]
         if precios:
-            p["ti"] = sorted(precios.values(), key=lambda x: x.get("p") or 1e9)
+            p["ti"] = sorted([x for x in precios.values() if x.get("u")], key=lambda x: x.get("p") or 1e9)
             conp = [x for x in p["ti"] if x.get("p")]
             if conp:
-                p["h"] = conp[0]["p"]; p["ht"] = conp[0]["t"]; p["hn"] = len(conp)
-                if o.get("hoy_fecha"): p["hf"] = o["hoy_fecha"]
+                p["h"] = conp[0]["p"]; p["ht"] = conp[0]["t"]; p["hn"] = len(conp); p["hf"] = HOY_TXT
         # Fotos de varios ángulos de la tienda
         for q in prods:
             if len(q["imgs"]) > 1:

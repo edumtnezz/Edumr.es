@@ -580,10 +580,11 @@
   var ANUN = {};
   function bloquePrecio(p) {
     var h = '<div class="bloque precio-b"><div class="lab">Nueva</div><div class="pn">';
-    if (p.h != null) h += '<div><small>Desde</small><b class="gr">' + eur(p.h) + '</b><span class="pie-c">' + esc((p.hn > 1 ? p.hn + " tiendas" : (p.ht || "1 tienda")) + (p.hf ? " · " + p.hf : "")) + "</span></div>";
+    var barata = (p.ti || []).filter(function (t) { return t.p != null && t.u; })[0];
+    if (p.h != null) h += '<div><small>Desde</small><b class="gr">' + eur(p.h) + '</b><span class="pie-c">' + esc((p.ht || "") + (p.hf ? " · " + p.hf : "")) + "</span></div>";
     else h += '<div class="sin"><small>Hoy</small><b>sin precio en tiendas</b></div>';
     if (p.p != null) h += '<div><small>Precio de salida</small><b class="tach">' + eur(p.p) + "</b>" + (p.h != null && p.p > p.h ? '<span class="pie-c baja">' + Math.round((1 - p.h / p.p) * 100) + " % más barata hoy</span>" : "") + "</div>";
-    h += "</div>" + grafHist(HIST[p.i]);
+    h += "</div>" + (barata ? '<a class="comprar" href="' + esc(barata.u) + '" target="_blank" rel="noopener">Comprar en ' + esc(barata.t) + " por " + eur(barata.p) + I_EXT + "</a>" : "") + grafHist(HIST[p.i]);
     var ti = (p.ti || []).filter(function (t) { return t.p != null || t.u; });
     if (ti.length) {
       h += '<ul class="tiendas">' + ti.map(function (t) {
@@ -648,13 +649,19 @@
       if (d.anuncios) ANUN[p.i] = d.anuncios;
       if (d.hist) HIST[p.i] = d.hist;
       if (d.rs) RS = d.rs;
-      if (d.ok && d.hoy != null) {
-        // Padelful da el más barato de sus tiendas: se suma a los de las tiendas y se queda el menor
-        var t = (p.ti || []).filter(function (x) { return x.t.toLowerCase() === String(d.tienda || "").toLowerCase(); })[0];
-        if (!t && d.tienda && !/tiendas/.test(d.tienda)) { p.ti = (p.ti || []).concat([{ t: d.tienda, p: d.hoy }]); }
-        if (p.h == null || d.hoy < p.h) { p.h = d.hoy; p.ht = d.tienda; p.hf = d.fecha; }
-        if (d.pvp != null && p.p == null) p.p = d.pvp;
+      // Ofertas de tiendas de España con enlace directo (el servidor ya quita otros países y otras palas)
+      if (d.ok && d.ofertas && d.ofertas.length) {
+        p.ti = p.ti || [];
+        d.ofertas.forEach(function (o) {
+          var t = p.ti.filter(function (x) { return x.t.toLowerCase() === o.t.toLowerCase(); })[0];
+          if (!t) p.ti.push({ t: o.t, p: o.p, u: o.u });
+          else if (t.p == null || o.p < t.p) { t.p = o.p; t.u = o.u; }
+        });
+        p.ti.sort(function (a, b) { return (a.p == null ? 1e9 : a.p) - (b.p == null ? 1e9 : b.p); });
+        var conp = p.ti.filter(function (x) { return x.p != null; });
+        if (conp.length) { p.h = conp[0].p; p.ht = conp[0].t; p.hn = conp.length; if (d.fecha) p.hf = d.fecha; }
       }
+      if (d.pvp != null && p.p == null) p.p = d.pvp;
       if (!$("#v-ficha").hidden && history.state && history.state.p === p.i) {
         var b = $(".precio-b"), s2 = $(".segunda"), tmp = document.createElement("div");
         tmp.innerHTML = bloquePrecio(p);

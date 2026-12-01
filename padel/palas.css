@@ -567,3 +567,6 @@ body.con-barra main{padding-bottom:100px}
 .pc:active,.rk:active,.sb:active,.mapa-bt:active,.guia:active{transform:scale(.985)}
 .pc,.rk,.sb,.mapa-bt,.guia{transition:transform .15s ease,box-shadow .2s}
 @media (hover:hover){.pc:hover,.rk:hover,.mapa-bt:hover{box-shadow:0 2px 4px rgba(18,20,16,.06),0 14px 28px -12px rgba(18,20,16,.28)}.pc:hover .foto img{transform:scale(1.04) rotate(-2deg)}}
+.comprar{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--lime);color:var(--ink);font-weight:700;border-radius:12px;min-height:50px;padding:0 14px;text-decoration:none;font-size:16px}
+.comprar svg{width:18px;height:18px;stroke-width:2.2}
+.comprar:active{transform:scale(.985)}

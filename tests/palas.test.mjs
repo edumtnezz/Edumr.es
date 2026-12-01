@@ -90,3 +90,28 @@ test("título de anuncio → pala", () => {
   assert.equal(c[0].p.i, "nox-at10-genius-18k-alum-2025-agustin-tapia");
   assert.equal(emparejaTitulo("zapatillas talla 42", cat.list).length, 0);
 });
+
+// ---- 01/12/2026 (noche): precios solo de tiendas de España, de esta pala y con enlace directo
+import { ofertasValidas, esLaMisma, enlaceDirecto } from "../functions/_lib/palas.mjs";
+test("ofertas: fuera otros países, otras palas y enlaces sin destino", () => {
+  const mb = { n: "Adidas Metalbone 2026 - Ale Galan", y: 2026 };
+  const of = [
+    { store: "PadelProShop", country: "it", link: "https://pin.padelproshop.com/t/t?a=1&epi=Racchetta+da+Padel+Adidas+Metalbone+Superleggero+2026&url=https://padelproshop.com/it-it/products/racchetta-da-padel-adidas-metalbone-superleggero-2026", price: { value_eur: 84 } },
+    { store: "PadelProShop", country: "es", link: "https://pin.padelproshop.com/t/t?a=1&epi=Pala+Adidas+Metalbone+Superlight+2026&url=https://padelproshop.com/products/pala-adidas-metalbone-superlight-2026", price: { value_eur: 88.9 } },
+    { store: "Padelhaus", country: "ee", link: "https://padelhaus.ee/pood/adidas-metalbone-2026/?utm_source=pf", price: { value_eur: 249.95 } },
+    { store: "PadelProShop", country: "es", link: "https://pin.padelproshop.com/t/t?a=1&epi=Pala+Adidas+Metalbone+2026+Ale+Galan&url=https://padelproshop.com/products/pala-adidas-metalbone-2026-ale-galan?utm_source=pf", price: { value_eur: 190 } },
+    { store: "X", country: "es", link: "https://pin.x.com/t/t?a=1&epi=Pala+Adidas+Metalbone+2026", price: { value_eur: 150 } },
+    { store: "Y", country: "es", out_of_stock_since: "2026-11-01", link: "https://y.es/products/pala-adidas-metalbone-2026", price: { value_eur: 120 } }
+  ];
+  assert.deepEqual(ofertasValidas(mb, of), [{ t: "PadelPROShop", p: 190, u: "https://padelproshop.com/products/pala-adidas-metalbone-2026-ale-galan" }]);
+  assert.equal(esLaMisma({ n: "Siux Electra Elite 6 2026", y: 2026 }, "pala siux diablo elite 6 2027"), false);
+  assert.equal(esLaMisma({ n: "Star Vie Kyra 2027", y: 2027 }, "Pala StarVie Kyra 2027"), true);
+  assert.equal(enlaceDirecto("https://on.padelxpert.se/t/t?a=1"), null);
+});
+
+test("catálogo: cada tienda con enlace directo y el precio «desde» es el de una tienda", () => {
+  for (const p of cat.list) {
+    for (const t of p.ti || []) assert.ok(t.u && /^https:\/\//.test(t.u), p.i + " " + t.t);
+    if (p.h != null) assert.ok((p.ti || []).some((t) => t.p === p.h), p.i);
+  }
+});
