@@ -6,7 +6,7 @@
 <title>Pádel · edumr.es</title>
 <meta name="description" content="Comparador de palas de pádel: fichas con datos reales, analizador de anuncios de Vinted y comparativa lado a lado.">
 <meta name="theme-color" content="#F2F2EC">
-<link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="/padel/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600;700&display=swap">
@@ -15,9 +15,9 @@
 <body>
 <header class="top">
   <div class="top-in">
-    <a class="marca" href="/padel/" data-go="catalogo" aria-label="Palas, inicio">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c4.3 0 6.8 3.4 6.8 7.4 0 4.6-3.4 7.8-5.2 9.4v2.2h-3.2v-2.2C8.6 17.7 5.2 14.5 5.2 9.9c0-4 2.5-7.4 6.8-7.4Z"/><circle cx="10" cy="8" r=".9"/><circle cx="14" cy="8" r=".9"/><circle cx="12" cy="11" r=".9"/><circle cx="10" cy="14" r=".9"/><circle cx="14" cy="14" r=".9"/></svg>
-      <span>PALAS</span>
+    <a class="marca" href="/padel/" data-go="catalogo" aria-label="Pádel · EduMR, inicio">
+      <span class="marca-e"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="18" fill="#121410"/><path d="M32 9c9.4 0 15.6 6.2 15.6 14.6 0 8.9-6 16.5-11.4 21.4h-8.4C22.4 40.1 16.4 32.5 16.4 23.6 16.4 15.2 22.6 9 32 9Z" fill="#D6F23A"/><path d="M28.4 45h7.2l-.7 10.2a2.4 2.4 0 0 1-2.4 2.3h-1a2.4 2.4 0 0 1-2.4-2.3Z" fill="#D6F23A"/><g fill="#121410"><circle cx="27" cy="18" r="1.9"/><circle cx="32" cy="16.6" r="1.9"/><circle cx="37" cy="18" r="1.9"/><circle cx="25.6" cy="24" r="1.9"/><circle cx="30.4" cy="23" r="1.9"/><circle cx="35.4" cy="23" r="1.9"/><circle cx="40.2" cy="24" r="1.9"/><circle cx="28" cy="29.6" r="1.9"/><circle cx="32" cy="29" r="1.9"/><circle cx="36" cy="29.6" r="1.9"/></g></svg></span>
+      <span class="marca-t">Pádel<small>EduMR<i>.es</i></small></span>
     </a>
     <nav class="tabs" aria-label="Secciones">
       <a href="/padel/" data-go="catalogo" class="tab">Catálogo</a>
@@ -35,11 +35,11 @@
       <label class="sr" for="q">Buscar pala</label>
       <input id="q" type="search" placeholder="Busca: AT10, Metalbone, Vertex…" autocomplete="off" enterkeyhint="search">
     </div>
-    <div class="filtros" id="filtros"></div>
     <div class="res-cab"><span id="resN"></span>
       <label class="orden"><span class="sr">Ordenar</span>
         <select id="orden">
           <option value="destacadas">Destacadas</option>
+          <option value="vendidas">Más vendidas</option>
           <option value="nuevas">Más nuevas</option>
           <option value="nota">Mejor nota</option>
           <option value="potencia">Más potencia</option>
