@@ -134,7 +134,7 @@
     var box = $("#gamesAd");
     var ads = j.adelantados || [];
     if (!ads.length) { if (box) box.hidden = true; return; }
-    if (!box) { box = document.createElement("div"); box.id = "gamesAd"; box.className = "ad-b"; $("#games").insertAdjacentElement("afterend", box); }
+    if (!box) { box = document.createElement("div"); box.id = "gamesAd"; box.className = "ad-b"; $("#jTit").closest(".hd").insertAdjacentElement("beforebegin", box); }
     var byJ = {};
     ads.forEach(function (m) { (byJ[m.adelantado] = byJ[m.adelantado] || []).push(m); });
     box.innerHTML = Object.keys(byJ).map(function (n) {

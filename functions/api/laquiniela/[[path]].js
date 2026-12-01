@@ -307,19 +307,48 @@ function madridDayEnd(ms) {
   return isNaN(t) ? ms + 24 * 3600 * 1000 : t;
 }
 const isMatchDone = (m) => m.status === "FINISHED" || m.status === "POSTPONED" || m.status === "SUSPENDED" || m.status === "CANCELLED" || m.status === "AWARDED";
+// Jornada actual real (ver fetchFootballData): se calcula con todos los partidos de la temporada.
+function jornadaRealDe(all) {
+  const DAY = 24 * 3600 * 1000;
+  const byMd = {};
+  all.forEach((m) => { (byMd[m.matchday] = byMd[m.matchday] || []).push(Date.parse(m.utcDate) || 0); });
+  const med = {};
+  Object.keys(byMd).forEach((k) => { const a = byMd[k].sort((x, y) => x - y); med[k] = a[Math.floor(a.length / 2)]; });
+  let best = 0;
+  all.forEach((m) => {
+    if (["SCHEDULED", "TIMED", "IN_PLAY", "PAUSED"].indexOf(m.status) < 0) return;
+    const t = Date.parse(m.utcDate) || 0, md = Number(m.matchday) || 0;
+    if (!t || !md || !med[md]) return;
+    if (t < med[md] - 7 * DAY || t > med[md] + 2 * DAY) return;
+    if (!best || md < best) best = md;
+  });
+  return best;
+}
+async function jornadaReal(headers) {
+  const res = await fetch(`https://api.football-data.org/v4/competitions/${COMPETITION}/matches`, { headers });
+  if (!res.ok) throw new Error("matches " + res.status);
+  return jornadaRealDe(((await res.json()).matches) || []) || null;
+}
 async function fetchFootballData(env, matchday, hold) {
   const token = env.FOOTBALL_API_KEY;
   if (!token) return null;
   const headers = { "X-Auth-Token": token };
   let md = matchday ? Number(matchday) : null;
   if (!md) {
-    const compRes = await fetch(
-      `https://api.football-data.org/v4/competitions/${COMPETITION}`,
-      { headers }
-    );
-    if (!compRes.ok) throw new Error("comp " + compRes.status);
-    const comp = await compRes.json();
-    md = comp.currentSeason && comp.currentSeason.currentMatchday;
+    // Jornada actual REAL: la más baja con partidos por jugar en su fecha normal. football-data da como
+    // "actual" la J23 desde que se juegan sus partidos adelantados (2/12/2026) y entonces la web enseñaba
+    // la J23 con las J15, J16 y J17 como "Aplazado". Los adelantados (7 días o más antes que la mitad de
+    // su jornada) y los aplazados ya movidos (2 días o más después) no cuentan para decidirla.
+    try { md = await jornadaReal(headers); } catch (e) { md = null; }
+    if (!md) {
+      const compRes = await fetch(
+        `https://api.football-data.org/v4/competitions/${COMPETITION}`,
+        { headers }
+      );
+      if (!compRes.ok) throw new Error("comp " + compRes.status);
+      const comp = await compRes.json();
+      md = comp.currentSeason && comp.currentSeason.currentMatchday;
+    }
   }
   if (!md) return null;
   let matches = await fetchMatchday(headers, md);
