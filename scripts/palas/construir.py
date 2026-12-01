@@ -223,11 +223,8 @@ def main():
             p["bn"] = BAL_FORMA[p["f"]]; p["bh"] = 1; p["bs"] = BAL_FORMA_SRC
         # Ventas
         if sl in vendidas:
-            p["ve"] = vendidas[sl] + " (ventas 2026)"; p["vs"] = "https://www.padeladdict.com/palas-padel-mas-vendidas-2026/"
-        else:
-            for q in prods:
-                if q["tienda"] == "Padel Market" and "Bestsellers" in q["tags"]:
-                    p["ve"] = "Entre las más vendidas de Padel Market"; p["vs"] = q["url"]; break
+            p["ve"] = vendidas[sl]; p["vs"] = "https://www.padeladdict.com/palas-padel-mas-vendidas-2026/"
+        # (La etiqueta «Bestsellers» de Padel Market la llevan casi 100 palas: no distingue nada, no se usa.)
         for k, val in (extra.get(sl) or {}).items():
             p[k] = val
         if p.get("bn") and not p.get("bh") and p.get("b") is None:

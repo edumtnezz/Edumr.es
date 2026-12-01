@@ -131,11 +131,17 @@
   ];
 
   /* ---------- Estado ---------- */
-  var cmp = store.get("palas:cmp", []).filter(function (id) { return BY[id]; }).slice(0, 4);
+  // Lo elegido para comparar dura 30 minutos (Edu no quiere encontrarse la comparación de ayer)
+  var cmp = (function () {
+    var g = store.get("palas:cmp2", null);
+    if (!g || !g.t || Date.now() - g.t > 30 * 60 * 1000) return [];
+    return (g.ids || []).filter(function (id) { return BY[id]; }).slice(0, 4);
+  })();
+  try { localStorage.removeItem("palas:cmp"); } catch (e) {}
   var F = { forma: [], tacto: [], anio: [], precio: false };
   var Q = "", ORD = "destacadas", MOSTRAR = 24, scrollCat = 0;
   function guardaCmp() {
-    store.set("palas:cmp", cmp);
+    store.set("palas:cmp2", { ids: cmp, t: Date.now() });
     var c = $("#cmpCnt"); c.textContent = cmp.length; c.hidden = !cmp.length;
     pintaBarra();
   }
@@ -166,7 +172,7 @@
   }
   function leeUrl() {
     var u = new URLSearchParams(location.search);
-    if (u.get("c")) { var ids = u.get("c").split(",").filter(function (x) { return BY[x]; }); if (ids.length) { cmp = ids.slice(0, 4); store.set("palas:cmp", cmp); } }
+    if (u.get("c")) { var ids = u.get("c").split(",").filter(function (x) { return BY[x]; }); if (ids.length) { cmp = ids.slice(0, 4); store.set("palas:cmp2", { ids: cmp, t: Date.now() }); } }
     if (u.get("p") && BY[u.get("p")]) return { p: u.get("p") };
     if (u.get("l") && (u.get("l") === "elegir" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
     var v = u.get("v");
@@ -200,6 +206,7 @@
     if (li && !e.metaKey && !e.ctrlKey) { e.preventDefault(); ir({ l: li.dataset.lista }); return; }
     var rs = e.target.closest("[data-resp]");
     if (rs) { e.preventDefault(); var kv = rs.dataset.resp.split(":"); GUIA[kv[0]] = kv[1]; store.set("palas:guia", GUIA); pintaElegir(); var nx = document.querySelector(".pg:not(.hecha)"); if (nx) nx.scrollIntoView({ behavior: "smooth", block: "center" }); else { var r = $("#guiaRes"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+    if (e.target.closest("[data-vaciar]")) { e.preventDefault(); cmp = []; guardaCmp(); pintaComparar(); return; }
     if (e.target.closest("[data-guia-reset]")) { e.preventDefault(); GUIA = {}; store.set("palas:guia", GUIA); pintaElegir(); window.scrollTo(0, 0); return; }
     var dc = e.target.closest("[data-duo]");
     if (dc) { e.preventDefault(); cmp = dc.dataset.duo.split(","); guardaCmp(); pintaComparar(); window.scrollTo(0, 0); return; }
@@ -218,7 +225,7 @@
 
   /* ---------- Catálogo ---------- */
   function pintaListas() {
-    var h = '<a class="guia" href="' + url({ l: "elegir" }) + '" data-lista="elegir"><span class="guia-t"><b>Encuentra tu pala</b><span>4 preguntas: nivel, presupuesto, estilo y brazo</span></span><span class="guia-btn">Empezar' + I_IR + "</span></a>";
+    var h = '<a class="guia" href="' + url({ l: "elegir" }) + '" data-lista="elegir"><span class="guia-t"><b>Encuentra tu pala</b><span>9 preguntas rápidas y te digo qué palas te encajan</span></span><span class="guia-btn">Empezar' + I_IR + "</span></a>";
     h += '<div class="baldosas">' + LISTAS.map(function (l, k) {
       var it = l.items[0], p = it.i && BY[it.i];
       var im = p ? foto(p, 256) : it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy">' : SIL;
@@ -261,7 +268,7 @@
   }
   function tarjeta(p) {
     return '<article class="pc"><a href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '">' +
-      '<div class="foto">' + foto(p, 256) + (p.ve ? '<span class="sello">Muy vendida</span>' : "") + "</div>" +
+      '<div class="foto">' + foto(p, 256) + (p.ve ? '<span class="sello">' + esc(p.ve.replace(/ en PadelPROShop$/, " en ventas")) + "</span>" : "") + "</div>" +
       '<div class="pc-txt"><span class="pc-m">' + esc(p.m || "") + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + "</span>" +
       '<span class="pc-p">' + precioCorto(p) + "</span></div></a>" + btnCmp(p) + "</article>";
   }
@@ -301,64 +308,91 @@
     h += '</ol><p class="fuentes">Fuente: ' + l.src.map(function (s) { return '<a href="' + esc(s.u) + '" target="_blank" rel="noopener">' + esc(s.n) + "</a>"; }).join(" · ") + "</p>";
     $("#v-lista").innerHTML = h;
   }
-  var GUIA = store.get("palas:guia", {});
+  var GUIA = store.get("palas:guia2", {});
+  var MARCAS = (function () {
+    var c = {}; L.forEach(function (p) { if (p.h != null && (p.y || 0) >= 2025) c[p.m] = (c[p.m] || 0) + 1; });
+    return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 8);
+  })();
   var PREG = [
     { k: "nivel", t: "¿Cuánto juegas?", o: [["ini", "Empiezo", "Menos de un año o de vez en cuando"], ["med", "Juego a menudo", "Una o dos veces por semana"], ["alt", "Compito", "Torneos o nivel alto"]] },
-    { k: "precio", t: "¿Cuánto quieres gastar?", o: [["100", "Hasta 100 €", ""], ["200", "Hasta 200 €", ""], ["300", "Hasta 300 €", ""], ["9999", "Me da igual", ""]] },
-    { k: "estilo", t: "¿Cómo te gusta jugar?", o: [["con", "Colocar la bola", "Control, juego de fondo"], ["equ", "Un poco de todo", "Equilibrio"], ["pot", "Rematar fuerte", "Potencia, juego en la red"]] },
-    { k: "brazo", t: "¿Te molesta el codo o la muñeca?", o: [["si", "Sí, a veces", "Buscamos palas que lo cuiden"], ["no", "No", ""]] }
+    { k: "lado", t: "¿En qué lado juegas?", o: [["der", "Derecha", "Drive: más defensa y colocación"], ["rev", "Revés", "Izquierda: más remate"], ["ambos", "En los dos", ""]] },
+    { k: "estilo", t: "¿Cómo te gusta ganar el punto?", o: [["con", "Colocando la bola", "Control, paciencia"], ["equ", "Un poco de todo", "Equilibrio"], ["pot", "Rematando fuerte", "Potencia en la red"]] },
+    { k: "brazo", t: "¿Te molesta el codo o la muñeca?", o: [["si", "Sí, a veces", "Solo palas que lo cuiden"], ["no", "No", ""]] },
+    { k: "peso", t: "¿Qué peso prefieres?", o: [["lig", "Ligera", "Menos de 360 g: fácil de mover"], ["nor", "Normal", "Entre 360 y 375 g"], ["da", "Me da igual", ""]] },
+    { k: "tacto", t: "¿Cómo te gusta el golpe?", o: [["bla", "Blando", "Cómodo, la bola sale sola"], ["med", "Intermedio", ""], ["dur", "Duro", "Seco, más pegada si golpeas fuerte"], ["nose", "No lo sé", ""]] },
+    { k: "precio", t: "¿Cuánto quieres gastar como mucho?", o: [["100", "100 €", ""], ["150", "150 €", ""], ["200", "200 €", ""], ["300", "300 €", ""], ["9999", "Me da igual", ""]] },
+    { k: "anio", t: "¿Te vale un modelo de años anteriores?", o: [["si", "Sí", "Suelen estar mucho más baratas"], ["no", "Solo de este año o el anterior", ""]] },
+    { k: "marca", t: "¿Alguna marca favorita?", o: [["todas", "Me da igual", ""]].concat(MARCAS.map(function (m) { return [m, m, ""]; })) }
   ];
-  // Puntúa cada pala del catálogo con las respuestas. Todo sale de datos reales de la pala.
+  function gramos(p) { var g = (String(p.w || "").match(/\d{3}/g) || []).map(Number); return g.length ? { min: g[0], max: g[g.length - 1] } : null; }
+  // Puntúa las palas a la venta hoy con las respuestas. Si ninguna cumple todo, afloja primero el tacto y luego el peso.
   function recomendar(g) {
-    var max = +g.precio, est = g.estilo, niv = g.nivel, brazo = g.brazo === "si";
-    var forma = { ini: ["Redonda", "Lágrima"], med: ["Lágrima", "Redonda", "Diamante"], alt: ["Diamante", "Lágrima", "Redonda"] }[niv];
-    if (est === "con") forma = ["Redonda", "Lágrima"]; else if (est === "pot" && niv !== "ini") forma = ["Diamante", "Lágrima"];
-    var r = L.filter(function (p) { return p.h != null && p.h <= max && p.r && p.f && (p.y || 0) >= 2024; }).map(function (p) {
+    var flojo = [];
+    function pasa(p, sinTacto, sinPeso) {
+      if (p.h == null || p.h > +g.precio || !p.r || !p.f) return false;
+      if ((p.y || 0) < (g.anio === "no" ? 2026 : 2023)) return false;
+      if (g.marca && g.marca !== "todas" && p.m !== g.marca) return false;
+      var c = codo(p);
+      if (g.brazo === "si" && c && c.tit.c === "mal") return false;
+      if (!sinPeso && g.peso !== "da") { var w = gramos(p); if (!w) return false; if (g.peso === "lig" && w.min >= 360) return false; if (g.peso === "nor" && (w.min < 355 || w.max > 380)) return false; }
+      if (!sinTacto && g.tacto !== "nose") { var t = p.t || ""; if (g.tacto === "bla" && !/Blando/.test(t)) return false; if (g.tacto === "dur" && !/Duro/.test(t)) return false; if (g.tacto === "med" && t !== "Medio") return false; }
+      return true;
+    }
+    var base = L.filter(function (p) { return pasa(p); });
+    if (!base.length) { base = L.filter(function (p) { return pasa(p, true); }); if (base.length) flojo.push("el tacto"); }
+    if (!base.length) { base = L.filter(function (p) { return pasa(p, true, true); }); if (base.length) flojo.push("el tacto", "el peso"); }
+    var est = g.estilo, niv = g.nivel;
+    var pesoPot = (est === "pot" ? 40 : est === "equ" ? 25 : 8) + (g.lado === "rev" ? 12 : g.lado === "der" ? -6 : 0);
+    var pesoCon = (est === "con" ? 40 : est === "equ" ? 25 : 10) + (g.lado === "der" ? 12 : 0);
+    var r = base.map(function (p) {
       var c = codo(p), sc = 0, por = [];
-      var fi = forma.indexOf(p.f); if (fi < 0) return null;
-      sc += (2 - fi) * 12;
-      if (brazo) { if (c && c.tit.c === "mal") return null; if (c && c.tit.c === "ok") { sc += 18; por.push("Amable con el brazo"); } }
-      if (niv === "ini" && /Duro/.test(p.t || "")) sc -= 15;
       var q = function (i) { return pct(ORDEN[i], p.r[i]) || 0; };
-      if (est === "con") { sc += q(1) * 40 + q(4) * 20; if (q(1) >= 0.6) por.push("Mucho control"); }
-      else if (est === "pot") { sc += q(0) * 40 + q(1) * 10; if (q(0) >= 0.6) por.push("Mucha potencia"); }
-      else { sc += (q(0) + q(1)) * 25 + q(4) * 10; if (q(0) >= 0.4 && q(1) >= 0.4) por.push("Equilibrada"); }
-      if (niv === "ini") { sc += q(4) * 25 + q(3) * 10; if (q(4) >= 0.6) por.push("Punto dulce grande"); }
+      if (niv === "ini") sc += p.f === "Redonda" ? 25 : p.f === "Lágrima" ? 12 : -25;
+      else if (niv === "med") sc += p.f === "Lágrima" ? 15 : p.f === "Redonda" ? 8 : 4;
+      else sc += p.f === "Diamante" ? (est === "con" ? 0 : 14) : p.f === "Lágrima" ? 10 : (est === "con" ? 10 : 0);
+      sc += q(0) * pesoPot + q(1) * pesoCon + q(4) * (niv === "ini" ? 30 : 10) + q(3) * 8;
       sc += (pct(ORDEN_S, p.s) || 0) * 20;
-      if (p.ve) { sc += 6; por.push("Muy vendida"); }
-      por.unshift(p.f + (p.f === "Redonda" ? ": perdona los fallos" : p.f === "Diamante" ? ": más pegada" : ": equilibrio"));
+      if (g.brazo === "si" && c && c.tit.c === "ok") sc += 15;
+      if (p.ve) sc += 6;
+      por.push(p.f + (p.f === "Redonda" ? ": perdona los fallos" : p.f === "Diamante" ? ": más pegada" : ": equilibrio"));
+      if (q(1) >= 0.7 && pesoCon >= 25) por.push("Mucho control");
+      if (q(0) >= 0.7 && pesoPot >= 25) por.push("Mucha potencia");
+      if (q(4) >= 0.7 && niv === "ini") por.push("Punto dulce grande");
+      if (g.brazo === "si" && c) por.push(c.tit.t);
+      if (p.t && g.tacto !== "nose") por.push("Tacto " + p.t.toLowerCase());
+      if (p.w && g.peso !== "da") por.push(p.w);
+      if (p.ve) por.push(p.ve);
       return { p: p, sc: sc, por: por };
-    }).filter(Boolean).sort(function (a, b) { return b.sc - a.sc; });
+    }).sort(function (a, b) { return b.sc - a.sc; });
     var vistos = {}, out = [];
     r.forEach(function (x) { var fam = norm(x.p.m + " " + (x.p.mo || "")).replace(/\b20\d\d\b/g, "").split(" ").slice(0, 3).join(" "); if (!vistos[fam] && out.length < 6) { vistos[fam] = 1; out.push(x); } });
-    return { lista: out, total: r.length };
+    return { lista: out, total: r.length, flojo: flojo.filter(function (x, i, a) { return a.indexOf(x) === i; }) };
   }
   function pintaElegir() {
-    var h = BK() + '<h1 class="h-vista">Encuentra tu pala</h1><p class="sub">Contesta y te enseño las palas que te encajan, con el precio de hoy.</p><div class="preguntas">';
-    PREG.forEach(function (q, k) {
-      var hecha = GUIA[q.k] != null;
-      h += '<div class="pg' + (hecha ? " hecha" : "") + '"><div class="pg-t"><span class="pg-n">' + (k + 1) + "</span>" + q.t + '</div><div class="pg-o">' +
-        q.o.map(function (o) { return '<button type="button" class="op' + (GUIA[q.k] === o[0] ? " on" : "") + '" data-resp="' + q.k + ":" + o[0] + '"><b>' + o[1] + "</b>" + (o[2] ? "<span>" + o[2] + "</span>" : "") + "</button>"; }).join("") + "</div></div>";
-    });
-    h += "</div>";
-    var listo = PREG.every(function (q) { return GUIA[q.k] != null; });
-    if (listo) {
+    var paso = PREG.findIndex(function (q) { return GUIA[q.k] == null; });
+    var h = BK() + '<h1 class="h-vista">Encuentra tu pala</h1>';
+    // Lo ya contestado, en fichas que se pueden tocar para cambiarlo
+    var hechas = PREG.filter(function (q) { return GUIA[q.k] != null; });
+    if (hechas.length) h += '<div class="resp">' + hechas.map(function (q) { var o = q.o.filter(function (x) { return x[0] === GUIA[q.k]; })[0]; return '<button type="button" class="rsp" data-editar="' + q.k + '">' + esc(o ? o[1] : "") + "</button>"; }).join("") + "</div>";
+    if (paso >= 0) {
+      var q = PREG[paso];
+      h += '<div class="pg-paso"><div class="pg-barra"><i data-w="' + Math.round(paso / PREG.length * 100) + '"></i></div><span class="pg-cuenta">' + (paso + 1) + " de " + PREG.length + "</span></div>" +
+        '<div class="pg"><div class="pg-t">' + q.t + '</div><div class="pg-o">' +
+        q.o.map(function (o) { return '<button type="button" class="op" data-resp="' + q.k + ":" + esc(o[0]) + '"><b>' + esc(o[1]) + "</b>" + (o[2] ? "<span>" + o[2] + "</span>" : "") + "</button>"; }).join("") + "</div></div>" +
+        (paso > 0 ? '<button type="button" class="atras" data-editar="' + PREG[paso - 1].k + '">' + I_ATRAS + "Pregunta anterior</button>" : "");
+    } else {
       var R = recomendar(GUIA);
-      h += '<div id="guiaRes" class="guia-res"><div class="lab">Para ti<small>' + R.total + " palas encajan</small></div>";
-      if (!R.lista.length) h += '<p class="vacio">Ninguna pala a la venta encaja con todo. Prueba a subir el presupuesto.</p>';
+      h += '<div id="guiaRes" class="guia-res"><div class="lab">Para ti<small>' + R.total + (R.total === 1 ? " pala encaja" : " palas encajan") + "</small></div>";
+      if (R.flojo.length) h += '<p class="nota-p">Ninguna cumplía todo: he dejado de mirar ' + R.flojo.join(" y ") + ".</p>";
+      if (!R.lista.length) h += '<p class="vacio">Ninguna pala a la venta encaja. Prueba a subir el presupuesto o a cambiar la marca.</p>';
       else h += '<ol class="ranking">' + R.lista.map(function (x, k) {
         var p = x.p;
-        return '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-c">' + x.por.slice(0, 3).map(function (t) { return '<span class="mc">' + esc(t) + "</span>"; }).join("") + '</span><span class="pc-p">' + precioCorto(p) + "</span></span></a>" + btnCmp(p).replace('class="add"', 'class="add add-rk"') + "</li>";
+        return '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-c">' + x.por.slice(0, 4).map(function (t) { return '<span class="mc">' + esc(t) + "</span>"; }).join("") + '</span><span class="pc-p">' + precioCorto(p) + "</span></span></a>" + btnCmp(p).replace('class="add"', 'class="add add-rk"') + "</li>";
       }).join("") + "</ol>";
       h += '<button type="button" class="btn-sec ancho" data-guia-reset>Empezar de nuevo</button></div>';
     }
-    h += '<details class="claves-d"><summary>Qué mirar en una pala</summary><div class="claves">' +
-      clave("Forma", "Dónde está el punto dulce. Redonda: grande y centrado. Lágrima: algo más arriba. Diamante: arriba y pequeño.", "Redonda") +
-      clave("Balance", "Dónde va el peso. Bajo (hacia el mango): más manejo y menos carga en el brazo. Alto (en la cabeza): más pegada y más exigencia.") +
-      clave("Peso", "Casi todas van de 340 a 380 g. Para empezar, de 340 a 365 g.") +
-      clave("Goma y caras", "Goma blanda: cómoda y absorbe vibración. Dura: salida de bola más directa. Fibra de vidrio: tacto blando. Carbono: más rígida y más técnica.") +
-      '</div><p class="fuentes">Fuente: <a href="https://padelmarket.com/es-eu/blogs/blog/como-elegir-pala-padel-segun-tu-nivel" target="_blank" rel="noopener">Padel Market · Cómo elegir pala según tu nivel</a></p></details>';
     $("#v-lista").innerHTML = h;
+    anchos($("#v-lista"));
   }
   function clave(t, x) { return '<div class="cl"><b>' + t + "</b><p>" + x + "</p></div>"; }
 
@@ -386,9 +420,9 @@
   function galeria(p) {
     var fotos = [];
     var u1 = img(p, 512); if (u1) fotos.push(u1);
-    (p.g || []).forEach(function (u) { fotos.push(u); });
+    (p.g || []).forEach(function (u, k) { if (!(u1 && k === 0)) fotos.push(u); });
     if (!fotos.length) return '<div class="gal"><div class="gal-pista"><div class="gal-foto">' + SIL + "</div></div></div>";
-    return '<div class="gal"><div class="gal-pista" id="galPista">' + fotos.map(function (u, k) { return '<div class="gal-foto"><img src="' + esc(u) + '" alt="' + esc(p.n) + " · foto " + (k + 1) + '"' + (k ? ' loading="lazy"' : "") + "></div>"; }).join("") + "</div>" +
+    return '<div class="gal"><div class="gal-pista" id="galPista">' + fotos.map(function (u, k) { return '<div class="gal-foto' + (k && u1 ? " t" : !u1 ? " t" : "") + '"><img src="' + esc(u) + '" alt="' + esc(p.n) + " · foto " + (k + 1) + '"' + (k ? ' loading="lazy"' : "") + "></div>"; }).join("") + "</div>" +
       (fotos.length > 1 ? '<div class="gal-puntos" id="galPuntos">' + fotos.map(function (_, k) { return '<i class="' + (k ? "" : "on") + '"></i>'; }).join("") + "</div>" : "") + "</div>";
   }
   var RATIO = (function () {
@@ -496,7 +530,7 @@
   function pintaComparar() {
     var ps = cmp.map(function (id) { return BY[id]; }).filter(Boolean);
     var buscador = '<div class="cmp-add"><label class="sr" for="cmpQ">Añadir pala</label><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><input id="cmpQ" type="search" placeholder="' + (ps.length >= 4 ? "Máximo 4: quita una para añadir" : ps.length ? "Añade otra pala" : "Escribe una pala para empezar") + '" autocomplete="off"' + (ps.length >= 4 ? " disabled" : "") + '><div class="sug" id="sug" hidden></div></div>';
-    var h = '<h1 class="h-vista">Comparar</h1>' + buscador;
+    var h = '<div class="cmp-tit"><h1 class="h-vista">Comparar</h1>' + (ps.length ? '<button type="button" class="vaciar" data-vaciar>Vaciar</button>' : "") + "</div>" + buscador;
     if (ps.length < 2) {
       if (ps.length === 1) h += '<div class="cmp-uno"><span class="duo-f">' + foto(ps[0], 128) + '</span><div><b>' + esc(ps[0].mo || ps[0].n) + '</b><span>Añade otra pala con el buscador de arriba o con «Comparar» en el catálogo.</span></div><button type="button" class="quita" data-cmp="' + esc(ps[0].i) + '" aria-label="Quitar"><span>' + I_X + "</span></button></div>";
       $("#v-comparar").innerHTML = h + duos(); conectaBuscador(); return;

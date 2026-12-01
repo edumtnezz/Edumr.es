@@ -454,3 +454,22 @@ body.con-barra main{padding-bottom:100px}
 .c4 .cmp-col .pc-txt{padding:6px 6px 8px}
 .cmp-col .foto{position:relative}
 .marca-e svg *{stroke:none}
+
+/* Galería: cada foto con su propio fondo para que el blanco de las de tienda desaparezca (iOS aísla la mezcla dentro del carrusel) */
+.gal-foto{background:var(--tile)}
+.gal-foto.t img{width:100%;height:100%}
+.cmp-tit{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.vaciar{border:1.5px solid var(--line);background:transparent;border-radius:99px;height:36px;padding:0 14px;font-weight:600;cursor:pointer}
+
+/* Asistente paso a paso */
+.resp{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 14px}
+.rsp{border:none;background:var(--ink);color:#fff;border-radius:99px;padding:6px 12px;font:600 13px var(--sans);cursor:pointer;min-height:32px}
+.pg-paso{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.pg-barra{flex:1;height:6px;background:var(--tile);border-radius:99px;overflow:hidden}
+.pg-barra i{display:block;height:100%;background:var(--ink);border-radius:99px;transition:width .3s}
+.pg-cuenta{font-size:13px;font-weight:700;color:var(--mut)}
+.pg-paso+.pg .pg-t{font-size:26px}
+.pg-o{grid-template-columns:1fr}
+.op{min-height:58px}
+.atras{display:inline-flex;align-items:center;gap:6px;background:none;border:none;font-weight:600;color:var(--mut);margin-top:12px;min-height:44px;cursor:pointer;padding:0}
+.atras svg{width:16px;height:16px}
