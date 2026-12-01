@@ -146,6 +146,7 @@ def main():
         if it.get("i"): vendidas[it["i"]] = it["nota"]
 
     out = []
+    mapa = {}  # producto de tienda -> id de la pala (para el historial diario de precios del servidor)
     for sl, o in vistos.items():
         if not o.get("nombre") or not o.get("marca"):
             continue
@@ -187,6 +188,8 @@ def main():
             if pr and (k not in precios or pr < precios[k]["p"]):
                 precios[k] = {"t": nom, "p": num(pr)}
         prods = [q for q in (empareja(p, pps), empareja(p, pm)) if q]
+        for q in prods:
+            mapa[("pps:" if q["tienda"] == "PadelPROShop" else "pm:") + q["url"].rsplit("/", 1)[-1]] = sl
         for q in prods:
             k = q["tienda"].lower()
             ya = precios.get(k)
@@ -263,6 +266,10 @@ def main():
     js = ("/* Catálogo de palas: Padelful, Padel Market y PadelPROShop (fichas, notas, balance, precios y fotos), leídos el " + hoy +
           ".\n   Generado con scripts/palas/construir.py. No editar a mano. */\nwindow.PALAS=" + json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + ";\n")
     open(os.path.join(RAIZ, "padel/datos.js"), "w").write(js)
+    open(os.path.join(RAIZ, "functions/_lib/palas-tiendas.mjs"), "w").write(
+        "// Generado con scripts/palas/construir.py: producto de tienda (pm = Padel Market, pps = PadelPROShop) -> id de la pala.\n"
+        "// Lo usa /api/palas/historial para guardar cada día el precio de cada pala. No editar a mano.\n"
+        "export const TIENDAS = " + json.dumps(dict(sorted(mapa.items())), ensure_ascii=False, indent=0) + ";\n")
     c = lambda k: sum(1 for p in out if p.get(k))
     print(len(out), "palas ·", round(len(js) / 1024), "KB · balance", c("bn"), "(habitual", c("bh"), ") · jugador", c("j"), "· tiendas", c("ti"), "· fotos", c("g"), "· gama", c("ga"), "· ventas", c("ve"))
 

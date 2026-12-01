@@ -2,7 +2,14 @@
 //   POST /api/palas/analizar  {img: "data:image/jpeg;base64,…"} → lee la captura de un anuncio con Gemini
 //   GET  /api/palas/precio?id=<id de Padelful>               → precio del día (copia de 12 h; si falla, la última buena) + lo que piden los anuncios analizados
 //   POST /api/palas/anuncio  {id, precio}                     → guarda el precio de un anuncio analizado (sin datos personales)
-import { leerAnuncio, parsePrecioPadelful, ID_VALIDO, K_TOKEN } from "../../_lib/palas.mjs";
+//   GET  /api/palas/historial?run=1                           → (cron, una vez al día) apunta el precio de hoy de cada pala en las tiendas
+//   GET  /api/palas/veredicto?id=<id>|q=<título>&precio=<€>  → ¿Lo compro? (sí / espera / no) para el bot de Vinted
+import { leerAnuncio, parsePrecioPadelful, ID_VALIDO, K_TOKEN, cuboDe, preciosTienda, sumaPunto, veredicto, emparejaTitulo } from "../../_lib/palas.mjs";
+import { TIENDAS } from "../../_lib/palas-tiendas.mjs";
+
+const UA = "edumr.es/palas (comparador personal; https://edumr.es)";
+const diaMadrid = (t = Date.now()) => new Date(t).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+const horaMadrid = (t = Date.now()) => Number(new Date(t).toLocaleString("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hour12: false }));
 
 const json = (o, status = 200, extra = {}) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra } });
 const MAX_DIA = 40; // análisis por IP y día
@@ -85,15 +92,94 @@ async function anuncio(request, env) {
   const lista = ((await env.PORRA.get(k, "json")) || []).filter((x) => ahora - x.t < 120 * 86400000);
   lista.push({ p: Math.round(pr * 100) / 100, t: ahora });
   await env.PORRA.put(k, JSON.stringify(lista.slice(-80)));
+  // Segunda mano frente a nueva, con todos los anuncios: sirve de referencia para las palas que aún tienen pocos anuncios
+  const nueva = await nuevaHoy(id, env, false);
+  if (nueva) {
+    const r = pr / nueva;
+    if (r > 0.1 && r < 1.5) {
+      const kr = "palas:anun:ratio:v1";
+      const rl = ((await env.PORRA.get(kr, "json")) || []).filter((x) => ahora - x.t < 365 * 86400000);
+      rl.push({ p: Math.round(r * 1000), t: ahora }); // en milésimas (estadisticas redondea)
+      await env.PORRA.put(kr, JSON.stringify(rl.slice(-400)));
+    }
+  }
   return json({ ok: true, anuncios: estadisticas(lista) });
 }
 
 async function precio(url, env, waitUntil) {
   const id = url.searchParams.get("id") || "";
   if (!ID_VALIDO.test(id)) return json({ error: "id" }, 400);
-  const anuncios = estadisticas(await env.PORRA.get("palas:anun:" + id, "json"));
+  const [an, hc, rl] = await Promise.all([env.PORRA.get("palas:anun:" + id, "json"), env.PORRA.get("palas:hist:" + cuboDe(id), "json"), env.PORRA.get("palas:anun:ratio:v1", "json")]);
   const r = await precioPadelful(id, env);
-  return json({ ...r, anuncios });
+  const rs = estadisticas(rl);
+  return json({ ...r, anuncios: estadisticas(an), hist: (hc && hc[id]) || [], rs: rs.n ? { n: rs.n, med: rs.med / 1000 } : { n: 0 } });
+}
+
+// Más barata nueva hoy: lo apuntado hoy en las tiendas y lo que da Padelful (si ya está guardado; con leer=true lo pide)
+async function nuevaHoy(id, env, leer) {
+  const hoy = await env.PORRA.get("palas:hoy:v1", "json");
+  const a = hoy && hoy.p && hoy.p[id] ? hoy.p[id][0] : null;
+  let b = null;
+  if (leer) { const r = await precioPadelful(id, env); b = r && r.ok ? r.hoy : null; }
+  else { const g = await env.PORRA.get("palas:precio:" + id, "json"); b = g ? g.hoy : null; }
+  const v = [a, b].filter((x) => x > 0);
+  return v.length ? Math.min(...v) : null;
+}
+
+// Una vez al día (desde las 06:00 de Madrid, lo llama el cron): precio de cada pala en Padel Market y PadelPROShop
+async function historial(url, env) {
+  const dia = diaMadrid();
+  if (url.searchParams.get("run") !== "1") return json({ dia: await env.PORRA.get("palas:hist:dia"), hoy: !!(await env.PORRA.get("palas:hoy:v1")) });
+  if (horaMadrid() < 6) return json({ ok: true, pronto: true });
+  if ((await env.PORRA.get("palas:hist:dia")) === dia) return json({ ok: true, hecho: dia });
+  if (await env.PORRA.get("palas:hist:lock")) return json({ ok: true, ocupado: true });
+  await env.PORRA.put("palas:hist:lock", "1", { expirationTtl: 300 });
+  const precios = {};
+  const tiendas = [["pm", "Padel Market", "https://padelmarket.com/collections/palas/products.json"], ["pps", "PadelPROShop", "https://padelproshop.com/collections/palas-padel/products.json"]];
+  for (const [pre, nom, base] of tiendas) {
+    for (let pg = 1; pg <= 8; pg++) {
+      const r = await fetch(base + "?limit=250&page=" + pg, { headers: { "user-agent": UA } }).catch(() => null);
+      if (!r || !r.ok) break;
+      const d = await r.json().catch(() => null);
+      const prods = (d && d.products) || [];
+      if (!prods.length) break;
+      preciosTienda(prods, pre, TIENDAS, nom, precios);
+    }
+  }
+  const ids = Object.keys(precios);
+  if (ids.length < 50) { await env.PORRA.delete("palas:hist:lock"); return json({ ok: false, pocas: ids.length }); } // si una tienda falla, se queda lo de ayer
+  await env.PORRA.put("palas:hoy:v1", JSON.stringify({ d: dia, p: precios }));
+  const cubos = {};
+  for (const id of ids) (cubos[cuboDe(id)] = cubos[cuboDe(id)] || []).push(id);
+  for (const [n, lista] of Object.entries(cubos)) {
+    const k = "palas:hist:" + n;
+    const h = (await env.PORRA.get(k, "json")) || {};
+    for (const id of lista) h[id] = sumaPunto(h[id], dia, precios[id][0]);
+    await env.PORRA.put(k, JSON.stringify(h));
+  }
+  await env.PORRA.put("palas:hist:dia", dia);
+  await env.PORRA.delete("palas:hist:lock");
+  return json({ ok: true, dia, palas: ids.length });
+}
+
+// ¿Lo compro? Para el bot de Vinted: ?id=<id> o ?q=<título del anuncio>, y &precio=
+async function verdictoApi(request, url, env) {
+  const pr = Number(String(url.searchParams.get("precio") || "").replace(",", "."));
+  let id = url.searchParams.get("id") || "";
+  const q = url.searchParams.get("q") || "";
+  let pala = null, otras = [];
+  if (!ID_VALIDO.test(id) && q && env.ASSETS) {
+    const t = await (await env.ASSETS.fetch(new URL("/padel/datos.js", url))).text();
+    const cat = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+    const c = emparejaTitulo(q, cat.list);
+    if (c.length) { pala = c[0].p; id = pala.i; otras = c.slice(1).map((x) => ({ id: x.p.i, n: x.p.n })); }
+  }
+  if (!ID_VALIDO.test(id)) return json({ ok: false, error: "No encuentro esa pala en el catálogo." }, 404);
+  const [an, rl] = await Promise.all([env.PORRA.get("palas:anun:" + id, "json"), env.PORRA.get("palas:anun:ratio:v1", "json")]);
+  const nueva = await nuevaHoy(id, env, true);
+  const rs = estadisticas(rl);
+  const v = veredicto({ precio: pr, nueva, an: estadisticas(an), rs: rs.n ? { n: rs.n, med: rs.med / 1000 } : null });
+  return json({ ok: true, id, nombre: pala ? pala.n : null, otras, precio: pr || null, nueva, veredicto: v ? v.v : null, motivos: v ? v.motivos : [], ficha: "https://edumr.es/padel/?p=" + id });
 }
 
 async function precioPadelful(id, env) {
@@ -101,7 +187,7 @@ async function precioPadelful(id, env) {
   const guardado = await env.PORRA.get(k, "json");
   if (guardado && Date.now() - guardado.at < 12 * 3600 * 1000) return { ok: true, ...guardado, copia: true };
   const leer = async () => {
-    const r = await fetch("https://www.padelful.com/es/palas/" + id, { headers: { "user-agent": "edumr.es/palas (comparador personal; https://edumr.es)", "accept-language": "es" } });
+    const r = await fetch("https://www.padelful.com/es/palas/" + id, { headers: { "user-agent": UA, "accept-language": "es" } });
     if (!r.ok) return null;
     const p = parsePrecioPadelful(await r.text());
     if (!p) return null;
@@ -125,5 +211,7 @@ export async function onRequest(ctx) {
   if (ruta === "analizar" && request.method === "POST") return analizar(request, env);
   if (ruta === "precio" && request.method === "GET") return precio(url, env, ctx.waitUntil);
   if (ruta === "anuncio" && request.method === "POST") return anuncio(request, env);
+  if (ruta === "historial" && request.method === "GET") return historial(url, env);
+  if (ruta === "veredicto" && request.method === "GET") return verdictoApi(request, url, env);
   return json({ error: "no encontrado" }, 404);
 }

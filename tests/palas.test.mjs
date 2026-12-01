@@ -51,3 +51,42 @@ test("listas: 10 palas cada una, con fuente, y las del catálogo existen", () =>
     for (const it of l.items) assert.ok(it.i ? ids.has(it.i) : it.n, id + " " + JSON.stringify(it));
   }
 });
+
+// ---- 01/12/2026: historial de precios, ¿Lo compro? y título → pala
+import { cuboDe, CUBOS, preciosTienda, sumaPunto, veredicto, emparejaTitulo } from "../functions/_lib/palas.mjs";
+import { TIENDAS } from "../functions/_lib/palas-tiendas.mjs";
+const cat = (() => { const c = { window: {} }; vm.runInNewContext(fs.readFileSync(new URL("../padel/datos.js", import.meta.url), "utf8"), c); return c.window.PALAS; })();
+
+test("historial: cubo estable, precio más bajo disponible y un punto por día", () => {
+  const c = cuboDe("nox-at10-genius-18k-alum-2025-agustin-tapia");
+  assert.ok(c >= 0 && c < CUBOS && c === cuboDe("nox-at10-genius-18k-alum-2025-agustin-tapia"));
+  const out = preciosTienda([{ handle: "x", variants: [{ price: "150.00", available: true }, { price: "120.00", available: false }, { price: "140.00", available: true }] }, { handle: "y", variants: [{ price: "99", available: true }] }], "pm", { "pm:x": "a" }, "Padel Market");
+  assert.deepEqual(out, { a: [140, "Padel Market"] });
+  let h = sumaPunto([], "2026-12-01", 150);
+  h = sumaPunto(h, "2026-12-01", 140);
+  h = sumaPunto(h, "2026-12-02", 130);
+  assert.deepEqual(h, [["2026-12-01", 140], ["2026-12-02", 130]]);
+});
+
+test("mapa de tiendas: todas las palas existen en el catálogo", () => {
+  const ids = new Set(cat.list.map((p) => p.i));
+  const vals = Object.values(TIENDAS);
+  assert.ok(vals.length > 100);
+  for (const id of vals) assert.ok(ids.has(id), id);
+});
+
+test("¿Lo compro?: reglas", () => {
+  assert.equal(veredicto({ precio: 200, nueva: 190 }).v, "no");
+  assert.equal(veredicto({ precio: 100, nueva: 190, an: { n: 3, med: 130 } }).v, "si");
+  assert.equal(veredicto({ precio: 135, nueva: 190, an: { n: 3, med: 130 } }).v, "espera");
+  assert.equal(veredicto({ precio: 160, nueva: 190, an: { n: 3, med: 130 } }).v, "no");
+  assert.equal(veredicto({ precio: 100, nueva: 190 }).v, "espera"); // sin anuncios no se juzga
+  assert.equal(veredicto({ precio: 100, nueva: 200, rs: { n: 12, med: 0.6 } }).v, "si"); // 100 frente a 120
+  assert.equal(veredicto({ precio: 100, nueva: null }), null);
+});
+
+test("título de anuncio → pala", () => {
+  const c = emparejaTitulo("Pala Nox AT10 Genius 18K Alum 2025 Agustín Tapia", cat.list);
+  assert.equal(c[0].p.i, "nox-at10-genius-18k-alum-2025-agustin-tapia");
+  assert.equal(emparejaTitulo("zapatillas talla 42", cat.list).length, 0);
+});

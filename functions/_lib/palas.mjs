@@ -69,3 +69,64 @@ export function parsePrecioPadelful(html) {
 }
 
 export const ID_VALIDO = /^[a-z0-9]+(?:-[a-z0-9]+){1,15}$/;
+
+/* ---------- Historial diario de precios (tiendas con products.json) ---------- */
+export const CUBOS = 16; // el historial va repartido en 16 claves de KV (palas:hist:<n>) para leer poco en cada ficha
+export function cuboDe(id) { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % CUBOS; }
+// Precio más bajo disponible de cada pala en una página de products.json de una tienda
+export function preciosTienda(productos, prefijo, mapa, tienda, out = {}) {
+  for (const pr of productos || []) {
+    const id = mapa[prefijo + ":" + pr.handle];
+    if (!id) continue;
+    const v = (pr.variants || []).filter((x) => x.available).map((x) => Number(x.price)).filter((x) => x >= 10 && x <= 1500);
+    if (!v.length) continue;
+    const m = Math.min(...v);
+    if (!out[id] || m < out[id][0]) out[id] = [m, tienda];
+  }
+  return out;
+}
+// Añade el punto de hoy (día = "AAAA-MM-DD") al historial de una pala; un punto por día, máx. 400
+export function sumaPunto(hist, dia, precio) {
+  const h = (hist || []).filter((x) => x[0] !== dia);
+  h.push([dia, precio]);
+  h.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  return h.slice(-400);
+}
+
+/* ---------- ¿Lo compro? (mismas reglas que la web, padel/palas.js → veredictoCompra) ---------- */
+// precio: lo que piden · nueva: más barata nueva hoy · an: anuncios de esta pala {n, med} · rs: segunda mano frente a nueva en todos los anuncios {n, med}
+export function veredicto({ precio, nueva, an, rs }) {
+  const eur = (x) => Math.round(x).toLocaleString("es-ES") + " €";
+  if (!(precio > 0)) return null;
+  const mot = [];
+  if (nueva != null && precio >= nueva) {
+    mot.push("Nueva cuesta " + eur(nueva) + ": te sale igual o mejor en tienda");
+    return { v: "no", motivos: mot };
+  }
+  let ref = null;
+  if (an && an.n >= 3) ref = { v: an.med, t: "lo que se pide de media en " + an.n + " anuncios de esta pala" };
+  else if (rs && rs.n >= 10 && nueva != null) ref = { v: nueva * rs.med, t: "lo que se suele pedir de segunda mano (" + Math.round(rs.med * 100) + " % de la nueva, " + rs.n + " anuncios)" };
+  if (nueva != null) mot.push(Math.round((1 - precio / nueva) * 100) + " % menos que nueva (" + eur(nueva) + ")");
+  if (!ref) return nueva != null ? { v: "espera", motivos: mot.concat(["Aún no hay anuncios suficientes para saber si es buen precio"]) } : null;
+  const r = precio / ref.v;
+  const v = r <= 0.9 ? "si" : r <= 1.1 ? "espera" : "no";
+  mot.unshift((r < 1 ? Math.round((1 - r) * 100) + " % por debajo de " : r > 1 ? Math.round((r - 1) * 100) + " % por encima de " : "Justo ") + ref.t + " (" + eur(ref.v) + ")");
+  return { v, motivos: mot, ref: Math.round(ref.v) };
+}
+
+/* ---------- Título de un anuncio → pala del catálogo (para el bot de Vinted) ---------- */
+const nrm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+export function emparejaTitulo(titulo, lista) {
+  const tk = nrm(titulo).split(" ").filter((w) => w && !["pala", "padel", "de", "con", "y", "nueva", "nuevo", "la", "el"].includes(w));
+  if (!tk.length) return [];
+  const anio = (String(titulo).match(/20\d\d/) || [])[0];
+  return (lista || []).map((p) => {
+    const ws = nrm(p.n + " " + p.m + " " + (p.j || "")).split(" ");
+    let sc = 0;
+    for (const w of tk) if (ws.includes(w)) sc += /\d/.test(w) ? 3 : 2;
+    if (!tk.includes(nrm(p.m).split(" ")[0])) sc -= 4; // la marca tiene que salir en el título
+    if (anio && String(p.y) === anio) sc += 3;
+    const sobran = ws.filter((w) => !tk.includes(w) && !/^20\d\d$/.test(w)).length;
+    return { p, sc: sc - sobran * 0.3 + (p.h != null ? 0.2 : 0) };
+  }).filter((x) => x.sc >= 5).sort((a, b) => b.sc - a.sc).slice(0, 3);
+}

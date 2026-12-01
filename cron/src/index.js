@@ -58,6 +58,8 @@ export default {
       try { await avisarPuntos(env); } catch (e) {}
       try { await rehacerPuntos(env); } catch (e) { console.error("rehacer-puntos", String(e && e.message || e).slice(0, 180)); }
       try { await avisar(env); } catch (e) {}
+      // edumr.es/padel: precio del día de cada pala en las tiendas (historial). La API solo trabaja una vez al día, desde las 06:00.
+      try { const t = new Date(event.scheduledTime); if (t.getUTCMinutes() % 20 === 7) await fetch("https://edumr.es/api/palas/historial?run=1", { headers: { "user-agent": "edumr-cron" } }); } catch (e) {}
       // Noticias nuevas (12/11/2026): una noticia corta por cada cambio de estado. El redactor antiguo (ruedas de prensa,
       // notas de otras webs y portadas generadas) queda apagado; su código sigue en redactor.js sin usarse.
 

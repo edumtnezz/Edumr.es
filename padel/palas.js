@@ -42,6 +42,7 @@
   var I_CMP = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="7" height="16" rx="2"/><rect x="13.5" y="4" width="7" height="16" rx="2"/></svg>';
   var I_OKC = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.7L16 9.6"/></svg>';
   var I_AV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 21 19.5H3Z"/><path d="M12 10v4.2M12 16.8v.2"/></svg>';
+  var I_GRAF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M5 15l4-4 3 3 7-7"/></svg>';
   var I_MED = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>';
 
   function img(p, size) {
@@ -174,7 +175,7 @@
     var u = new URLSearchParams(location.search);
     if (u.get("c")) { var ids = u.get("c").split(",").filter(function (x) { return BY[x]; }); if (ids.length) { cmp = ids.slice(0, 4); store.set("palas:cmp2", { ids: cmp, t: Date.now() }); } }
     if (u.get("p") && BY[u.get("p")]) return { p: u.get("p") };
-    if (u.get("l") && (u.get("l") === "elegir" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
+    if (u.get("l") && (u.get("l") === "elegir" || u.get("l") === "mapa" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
     var v = u.get("v");
     return { v: v === "analizar" || v === "comparar" ? v : "catalogo" };
   }
@@ -193,8 +194,8 @@
     if (v === "lista") pintaLista(st.l);
     if (v === "comparar") pintaComparar();
     pintaBarra();
-    var lt = st.l && st.l !== "elegir" ? LISTAS.filter(function (l) { return l.id === st.l; })[0] : null;
-    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "lista" ? (lt ? lt.t : "Cómo elegir pala") + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Pádel · edumr.es";
+    var lt = st.l && st.l !== "elegir" && st.l !== "mapa" ? LISTAS.filter(function (l) { return l.id === st.l; })[0] : null;
+    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "lista" ? (lt ? lt.t : st.l === "mapa" ? "Mapa de palas" : "Encuentra tu pala") + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Pádel · edumr.es";
   }
   window.addEventListener("popstate", function (e) { pinta(e.state || leeUrl()); });
   document.addEventListener("click", function (e) {
@@ -205,9 +206,15 @@
     var li = e.target.closest("[data-lista]");
     if (li && !e.metaKey && !e.ctrlKey) { e.preventDefault(); ir({ l: li.dataset.lista }); return; }
     var rs = e.target.closest("[data-resp]");
-    if (rs) { e.preventDefault(); var kv = rs.dataset.resp.split(":"); GUIA[kv[0]] = kv[1]; store.set("palas:guia", GUIA); pintaElegir(); var nx = document.querySelector(".pg:not(.hecha)"); if (nx) nx.scrollIntoView({ behavior: "smooth", block: "center" }); else { var r = $("#guiaRes"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
+    if (rs) { e.preventDefault(); var kv = rs.dataset.resp.split(":"); GUIA[kv[0]] = kv[1]; store.set("palas:guia2", GUIA); pintaElegir(); var nx = document.querySelector(".pg:not(.hecha)"); if (nx) nx.scrollIntoView({ behavior: "smooth", block: "center" }); else { var r = $("#guiaRes"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); } return; }
     if (e.target.closest("[data-vaciar]")) { e.preventDefault(); cmp = []; guardaCmp(); pintaComparar(); return; }
-    if (e.target.closest("[data-guia-reset]")) { e.preventDefault(); GUIA = {}; store.set("palas:guia", GUIA); pintaElegir(); window.scrollTo(0, 0); return; }
+    if (e.target.closest("[data-guia-reset]")) { e.preventDefault(); GUIA = {}; store.set("palas:guia2", GUIA); pintaElegir(); window.scrollTo(0, 0); return; }
+    var ed = e.target.closest("[data-editar]");
+    if (ed) { e.preventDefault(); delete GUIA[ed.dataset.editar]; store.set("palas:guia2", GUIA); pintaElegir(); var pp = $(".pg-paso"); if (pp) pp.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    var md = e.target.closest("[data-mapa-p]");
+    if (md) { e.preventDefault(); MAPA_P = +md.dataset.mapaP; MAPA_SEL = null; pintaMapa(); return; }
+    var mp = e.target.closest("[data-mp]");
+    if (mp) { e.preventDefault(); MAPA_SEL = mp.dataset.mp; pintaMapaSel(); return; }
     var dc = e.target.closest("[data-duo]");
     if (dc) { e.preventDefault(); cmp = dc.dataset.duo.split(","); guardaCmp(); pintaComparar(); window.scrollTo(0, 0); return; }
     var c = e.target.closest("[data-cmp]");
@@ -225,7 +232,8 @@
 
   /* ---------- Catálogo ---------- */
   function pintaListas() {
-    var h = '<a class="guia" href="' + url({ l: "elegir" }) + '" data-lista="elegir"><span class="guia-t"><b>Encuentra tu pala</b><span>9 preguntas rápidas y te digo qué palas te encajan</span></span><span class="guia-btn">Empezar' + I_IR + "</span></a>";
+    var h = '<a class="guia" href="' + url({ l: "elegir" }) + '" data-lista="elegir"><span class="guia-t"><b>Encuentra tu pala</b><span>' + PREG.length + ' preguntas rápidas y te digo qué palas te encajan</span></span><span class="guia-btn">Empezar' + I_IR + "</span></a>";
+    h += '<a class="mapa-bt" href="' + url({ l: "mapa" }) + '" data-lista="mapa"><span class="mapa-mini" aria-hidden="true">' + miniMapa() + '</span><span class="mapa-bt-t"><b>Mapa de palas</b><span>Control contra potencia, de un vistazo</span></span>' + I_IR + "</a>";
     h += '<div class="baldosas">' + LISTAS.map(function (l, k) {
       var it = l.items[0], p = it.i && BY[it.i];
       var im = p ? foto(p, 256) : it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy">' : SIL;
@@ -292,6 +300,7 @@
   }
   function pintaLista(id) {
     if (id === "elegir") return pintaElegir();
+    if (id === "mapa") return pintaMapa();
     var l = LISTAS.filter(function (x) { return x.id === id; })[0];
     var h = BK() + '<h1 class="h-vista">' + esc(l.t) + '</h1><p class="sub">' + esc(l.c) + '</p><ol class="ranking">';
     l.items.forEach(function (it, k) {
@@ -314,16 +323,21 @@
     return Object.keys(c).sort(function (a, b) { return c[b] - c[a]; }).slice(0, 8);
   })();
   var PREG = [
-    { k: "nivel", t: "¿Cuánto juegas?", o: [["ini", "Empiezo", "Menos de un año o de vez en cuando"], ["med", "Juego a menudo", "Una o dos veces por semana"], ["alt", "Compito", "Torneos o nivel alto"]] },
+    { k: "nivel", t: "¿Qué nivel tienes?", o: [["ini", "Empiezo", "Menos de un año o de vez en cuando"], ["med", "Intermedio", "Juego partidos con soltura"], ["alt", "Avanzado", "Torneos o nivel alto"]] },
+    { k: "frec", t: "¿Cuántas veces juegas a la semana?", o: [["1", "Una o menos", ""], ["2", "Dos o tres", ""], ["4", "Cuatro o más", ""]] },
     { k: "lado", t: "¿En qué lado juegas?", o: [["der", "Derecha", "Drive: más defensa y colocación"], ["rev", "Revés", "Izquierda: más remate"], ["ambos", "En los dos", ""]] },
     { k: "estilo", t: "¿Cómo te gusta ganar el punto?", o: [["con", "Colocando la bola", "Control, paciencia"], ["equ", "Un poco de todo", "Equilibrio"], ["pot", "Rematando fuerte", "Potencia en la red"]] },
+    { k: "golpe", t: "¿Qué golpe usas más?", o: [["rem", "Remate", "Por 3 o por 4"], ["vol", "Volea", "Rápido en la red"], ["ban", "Bandeja y víbora", "Para mantener la red"], ["def", "Defensa", "Globos y salidas de pared"]] },
+    { k: "falta", t: "¿Qué echas de menos en tu pala?", o: [["pot", "Más pegada", ""], ["con", "Más control", ""], ["sal", "Que la bola salga sola", ""], ["man", "Que sea más manejable", ""], ["bra", "Que no me duela el brazo", ""], ["nada", "No tengo pala", ""]] },
     { k: "brazo", t: "¿Te molesta el codo o la muñeca?", o: [["si", "Sí, a veces", "Solo palas que lo cuiden"], ["no", "No", ""]] },
     { k: "peso", t: "¿Qué peso prefieres?", o: [["lig", "Ligera", "Menos de 360 g: fácil de mover"], ["nor", "Normal", "Entre 360 y 375 g"], ["da", "Me da igual", ""]] },
     { k: "tacto", t: "¿Cómo te gusta el golpe?", o: [["bla", "Blando", "Cómodo, la bola sale sola"], ["med", "Intermedio", ""], ["dur", "Duro", "Seco, más pegada si golpeas fuerte"], ["nose", "No lo sé", ""]] },
+    { k: "pista", t: "¿Dónde juegas más?", o: [["int", "Pista cubierta", ""], ["frio", "Fuera, con frío", "La bola sale más lenta"], ["calor", "Fuera, con calor", "La bola corre más"]] },
     { k: "precio", t: "¿Cuánto quieres gastar como mucho?", o: [["100", "100 €", ""], ["150", "150 €", ""], ["200", "200 €", ""], ["300", "300 €", ""], ["9999", "Me da igual", ""]] },
     { k: "anio", t: "¿Te vale un modelo de años anteriores?", o: [["si", "Sí", "Suelen estar mucho más baratas"], ["no", "Solo de este año o el anterior", ""]] },
     { k: "marca", t: "¿Alguna marca favorita?", o: [["todas", "Me da igual", ""]].concat(MARCAS.map(function (m) { return [m, m, ""]; })) }
   ];
+
   function gramos(p) { var g = (String(p.w || "").match(/\d{3}/g) || []).map(Number); return g.length ? { min: g[0], max: g[g.length - 1] } : null; }
   // Puntúa las palas a la venta hoy con las respuestas. Si ninguna cumple todo, afloja primero el tacto y luego el peso.
   function recomendar(g) {
@@ -342,15 +356,20 @@
     if (!base.length) { base = L.filter(function (p) { return pasa(p, true); }); if (base.length) flojo.push("el tacto"); }
     if (!base.length) { base = L.filter(function (p) { return pasa(p, true, true); }); if (base.length) flojo.push("el tacto", "el peso"); }
     var est = g.estilo, niv = g.nivel;
-    var pesoPot = (est === "pot" ? 40 : est === "equ" ? 25 : 8) + (g.lado === "rev" ? 12 : g.lado === "der" ? -6 : 0);
-    var pesoCon = (est === "con" ? 40 : est === "equ" ? 25 : 10) + (g.lado === "der" ? 12 : 0);
+    var pesoPot = (est === "pot" ? 40 : est === "equ" ? 25 : 8) + (g.lado === "rev" ? 12 : g.lado === "der" ? -6 : 0) + (g.golpe === "rem" ? 10 : 0) + (g.falta === "pot" ? 15 : 0);
+    var pesoCon = (est === "con" ? 40 : est === "equ" ? 25 : 10) + (g.lado === "der" ? 12 : 0) + (g.golpe === "ban" ? 10 : 0) + (g.falta === "con" ? 15 : 0) + (g.pista === "calor" ? 8 : 0);
+    var pesoSal = (g.golpe === "def" ? 18 : 0) + (g.falta === "sal" ? 18 : 0) + (g.pista === "frio" ? 12 : 0) + (g.frec === "1" ? 12 : 0);
+    var pesoMan = 8 + (g.golpe === "vol" ? 18 : 0) + (g.falta === "man" ? 18 : 0);
     var r = base.map(function (p) {
       var c = codo(p), sc = 0, por = [];
       var q = function (i) { return pct(ORDEN[i], p.r[i]) || 0; };
       if (niv === "ini") sc += p.f === "Redonda" ? 25 : p.f === "Lágrima" ? 12 : -25;
       else if (niv === "med") sc += p.f === "Lágrima" ? 15 : p.f === "Redonda" ? 8 : 4;
       else sc += p.f === "Diamante" ? (est === "con" ? 0 : 14) : p.f === "Lágrima" ? 10 : (est === "con" ? 10 : 0);
-      sc += q(0) * pesoPot + q(1) * pesoCon + q(4) * (niv === "ini" ? 30 : 10) + q(3) * 8;
+      sc += q(0) * pesoPot + q(1) * pesoCon + q(4) * (niv === "ini" ? 30 : 10) + (g.frec === "1" ? q(4) * 10 : 0) + q(3) * pesoMan + q(2) * pesoSal;
+      if (g.frec === "4") sc += p.ga === "Alta" ? 12 : p.ga === "Media" ? 6 : -6;
+      if (g.falta === "bra" && c) sc += c.tit.c === "ok" ? 12 : c.tit.c === "mal" ? -12 : 0;
+      if (g.pista === "frio" && /Blando/.test(p.t || "")) sc += 6;
       sc += (pct(ORDEN_S, p.s) || 0) * 20;
       if (g.brazo === "si" && c && c.tit.c === "ok") sc += 15;
       if (p.ve) sc += 6;
@@ -358,6 +377,9 @@
       if (q(1) >= 0.7 && pesoCon >= 25) por.push("Mucho control");
       if (q(0) >= 0.7 && pesoPot >= 25) por.push("Mucha potencia");
       if (q(4) >= 0.7 && niv === "ini") por.push("Punto dulce grande");
+      if (q(2) >= 0.7 && pesoSal >= 18) por.push("La bola sale sola");
+      if (q(3) >= 0.7 && pesoMan >= 26) por.push("Muy manejable");
+      if (g.frec === "4" && p.ga === "Alta") por.push("Gama alta");
       if (g.brazo === "si" && c) por.push(c.tit.t);
       if (p.t && g.tacto !== "nose") por.push("Tacto " + p.t.toLowerCase());
       if (p.w && g.peso !== "da") por.push(p.w);
@@ -382,6 +404,7 @@
         (paso > 0 ? '<button type="button" class="atras" data-editar="' + PREG[paso - 1].k + '">' + I_ATRAS + "Pregunta anterior</button>" : "");
     } else {
       var R = recomendar(GUIA);
+      h += palaIdeal(R);
       h += '<div id="guiaRes" class="guia-res"><div class="lab">Para ti<small>' + R.total + (R.total === 1 ? " pala encaja" : " palas encajan") + "</small></div>";
       if (R.flojo.length) h += '<p class="nota-p">Ninguna cumplía todo: he dejado de mirar ' + R.flojo.join(" y ") + ".</p>";
       if (!R.lista.length) h += '<p class="vacio">Ninguna pala a la venta encaja. Prueba a subir el presupuesto o a cambiar la marca.</p>';
@@ -395,6 +418,128 @@
     anchos($("#v-lista"));
   }
   function clave(t, x) { return '<div class="cl"><b>' + t + "</b><p>" + x + "</p></div>"; }
+
+
+  /* ---------- Tu pala ideal, dibujada (con lo que tienen en común las recomendadas) ---------- */
+  function moda(a) { var c = {}, m = null; a.forEach(function (x) { if (x == null) return; c[x] = (c[x] || 0) + 1; if (m == null || c[x] > c[m]) m = x; }); return m; }
+  function palaIdeal(R) {
+    var ls = R.lista.map(function (x) { return x.p; }); if (!ls.length) return "";
+    var f = moda(ls.map(function (p) { return p.f; })) || "Lágrima";
+    var t = moda(ls.map(function (p) { return tactoGrupo(p.t); }));
+    var b = moda(ls.map(function (p) { return p.bn; }));
+    var ws = ls.map(gramos).filter(Boolean), wmin = Math.min.apply(null, ws.map(function (w) { return w.min; })), wmax = Math.max.apply(null, ws.map(function (w) { return w.max; }));
+    var pr = ls.map(function (p) { return p.h; }).filter(function (x) { return x != null; });
+    var by = { Alto: 11, Medio: 20, Bajo: 29 }[b];
+    var svg = '<svg class="ico-f ideal-f" viewBox="0 0 40 64" aria-hidden="true"><path class="cab" d="' + CAB[f] + '"/><path class="puente" d="M16.2 40.5 20 34.6l3.8 5.9"/><rect class="mango" x="16.6" y="40.5" width="6.8" height="20.5" rx="2.4"/><g class="ag">' + agujeros() + "</g>" +
+      (by ? '<path class="bal-l" d="M1 ' + by + 'H39"/><circle class="bal-p" cx="20" cy="' + by + '" r="3.2"/>' : "") + "</svg>";
+    var fila = function (k, v) { return v ? "<li><small>" + k + "</small><b>" + esc(v) + "</b></li>" : ""; };
+    return '<div class="ideal"><div class="ideal-dib">' + svg + (by ? '<span class="ideal-bal">Balance ' + b.toLowerCase() + "</span>" : "") + '</div><div class="ideal-t"><span class="ideal-k">Tu pala ideal</span><ul>' +
+      fila("Forma", f) + fila("Tacto", t) + fila("Peso", ws.length ? (wmin === wmax ? wmin + " g" : wmin + "–" + wmax + " g") : null) +
+      fila("Precio hoy", pr.length ? (Math.min.apply(null, pr) === Math.max.apply(null, pr) ? eur(pr[0]) : eur(Math.min.apply(null, pr)) + " – " + eur(Math.max.apply(null, pr))) : null) + "</ul></div></div>";
+  }
+
+  /* ---------- Mapa de palas: control (→) contra potencia (↑) ---------- */
+  var MAPA_P = 9999, MAPA_SEL = null;
+  var BANDAS = [[100, "Menos de 100 €"], [200, "100–200 €"], [300, "200–300 €"], [1e9, "Más de 300 €"]];
+  function banda(h) { for (var k = 0; k < BANDAS.length; k++) if (h < BANDAS[k][0]) return k; return 3; }
+  function enMapa(p) { return p.h != null && p.r && p.r[0] != null && p.r[1] != null && (p.y || 0) >= 2024; }
+  function xy(p, W, H, m) { return [m + (pct(ORDEN[1], p.r[1]) || 0) * (W - 2 * m), H - m - (pct(ORDEN[0], p.r[0]) || 0) * (H - 2 * m)]; }
+  function miniMapa() {
+    var pts = L.filter(enMapa).filter(function (_, k) { return k % 9 === 0; }).slice(0, 40);
+    return '<svg viewBox="0 0 56 56"><path class="mm-ej" d="M5 51H52M5 51V4"/>' + pts.map(function (p) { var c = xy(p, 56, 56, 6); return '<circle class="mp b' + banda(p.h) + '" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="2"/>'; }).join("") + "</svg>";
+  }
+  function pintaMapa() {
+    var pts = L.filter(function (p) { return enMapa(p) && p.h <= MAPA_P; });
+    var W = 340, H = 340, m = 18;
+    var h = BK() + '<h1 class="h-vista">Mapa de palas</h1><p class="sub">Cada punto es una pala a la venta hoy. Toca una.</p>' +
+      '<div class="filtros mapa-f">' + [[9999, "Todas"], [100, "Hasta 100 €"], [150, "Hasta 150 €"], [200, "Hasta 200 €"], [300, "Hasta 300 €"]].map(function (o) { return '<button type="button" class="chip' + (MAPA_P === o[0] ? " on" : "") + '" data-mapa-p="' + o[0] + '">' + o[1] + "</button>"; }).join("") + "</div>" +
+      '<div class="mapa"><svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Mapa de ' + pts.length + ' palas: control contra potencia">' +
+      '<path class="m-cuad" d="M' + W / 2 + " " + m + "V" + (H - m) + "M" + m + " " + H / 2 + "H" + (W - m) + '"/>' +
+      '<text class="m-q" x="' + (W - m - 4) + '" y="' + (m + 14) + '" text-anchor="end">Potencia y control</text>' +
+      '<text class="m-q" x="' + (m + 4) + '" y="' + (m + 14) + '">Más pegada</text>' +
+      '<text class="m-q" x="' + (W - m - 4) + '" y="' + (H - m - 8) + '" text-anchor="end">Más control</text>' +
+      pts.map(function (p) { var c = xy(p, W, H, m); return '<circle class="mp b' + banda(p.h) + (p.i === MAPA_SEL ? " sel" : "") + '" data-mp="' + esc(p.i) + '" cx="' + c[0].toFixed(1) + '" cy="' + c[1].toFixed(1) + '" r="' + (p.i === MAPA_SEL ? 9 : 6) + '"><title>' + esc(p.n) + "</title></circle>"; }).join("") +
+      '</svg><span class="m-ej m-x">Control →</span><span class="m-ej m-y">Potencia →</span></div>' +
+      '<div class="leyenda">' + BANDAS.map(function (b, k) { return '<span><i class="b' + k + '"></i>' + b[1] + "</span>"; }).join("") + "</div>" +
+      '<div id="mapaSel"></div>';
+    $("#v-lista").innerHTML = h;
+    pintaMapaSel();
+  }
+  function pintaMapaSel() {
+    document.querySelectorAll(".mapa .mp").forEach(function (c) { var on = c.dataset.mp === MAPA_SEL; c.classList.toggle("sel", on); c.setAttribute("r", on ? 9 : 6); if (on) c.parentNode.appendChild(c); });
+    var p = MAPA_SEL && BY[MAPA_SEL], el = $("#mapaSel"); if (!el) return;
+    if (!p) { el.innerHTML = ""; return; }
+    el.innerHTML = '<a class="rk mapa-card" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-c">' + chipsPala(p) + '</span><span class="pc-p">' + precioCorto(p) + '<span class="ver-f">Ver ficha' + I_IR + "</span></span></span></a>";
+  }
+
+  /* ---------- Sube de nivel: mejores en potencia o control, parecidas y a la venta ---------- */
+  var SIGUE = { "Redonda": ["Redonda", "Lágrima", "Híbrida"], "Lágrima": ["Lágrima", "Diamante", "Híbrida"], "Híbrida": ["Híbrida", "Lágrima", "Diamante"], "Diamante": ["Diamante", "Lágrima", "Híbrida"] };
+  function familia(p) { return norm(p.m + " " + (p.mo || "")).replace(/\b20\d\d\b/g, "").split(" ").slice(0, 3).join(" "); }
+  function subeNivel(p) {
+    if (!p.r || p.r[0] == null || p.r[1] == null || !p.f) return [];
+    var qp = pct(ORDEN[0], p.r[0]), qc = pct(ORDEN[1], p.r[1]), base = p.h || p.p || 150, tope = Math.max(base * 1.6, base + 100), fa = familia(p);
+    var r = L.filter(function (c) {
+      if (c.i === p.i || c.h == null || !c.r || c.r[0] == null || c.r[1] == null || (c.y || 0) < 2024 || c.h > tope) return false;
+      if ((SIGUE[p.f] || []).indexOf(c.f) < 0 || familia(c) === fa) return false;
+      var dp = pct(ORDEN[0], c.r[0]) - qp, dc = pct(ORDEN[1], c.r[1]) - qc;
+      return dp > -0.05 && dc > -0.05 && dp + dc >= 0.12;
+    }).map(function (c) { var dp = pct(ORDEN[0], c.r[0]) - qp, dc = pct(ORDEN[1], c.r[1]) - qc; return { p: c, dp: dp, dc: dc, sc: dp + dc + (pct(ORDEN_S, c.s) || 0) * 0.3 }; })
+      .sort(function (a, b) { return b.sc - a.sc; });
+    var vis = {}, out = [];
+    r.forEach(function (x) { var f2 = familia(x.p); if (!vis[f2] && out.length < 3) { vis[f2] = 1; out.push(x); } });
+    return out;
+  }
+  function bloqueSube(p) {
+    var r = subeNivel(p); if (!r.length) return "";
+    return '<div class="bloque"><div class="lab">Sube de nivel<small>mejores y parecidas a esta</small></div><div class="sube">' + r.map(function (x) {
+      var c = x.p, ch = [];
+      if (x.dp >= 0.08) ch.push("Más potencia"); if (x.dc >= 0.08) ch.push("Más control");
+      return '<a class="sb" href="' + url({ p: c.i }) + '" data-ficha="' + esc(c.i) + '"><span class="sb-f">' + foto(c, 256) + '</span><span class="pc-m">' + esc(c.m) + '</span><span class="sb-n">' + esc(c.mo || c.n) + '</span><span class="sb-c">' + ch.map(function (t) { return "<i>" + t + "</i>"; }).join("") + "</span><b>" + eur(c.h) + "</b></a>";
+    }).join("") + "</div></div>";
+  }
+
+  /* ---------- Historial del precio nuevo (lo apunta el servidor cada día) ---------- */
+  var HIST = {}, RS = null;
+  function fechaC(d) { var x = String(d).split("-"); return +x[2] + "/" + +x[1]; }
+  function grafHist(h) {
+    if (!h || h.length < 2) return '<p class="hist-v">' + I_GRAF + "Historial de precio: se apunta cada día desde el 1/12/2026</p>";
+    var W = 300, H = 70, v = h.map(function (x) { return x[1]; }), mn = Math.min.apply(null, v), mx = Math.max.apply(null, v), rg = mx - mn || 1;
+    var pts = h.map(function (x, k) { return [(k / (h.length - 1)) * (W - 8) + 4, mx === mn ? H / 2 : 8 + (1 - (x[1] - mn) / rg) * (H - 16)]; });
+    var ult = pts[pts.length - 1], kmin = v.indexOf(mn);
+    return '<div class="hist"><div class="hist-c"><small>Precio nuevo · ' + h.length + ' días</small><span>' + (mx === mn ? "Sin cambios" : "Mínimo " + eur(mn) + " el " + fechaC(h[kmin][0])) + "</span></div>" +
+      '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-label="Precio de ' + eur(v[0]) + " a " + eur(v[v.length - 1]) + '"><polyline points="' + pts.map(function (c) { return c[0].toFixed(1) + "," + c[1].toFixed(1); }).join(" ") + '"/><circle cx="' + ult[0].toFixed(1) + '" cy="' + ult[1].toFixed(1) + '" r="3.5"/></svg>' +
+      '<div class="hist-e"><span>' + fechaC(h[0][0]) + " · " + eur(v[0]) + "</span><span>Hoy · " + eur(v[v.length - 1]) + "</span></div></div>";
+  }
+
+  /* ---------- ¿Lo compro? (mismas reglas que /api/palas/veredicto) ---------- */
+  function encaja(p, g, pide) {
+    if (!g || !g.nivel) return null;
+    var w = gramos(p), t = p.t || "";
+    if (g.precio && pide > +g.precio) return { ok: false, t: "Por encima de tu presupuesto (" + eur(+g.precio) + ")" };
+    if (g.nivel === "ini" && p.f === "Diamante") return { ok: false, t: "Diamante: exigente si estás empezando" };
+    if (g.peso === "lig" && w && w.min >= 360) return { ok: false, t: "Más pesada de lo que prefieres (" + p.w + ")" };
+    if (g.tacto === "bla" && /Duro/.test(t)) return { ok: false, t: "Más dura de lo que te gusta" };
+    if (g.tacto === "dur" && /Blando/.test(t)) return { ok: false, t: "Más blanda de lo que te gusta" };
+    return { ok: true, t: "Encaja con lo que buscas en «Encuentra tu pala»" };
+  }
+  function veredictoCompra(pide, p) {
+    if (!pide || !p) return null;
+    var nueva = p.h, an = ANUN[p.i], mot = [], v;
+    if (nueva != null && pide >= nueva) { v = "no"; mot.push("Nueva cuesta " + eur(nueva) + (p.ht ? " en " + p.ht : "") + ": te sale igual o mejor en tienda"); }
+    else {
+      var ref = an && an.n >= 3 ? { v: an.med, t: "lo que se pide de media en " + an.n + " anuncios de esta pala" } :
+        RS && RS.n >= 10 && nueva != null ? { v: nueva * RS.med, t: "lo que se suele pedir de segunda mano (" + Math.round(RS.med * 100) + " % de la nueva)" } : null;
+      if (ref) { var r = pide / ref.v; v = r <= 0.9 ? "si" : r <= 1.1 ? "espera" : "no"; mot.push((r < 1 ? Math.round((1 - r) * 100) + " % por debajo de " : r > 1 ? Math.round((r - 1) * 100) + " % por encima de " : "Justo ") + ref.t + " (" + eur(Math.round(ref.v)) + ")"); }
+      if (nueva != null) mot.push(Math.round((1 - pide / nueva) * 100) + " % menos que nueva (" + eur(nueva) + ")");
+      if (!ref) { if (nueva == null) return null; v = "espera"; mot.push("Aún no hay anuncios suficientes para saber si es buen precio"); }
+    }
+    var c = codo(p);
+    if (c && c.tit.c === "mal") { if (GUIA.brazo === "si") { v = "no"; mot.unshift("Exigente con el brazo, y dijiste que te molesta"); } else mot.push("Exigente con el brazo"); }
+    else if (c && c.tit.c === "ok") mot.push("Amable con el brazo");
+    var e = encaja(p, GUIA, pide);
+    if (e) { if (!e.ok && v === "si") v = "espera"; mot.push(e.t); }
+    return { v: v, motivos: mot.slice(0, 3) };
+  }
 
   /* ---------- Ficha ---------- */
   var TACTOS = ["Blando", "Medio-Blando", "Medio", "Medio-Duro", "Duro"];
@@ -438,7 +583,7 @@
     if (p.h != null) h += '<div><small>Desde</small><b class="gr">' + eur(p.h) + '</b><span class="pie-c">' + esc((p.hn > 1 ? p.hn + " tiendas" : (p.ht || "1 tienda")) + (p.hf ? " · " + p.hf : "")) + "</span></div>";
     else h += '<div class="sin"><small>Hoy</small><b>sin precio en tiendas</b></div>';
     if (p.p != null) h += '<div><small>Precio de salida</small><b class="tach">' + eur(p.p) + "</b>" + (p.h != null && p.p > p.h ? '<span class="pie-c baja">' + Math.round((1 - p.h / p.p) * 100) + " % más barata hoy</span>" : "") + "</div>";
-    h += "</div>";
+    h += "</div>" + grafHist(HIST[p.i]);
     var ti = (p.ti || []).filter(function (t) { return t.p != null || t.u; });
     if (ti.length) {
       h += '<ul class="tiendas">' + ti.map(function (t) {
@@ -485,6 +630,7 @@
         seg("Balance", ["Bajo", "Medio", "Alto"], p.bn, balExtra) +
         comoJuega(p) +
         bloqueCodo(p) +
+        bloqueSube(p) +
         '<div class="bloque"><div class="lab">Ficha técnica</div><div class="datos">' + dato("Peso", p.w) + dato("Jugador", p.j) + dato("Núcleo", p.nu) + dato("Caras", p.ca) + dato("Marco", p.ma) + dato("Año", p.y) + "</div></div>" +
         '<div class="acciones"><button type="button" class="btn-sec" data-cmp="' + esc(p.i) + '" aria-pressed="' + on + '">' + (on ? I_OK + "En comparar" : I_CMP + "Comparar") + "</button></div>" +
       "</div></div>";
@@ -498,17 +644,26 @@
     if (pedidos[p.i]) return;
     pedidos[p.i] = 1;
     fetch("/api/palas/precio?id=" + encodeURIComponent(p.i)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-      if (d && d.anuncios) ANUN[p.i] = d.anuncios;
-      if (d && d.anuncios && d.hoy == null && !$("#v-ficha").hidden) { var s2 = $(".segunda"); if (s2) { var t2 = document.createElement("div"); t2.innerHTML = bloquePrecio(p); s2.replaceWith(t2.children[1]); } }
-      if (!d || !d.ok || d.hoy == null) return;
-      // Padelful da el más barato de sus tiendas: se suma a los de las tiendas y se queda el menor
-      var t = (p.ti || []).filter(function (x) { return x.t.toLowerCase() === String(d.tienda || "").toLowerCase(); })[0];
-      if (!t && d.tienda && !/tiendas/.test(d.tienda)) { p.ti = (p.ti || []).concat([{ t: d.tienda, p: d.hoy }]); }
-      if (p.h == null || d.hoy < p.h) { p.h = d.hoy; p.ht = d.tienda; p.hf = d.fecha; }
-      if (d.pvp != null && p.p == null) p.p = d.pvp;
-      if (!$("#v-ficha").hidden && history.state && history.state.p === p.i) { var b = $(".precio-b"); if (b) { var seg2 = $(".segunda"); var tmp = document.createElement("div"); tmp.innerHTML = bloquePrecio(p); b.replaceWith(tmp.children[0]); if (seg2) seg2.replaceWith(tmp.children[0]); } }
+      if (!d) return;
+      if (d.anuncios) ANUN[p.i] = d.anuncios;
+      if (d.hist) HIST[p.i] = d.hist;
+      if (d.rs) RS = d.rs;
+      if (d.ok && d.hoy != null) {
+        // Padelful da el más barato de sus tiendas: se suma a los de las tiendas y se queda el menor
+        var t = (p.ti || []).filter(function (x) { return x.t.toLowerCase() === String(d.tienda || "").toLowerCase(); })[0];
+        if (!t && d.tienda && !/tiendas/.test(d.tienda)) { p.ti = (p.ti || []).concat([{ t: d.tienda, p: d.hoy }]); }
+        if (p.h == null || d.hoy < p.h) { p.h = d.hoy; p.ht = d.tienda; p.hf = d.fecha; }
+        if (d.pvp != null && p.p == null) p.p = d.pvp;
+      }
+      if (!$("#v-ficha").hidden && history.state && history.state.p === p.i) {
+        var b = $(".precio-b"), s2 = $(".segunda"), tmp = document.createElement("div");
+        tmp.innerHTML = bloquePrecio(p);
+        if (b) b.replaceWith(tmp.children[0]);
+        if (s2) s2.replaceWith(tmp.children[0]);
+      }
     }).catch(function () {});
   }
+
 
   /* ---------- Comparar ---------- */
   var DUOS = [
@@ -678,6 +833,11 @@
       h += '<div class="otra"><label class="lab" for="otraSel">' + (ULT.duda && !ULT.tocada ? "Hay varias parecidas: elige la del anuncio" : "¿No es esa? Elige la buena") + '</label><select id="otraSel">' +
         ULT.cand.map(function (c) { return '<option value="' + esc(c.p.i) + '"' + (c.p.i === ULT.elegida ? " selected" : "") + ">" + esc(c.p.n) + "</option>"; }).join("") + '<option value="">Ninguna de estas</option></select></div>';
     }
+    var vc = veredictoCompra(pide, p);
+    if (vc) {
+      var VT = { si: ["SÍ", "Buen precio"], espera: ["ESPERA", "Negocia o mira otros anuncios"], no: ["NO", "No te compensa"] }[vc.v];
+      h += '<div class="compra c-' + vc.v + '"><div class="compra-v"><small>¿Lo compro?</small><b>' + VT[0] + "</b><span>" + VT[1] + '</span></div><ul class="compra-m">' + vc.motivos.map(function (m) { return "<li>" + esc(m) + "</li>"; }).join("") + "</ul></div>";
+    } else if (p && !pide) h += '<div class="compra c-nada"><div class="compra-v"><small>¿Lo compro?</small><b>?</b><span>Escribe lo que piden</span></div></div>';
     var an = p && ANUN[p.i];
     var ref = an && an.n >= 3 ? { t: "Lo que se suele pedir", v: an.med, n: an.n } : null;
     var niv = null, txt = "";
@@ -694,7 +854,6 @@
     } else txt = "Escribe lo que piden para compararlo.";
     h += '<div class="tarj"><div class="lab">Precio</div>' +
       '<div class="vs"><div><small>Piden</small><b>' + (pide ? eur(pide) : "—") + "</b></div>" + (ref ? '<div><small>Se suele pedir</small><b>' + eur(ref.v) + "</b></div>" : '<div><small>Nueva desde</small><b>' + (p && p.h != null ? eur(p.h) : "—") + "</b></div>") + "</div>" +
-      (niv != null || ref ? '<div class="verd"><div class="' + (niv === 0 ? "on v-bien" : "") + '">Buen precio</div><div class="' + (niv === 1 ? "on" : "") + '">Normal</div><div class="' + (niv === 2 ? "on v-mal" : "") + '">Caro</div></div>' : "") +
       '<p class="nota-p">' + txt + "</p></div>";
     if (pide && p && !ULT.enviado) { ULT.enviado = 1; enviaAnuncio(p.i, pide); }
     var al = (l.alertas || []).filter(Boolean);
@@ -724,7 +883,7 @@
   }
   function cargaAnuncios(id) {
     if (ANUN[id]) return;
-    fetch("/api/palas/precio?id=" + encodeURIComponent(id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.anuncios) { ANUN[id] = d.anuncios; if (ULT && ULT.elegida === id) pintaResultado(); } }).catch(function () {});
+    fetch("/api/palas/precio?id=" + encodeURIComponent(id)).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) { if (d && d.rs) RS = d.rs; if (d && d.anuncios) { ANUN[id] = d.anuncios; if (ULT && ULT.elegida === id) pintaResultado(); } }).catch(function () {});
   }
 
   /* ---------- Arranque ---------- */
