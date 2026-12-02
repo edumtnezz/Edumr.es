@@ -4013,7 +4013,7 @@ async function getJornadaStrip(env, matchday) {
   let fmList = [];
   try {
     const now0 = Date.now(), dset = new Set();
-    prep.forEach((p) => { const ko = new Date(p.m && p.m.utcDate).getTime(); if (ko && ko <= now0 + 120000 && now0 - ko < 4 * 3600 * 1000) { const pp = {}; new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ko)).forEach((x) => { pp[x.type] = x.value; }); dset.add(pp.year + pp.month + pp.day); } });
+    prep.forEach((p) => { const ko = new Date(p.m && p.m.utcDate).getTime(); if (ko && ko <= now0 + 120000 && now0 - ko < 14 * 3600 * 1000) { const pp = {}; new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ko)).forEach((x) => { pp[x.type] = x.value; }); dset.add(pp.year + pp.month + pp.day); } });
     for (const dd of [...dset].slice(0, 2)) {
       const lj = await (await fetch("https://www.fotmob.com/api/data/matches?date=" + dd + "&timezone=Europe%2FMadrid&ccode3=ESP", { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } })).json();
       (lj.leagues || []).forEach((lg) => { if (!(lg.id === FM_LIGA || lg.primaryId === FM_LIGA)) return; (lg.matches || []).forEach((m) => { if (m && m.status && m.home && m.away) fmList.push(m); }); }); // solo LaLiga: otra competición con equipos parecidos daba «en juego» falso
@@ -4022,17 +4022,17 @@ async function getJornadaStrip(env, matchday) {
   const matches = prep.map((p) => {
     const key = wkey(p.home).join(" ") + "|" + wkey(p.away).join(" ") + "|" + wkey(p.away).join(" ");
     let tv = [];
-    // 1) Canal: primero Comuniate, que lo enseña siempre (jugado o no).
-    const cmE = cmExtras.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4);
-    if (cmE && cmE.tv) tv = [cmE.tv];
-    // 2) si no, las fuentes de antes (futbolenlatv.es / futbolfantasy.com).
-    if (!tv.length) {
-      if (p.bs >= 4 && p.bi >= 0) tv = list[p.bi].tv;
-      else {
-        const i = list.findIndex((e, idx) => !used[idx] && e.date && (e.date + "|" + e.time) === p.dt);
-        if (i >= 0) { tv = list[i].tv; used[i] = true; }
-      }
+    // 1) Canal: primero la guía de TV real (futbolenlatv / futbolfantasy), SOLO si es el mismo partido y el mismo día
+    //    (02/12/2026: Comuniate daba Movistar al Barça–Atleti y era DAZN). Un partido ya jugado desaparece de esas
+    //    guías: entonces manda Comuniate, que lo enseña siempre, y después la memoria.
+    if (p.bs >= 4 && p.bi >= 0 && list[p.bi].date === p.date && list[p.bi].tv && list[p.bi].tv.length) tv = list[p.bi].tv;
+    else {
+      const i = list.findIndex((e, idx) => !used[idx] && e.date && (e.date + "|" + e.time) === p.dt && e.tv && e.tv.length && teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 2);
+      if (i >= 0) { tv = list[i].tv; used[i] = true; }
     }
+    // 2) si no, Comuniate.
+    const cmE = cmExtras.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4);
+    if (!tv.length && cmE && cmE.tv) tv = [cmE.tv];
     // 3) memoria: si ahora se sabe, se guarda; si no se sabe ahora mismo
     // pero se supo antes, se usa lo último conocido en vez de "por confirmar".
     if (tv.length) {

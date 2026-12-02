@@ -14,10 +14,9 @@ function apiJson(context, route, ms) {
   })().catch(() => null);
   return Promise.race([run, new Promise((res) => setTimeout(() => res(null), ms))]);
 }
-async function conInicio(context, res) {
-  const ct = res.headers.get("content-type") || "";
-  if (res.status !== 200 || ct.indexOf("text/html") < 0) return res;
-  const [html, jr] = await Promise.all([res.text(), apiJson(context, "jornada", 1000)]);
+// Datos recién leídos (jornada, onces y puntos) en una etiqueta <script>; "" si no llegan a tiempo.
+async function datosInicio(context) {
+  const jr = await apiJson(context, "jornada", 1000);
   let data = "";
   try {
     const j = jr && JSON.parse(jr);
@@ -30,13 +29,31 @@ async function conInicio(context, res) {
       data = '{"jornada":' + jr + rs.map((r, i) => (ts[i] ? ',"' + r + '":' + ts[i] : "")).join("") + "}";
     }
   } catch (e) { data = ""; }
+  // Bloque de DATOS (no es un script que se ejecute): el CSP de la web (script-src 'self') bloquea los <script> en línea.
+  return data ? '<script type="application/json" id="ini-data">' + data.replace(/</g, "\\u003c") + "</script>" : "";
+}
+// La página empieza a llegar al instante (cabecera, estilos y scripts ya se descargan) y solo se hace esperar
+// el trozo final, justo antes de inicio.js, donde se mete lo recién leído. Antes todo el HTML esperaba a la API (1,5 s o más).
+async function conInicio(context, res) {
+  const ct = res.headers.get("content-type") || "";
+  if (res.status !== 200 || ct.indexOf("text/html") < 0) return res;
+  const html = await res.text();
   const headers = new Headers(res.headers);
   headers.set("cache-control", "no-store");
   headers.delete("content-length"); headers.delete("etag");
-  if (!data) return new Response(html, { status: 200, headers });
-  const tag = "<script>window.__ini=" + data.replace(/</g, "\\u003c") + ";</script>";
   const i = html.indexOf('<script src="/futmondo/guiafantasy/inicio.js');
-  return new Response(i < 0 ? html : html.slice(0, i) + tag + html.slice(i), { status: 200, headers });
+  if (i < 0) return new Response(html, { status: 200, headers });
+  const ts = new TransformStream(), w = ts.writable.getWriter(), enc = new TextEncoder();
+  context.waitUntil((async () => {
+    let tag = "";
+    try {
+      await w.write(enc.encode(html.slice(0, i)));
+      tag = await datosInicio(context);
+    } catch (e) {}
+    try { await w.write(enc.encode(tag + html.slice(i))); } catch (e) {}
+    try { await w.close(); } catch (e) {}
+  })());
+  return new Response(ts.readable, { status: 200, headers });
 }
 
 const BLOCKED = [

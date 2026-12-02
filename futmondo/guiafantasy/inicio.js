@@ -20,7 +20,8 @@
   }
 
   // Datos que el servidor mete en la propia página al abrirla (recién leídos, nunca una copia vieja)
-  var SEED = window.__ini || {};
+  var SEED = {};
+  try { var ie = document.getElementById("ini-data"); if (ie) SEED = JSON.parse(ie.textContent) || {}; } catch (e) { SEED = {}; }
   function seed(route) { var v = SEED[route]; delete SEED[route]; return v || null; }
   function cached(route) { try { var v = localStorage.getItem("ini:" + route); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
 
