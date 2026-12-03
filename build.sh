@@ -8,6 +8,7 @@ done
 [ -d img ] && cp -r img dist/
 [ -d futmondo ] && cp -r futmondo dist/
 [ -d padel ] && cp -r padel dist/
+[ -d jasstrack ] && cp -r jasstrack dist/
 # La versión de cada CSS/JS (?v=) sale del contenido del archivo: no hay que subirla a mano.
 node scripts/version-assets.mjs dist
 echo "dist listo:"
