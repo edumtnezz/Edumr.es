@@ -1,7 +1,7 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2",
+  "versionCode": 4,
+  "versionName": "1.3",
   "apkUrl": "https://edumr.es/jasstrack/jasstrack.apk",
-  "tamanoBytes": 15924062,
-  "notas": "· Las alarmas ya no se pierden al actualizar la app\n· Las alarmas ya no llegan con horas de retraso\n· Los botones de la notificación no vuelven a fallar\n· Ya no avisa dos veces de una toma ya hecha\n· Puedes marcar una toma desde la pantalla Hoy\n· Los horarios de «Una vez» ya no salen todos los días\n· Las tomas que se pasan ya cuentan en las estadísticas"
+  "tamanoBytes": 15941122,
+  "notas": "· Al abrir la app ya no sale el logo en grande\n· Al terminar de dar los permisos, pantalla «Todo listo» con botón Continuar"
 }
