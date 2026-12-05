@@ -388,7 +388,7 @@
     box.innerHTML = (ligaKey === "amarillas" ? '<p class="i-muted">A una amarilla de la sanción</p>' : "") +
       L.slice(0, ligaKey === "amarillas" ? 10 : 5).map(function (x, i) {
         var lg = x.logo || logoOf(x.team);
-        return '<div class="row"><span class="n' + (i ? "" : " n1") + '">' + (i + 1) + "</span>" + (lg ? '<img src="' + esc(lg) + '" alt="">' : "") + "<span>" + esc(x.n) + '<span class="sm">' + esc(x.team) + '</span></span><span class="v big"' + (x.ap ? ' style="font-size:12px"' : '') + '>' + esc(x.v) + "</span></div>";
+        return '<div class="row"><span class="n' + (i ? "" : " n1") + '">' + (i + 1) + "</span>" + (lg ? '<img src="' + esc(lg) + '" alt="">' : "") + "<span>" + esc(x.n) + '<span class="sm">' + esc(x.team) + "</span></span>" + (x.ap ? "" : '<span class="v big">' + esc(x.v) + "</span>") + "</div>"; // apercibidos: el encabezado ya lo dice, sin columna repetida
       }).join("");
   }
   $("#ligaTabs").addEventListener("click", function (e) {
