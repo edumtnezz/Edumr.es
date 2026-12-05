@@ -1,0 +1,14 @@
+/* Últimos enfrentamientos guardados (futmondo/h2h.js) */
+.h2hx{margin:14px 12px 6px;padding:12px 14px;border:1px solid rgba(127,127,127,.22);border-radius:14px}
+.h2hx-t{margin:0 0 8px;font-size:.7rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.65;text-align:center}
+.h2hx-r{display:grid;grid-template-columns:74px minmax(0,1fr) 44px minmax(0,1fr);align-items:center;gap:6px;padding:6px 0;font-size:.84rem}
+.h2hx-r+.h2hx-r{border-top:1px solid rgba(127,127,127,.18)}
+.h2hx-d{font-size:.7rem;line-height:1.15;opacity:.7;font-variant-numeric:tabular-nums}
+.h2hx-d i{display:block;font-style:normal;font-weight:700}
+.h2hx-h,.h2hx-a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.h2hx-h{text-align:right}
+.h2hx-s{text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
+.h2hx .win{font-weight:800}
+.h2hx .lost{opacity:.6}
+.h2hx-n{margin:0;text-align:center;font-size:.8rem;opacity:.7}
+.h2hx-f{margin:8px 0 0;text-align:center;font-size:.68rem;opacity:.55}
