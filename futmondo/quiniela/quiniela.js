@@ -430,9 +430,7 @@ function renderRows(list, matches0, parts) {
     });
     more.appendChild(fr);
     more.appendChild(mk("p", "bq-form-note", "Últimos 5 partidos, el más reciente a la derecha."));
-    const h2box = mk("div", "bq-h2h");
-    more.appendChild(h2box);
-    if (h2hCache[m.id]) drawH2h(h2box, h2hCache[m.id]);
+    // «Últimos enfrentamientos» quitado (05/12/2026): salía de FotMob, que nos bloquea.
     const others = (parts || state.participants || []).filter((p) => p.picks && p.picks[m.id]);
     if (others.length) {
       const ow = mk("div", "bq-others");
@@ -450,10 +448,10 @@ function renderRows(list, matches0, parts) {
     head.addEventListener("click", () => {
       const on = row.classList.toggle("open");
       head.setAttribute("aria-expanded", on ? "true" : "false");
-      if (on) { openRows[m.id] = 1; loadH2h(m, h2box); } else delete openRows[m.id];
+      if (on) { openRows[m.id] = 1; } else delete openRows[m.id];
     });
     // Si la lista se repinta sola (resultados en directo), el partido que tenías abierto sigue abierto
-    if (openRows[m.id]) { row.classList.add("open"); head.setAttribute("aria-expanded", "true"); loadH2h(m, h2box); }
+    if (openRows[m.id]) { row.classList.add("open"); head.setAttribute("aria-expanded", "true"); }
     row.appendChild(main);
     list.appendChild(row);
   });

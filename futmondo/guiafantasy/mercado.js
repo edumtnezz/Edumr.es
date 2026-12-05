@@ -1762,12 +1762,12 @@
         };
         const liveNow = isLive || mpLive;
         const dot = liveNow ? el("span", "mpa-live", "En juego") : null;
-        const a1 = act("a", "mpa-data", svgS('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), liveNow ? "En directo" : "Cara a cara", liveNow ? "Alineación, datos y cara a cara" : "Enfrentamientos y clasificación", dot);
-        a1.href = "/futmondo/guiafantasy/directo/" + matchSlug(m.home, m.away) + "?t=" + encodeURIComponent(liveNow ? "Alineación" : "Cara") + (jn ? "&j=" + encodeURIComponent(jn) : "");
+        const a1 = act("a", "mpa-data", svgS('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), "En directo", "Alineación y datos", dot);
+        a1.href = "/futmondo/guiafantasy/directo/" + matchSlug(m.home, m.away) + "?t=" + encodeURIComponent("Alineación") + (jn ? "&j=" + encodeURIComponent(jn) : "");
         const a2 = act("button", "mpa-pts", svgS('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), "Puntos Futmondo", "Once con puntos");
         a2.type = "button";
         a2.addEventListener("click", () => { const t = box.querySelector(".mpage-xi"); if (t) { const y = t.getBoundingClientRect().top + window.scrollY - 70; window.scrollTo({ top: y, behavior: "smooth" }); } });
-        wrap.appendChild(a1); wrap.appendChild(a2);
+        if (liveNow) wrap.appendChild(a1); wrap.appendChild(a2); // sin «Cara a cara» (era de FotMob, bloqueado desde el 1/12/2026)
         box.appendChild(wrap);
       }
     } catch (e) {}
@@ -2432,7 +2432,7 @@
         c.appendChild(tb);
         srcTag(c, "Clasificación: FotMob");
       }
-      const h2 = fm && fm.h2h;
+      const h2 = null; // «Cara a cara» quitado (FotMob bloqueado, 05/12/2026)
       if (h2 && h2.m && h2.m.length) {
         const [c] = sec("Cara a Cara");
         const k = el("div", "lv-card");
@@ -6081,12 +6081,7 @@
         const go = el("span", "eq-tk-go"); go.appendChild(document.createTextNode(liveNow ? "Ver en directo" : "Ver alineación probable")); go.appendChild(ico("arrow")); ft.appendChild(go);
         nx.appendChild(ft);
         ht.appendChild(nx);
-        // Acceso directo al cara a cara del próximo partido (últimos enfrentamientos, de FotMob)
-        const h2a = el("a", "eq-h2h-go");
-        h2a.href = "/futmondo/guiafantasy/directo/" + matchSlug(next.home, next.away) + "?t=Cara&j=" + encodeURIComponent(next.jn);
-        const h2t = el("span", "eq-h2h-tx"); h2t.appendChild(el("b", null, "Cara a cara")); h2t.appendChild(el("small", null, "Últimos " + shortRival(team.name) + " – " + shortRival(rival)));
-        h2a.appendChild(h2t); h2a.appendChild(ico("arrow"));
-        ht.appendChild(h2a);
+        // (05/12/2026) Sin acceso al «Cara a cara»: salía de FotMob, que nos bloquea.
       }
       hd.appendChild(ht);
       frag.appendChild(hd);

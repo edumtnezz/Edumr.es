@@ -442,3 +442,4 @@ html, body { overflow-anchor: auto; }
 .sqt-st{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;font-style:normal;font-size:.62rem;font-weight:800;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--card-solid,#fff)}
 .sqt-st.st-inj,.sqt-st.st-red{background:#dc2626}.sqt-st.st-doubt{background:#f59e0b}
 .sqt-nm b:last-child{align-self:center}.sqt-nm{min-height:40px}.sqt-ph{align-self:center}
+.mpage-actions > .mpa:only-child { grid-column: 1 / -1; }
