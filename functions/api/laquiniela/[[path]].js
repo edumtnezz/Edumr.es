@@ -6259,6 +6259,15 @@ async function handleGet({ request, env: env0, params }) {
       return json({ ev: { id: hit.id, home: side(lu.homeTeam), away: side(lu.awayTeam), g, c, s } });
     } catch (e) { return json({ ev: null }); }
   }
+  if (path === "fm-prueba") {
+    // TEMPORAL (06/12/2026): ver qué da Futmondo de los partidos (directo/eventos). Solo lectura y solo estas rutas.
+    const OK = ["/2/match/bydate", "/2/match/fetchmatch", "/2/match/statistics", "/2/league/matches", "/2/team/unavailableplayers", "/1/match/list"];
+    const pp = url.searchParams.get("p") || "";
+    if (OK.indexOf(pp) < 0) return json({ error: "ruta no permitida" }, 400);
+    let q = {}; try { q = JSON.parse(url.searchParams.get("q") || "{}"); } catch (e) {}
+    q.championshipId = q.championshipId || FUTMONDO_CHAMPIONSHIP;
+    try { const header = await futbolHeader(env); return json(await futbolPost(pp, header, q)); } catch (e) { return json({ error: String(e && e.message || e) }); }
+  }
   if (path === "h2h") {
     // Últimos enfrentamientos entre dos equipos (FotMob, ficha del partido). Solo partidos terminados, con su resultado real.
     // Si la fuente falla devuelve "error" para que el borde no guarde una respuesta vacía (y sirva la última buena).
