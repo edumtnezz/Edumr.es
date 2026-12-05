@@ -1771,6 +1771,8 @@
         box.appendChild(wrap);
       }
     } catch (e) {}
+    // Últimos enfrentamientos: foto fija guardada el 5/12/2026 (futmondo/h2h.js), sin FotMob
+    try { if (window.EduH2H) box.appendChild(window.EduH2H.box(m.home, m.away)); } catch (e) {}
     if (d && d.__quick) return; // pintado instantáneo: solo cabecera, el resto llega después
     const evSlot = el("div"); box.appendChild(evSlot);
     if (finished) {

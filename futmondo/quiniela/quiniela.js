@@ -430,7 +430,8 @@ function renderRows(list, matches0, parts) {
     });
     more.appendChild(fr);
     more.appendChild(mk("p", "bq-form-note", "Últimos 5 partidos, el más reciente a la derecha."));
-    // «Últimos enfrentamientos» quitado (05/12/2026): salía de FotMob, que nos bloquea.
+    // Últimos enfrentamientos: foto fija guardada el 5/12/2026 (futmondo/h2h.js), sin FotMob
+    if (window.EduH2H) more.appendChild(window.EduH2H.box(m.home, m.away));
     const others = (parts || state.participants || []).filter((p) => p.picks && p.picks[m.id]);
     if (others.length) {
       const ow = mk("div", "bq-others");
