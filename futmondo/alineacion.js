@@ -55,7 +55,7 @@
   // Escudos de football-data: el SVG se ve nítido a cualquier tamaño (algunos PNG son de 70px).
   function setCrest(img, url) {
     var u = String(url || "");
-    if (/crests\.football-data\.org\/\d+\.png$/.test(u)) {
+    if (/crests\.football-data\.org\/\d+\.png$/.test(u) && !/\/(84|560|5335)\.png$/.test(u)) { // 84 Málaga: su SVG trae fondo blanco; 560 y 5335 no tienen SVG
       img.addEventListener("error", function f() { img.removeEventListener("error", f); img.src = u; });
       img.src = u.replace(/\.png$/, ".svg");
     } else img.src = u || "/img/avatar.svg";

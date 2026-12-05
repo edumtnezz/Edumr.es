@@ -6042,7 +6042,7 @@
       let hiCrest = "";
       for (let q = 0; q < mine.length && !hiCrest; q++) hiCrest = (teamCanon(mine[q].home) === tc ? mine[q].homeCrest : mine[q].awayCrest) || "";
       // football-data también ofrece el escudo en vectorial (.svg): nítido a cualquier tamaño.
-      const crestSvg = /crests\.football-data\.org\/.+\.png$/i.test(hiCrest) ? hiCrest.replace(/\.png$/i, ".svg") : "";
+      const crestSvg = /crests\.football-data\.org\/.+\.png$/i.test(hiCrest) && !/\/(84|560|5335)\.png$/.test(hiCrest) ? hiCrest.replace(/\.png$/i, ".svg") : "";
       const crestSrc = crestSvg || hiCrest || team.logo;
       if (crestSrc) { const bg = el("img", "eq-hero-bg"); bg.src = crestSrc; bg.alt = ""; hd.appendChild(bg); }
       if (crestSrc) { const im = el("img", "eq-crest"); im.src = crestSrc; im.alt = ""; let tried = 0; im.addEventListener("error", () => { tried++; if (tried === 1 && hiCrest && im.src !== hiCrest) im.src = hiCrest; else if (team.logo && im.src !== team.logo) im.src = team.logo; }); hd.appendChild(im); }

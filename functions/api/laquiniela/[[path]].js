@@ -7,7 +7,7 @@ import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_li
 import { etiquetaDe } from "../../_lib/portada-svg.mjs";
 import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
-import { itemsMercado, lideres as lideresDe, rachasDe, medianasPos } from "../../_lib/diario.mjs";
+import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
 import { agregarSubs, riesgoCambio } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
 import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
@@ -6540,20 +6540,24 @@ async function handleGet({ request, env: env0, params }) {
     return json({ jugadores: riesgoCambio(agregarSubs(st.p)), partidos: st.p.length, at: Date.now() });
   }
   if (path === "lideres") {
-    // Líderes de LaLiga (FotMob): goles (con penaltis marcados) y amarillas. Si la fuente falla, "error" (el borde sirve la última buena).
+    // Líderes de LaLiga (05/12/2026): FotMob bloquea las lecturas automáticas (401), así que ya no se usa.
+    // Goles y penaltis: football-data (/scorers). Amarillas: solo los apercibidos de nuestro registro (football-data no da amarillas por jugador).
+    // Rachas: partidos terminados de football-data. Si la fuente falla, "error" (el borde sirve la última buena).
     try {
-      const UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
-      const lg = await (await fetch("https://www.fotmob.com/api/data/leagues?id=87&ccode3=ESP", { headers: UA })).json();
-      const links = {};
-      (((lg || {}).stats || {}).players || []).forEach((x) => { if (x && x.name && /^https:\/\/data\.fotmob\.com\/stats\/87\/season\/\d+\/[a-z_]+\.json$/.test(String(x.fetchAllUrl || ""))) links[x.name] = x.fetchAllUrl; });
-      const lista = async (k) => { if (!links[k]) return []; const j = await (await fetch(links[k], { headers: UA })).json(); return ((j.TopLists || [])[0] || {}).StatList || []; };
-      const [g, a] = await Promise.all([lista("goals"), lista("yellow_card")]);
-      const out = lideresDe(g, a);
+      const token = env.FOOTBALL_API_KEY;
+      if (!token) return json({ error: "Sin clave de la fuente." });
+      const H = { headers: { "X-Auth-Token": token } };
+      const [sc, ms, mk] = await Promise.all([
+        fetch(`https://api.football-data.org/v4/competitions/${COMPETITION}/scorers?limit=30`, H).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`https://api.football-data.org/v4/competitions/${COMPETITION}/matches?status=FINISHED`, H).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        getMarketPlayers(env).catch(() => null),
+      ]);
+      const ap = ((mk && mk.players) || []).filter((p) => p.est === "apercibido").sort((a, b) => (b.value || 0) - (a.value || 0)).map((p) => ({ id: p.id, n: p.name, team: p.team, logo: p.logo || "" }));
+      const out = lideresFD((sc && sc.scorers) || [], ap);
       if (out.goles.length < 5) return json({ error: "Sin datos de goleadores." });
-      // Rachas de cada equipo con todos los resultados de la temporada (misma respuesta de FotMob)
       let rachas = [];
-      try { rachas = rachasDe(((lg || {}).fixtures || {}).allMatches || []); } catch (e) {}
-      return json({ ...out, rachas, src: "FotMob", at: Date.now() });
+      try { rachas = rachasFD((ms && ms.matches) || []); } catch (e) {}
+      return json({ ...out, rachas, src: "football-data", at: Date.now() });
     } catch (e) { return json({ error: "No se pudo consultar la fuente." }); }
   }
   if (path === "tabla") {

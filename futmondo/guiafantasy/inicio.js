@@ -383,12 +383,12 @@
       return;
     }
     var L = (lideres && lideres[ligaKey]) || [];
-    if (ligaKey === "amarillas") L = L.filter(function (x) { return Number(x.v) % 5 === 4; }); // a una de la sanción
+    if (ligaKey === "amarillas") L = L.filter(function (x) { return x.ap || Number(x.v) % 5 === 4; }); // a una de la sanción (x.ap = apercibido de nuestro registro, sin recuento)
     if (!L.length) { box.innerHTML = '<p class="i-muted">Sin datos ahora mismo.</p>'; return; }
     box.innerHTML = (ligaKey === "amarillas" ? '<p class="i-muted">A una amarilla de la sanción</p>' : "") +
       L.slice(0, ligaKey === "amarillas" ? 10 : 5).map(function (x, i) {
-        var lg = logoOf(x.team);
-        return '<div class="row"><span class="n' + (i ? "" : " n1") + '">' + (i + 1) + "</span>" + (lg ? '<img src="' + esc(lg) + '" alt="">' : "") + "<span>" + esc(x.n) + '<span class="sm">' + esc(x.team) + '</span></span><span class="v big">' + esc(x.v) + "</span></div>";
+        var lg = x.logo || logoOf(x.team);
+        return '<div class="row"><span class="n' + (i ? "" : " n1") + '">' + (i + 1) + "</span>" + (lg ? '<img src="' + esc(lg) + '" alt="">' : "") + "<span>" + esc(x.n) + '<span class="sm">' + esc(x.team) + '</span></span><span class="v big"' + (x.ap ? ' style="font-size:12px"' : '') + '>' + esc(x.v) + "</span></div>";
       }).join("");
   }
   $("#ligaTabs").addEventListener("click", function (e) {

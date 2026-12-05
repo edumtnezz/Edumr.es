@@ -339,3 +339,65 @@ export function resumenJornada(ps, pts, j) {
   );
   return item("artresumen" + j, "Resumen de la jornada " + j + ": lo mejor y lo peor", "Once ideal, MVP, chollos y decepciones con los puntos de Futmondo.", secs, [mvp.name]);
 }
+
+// ───── Artículos diarios de días de partido (05/12/2026, pedido de Edu: «artículos todos los días, entre partidos y entre semanas») ─────
+// «Hoy juegan» (por la mañana) y «Lo mejor del día» (cuando acaban los partidos y Futmondo ya ha publicado sus puntos).
+// Solo datos de Futmondo (media, valor, puntos), nuestro registro de estados y el calendario. Sin dato, no se pinta.
+const CLUBS = [["ala", /alaves/], ["esp", /espanyol|espanol/], ["fcb", /barc/], ["ath", /athletic|bilbao/], ["atm", /atleti|atletico/], ["rma", /real madrid/], ["bet", /betis/], ["rso", /sociedad/], ["cel", /celta/],
+  ["dep", /coruna|depor/], ["ray", /rayo/], ["get", /getafe/], ["elc", /elche/], ["osa", /osasuna/], ["vil", /villarreal/], ["val", /valencia/], ["sev", /sevilla/], ["lev", /levante/], ["mal", /malaga/], ["rac", /racing|santander/]];
+export function clubK(n) {
+  const s = String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  const c = CLUBS.find(([, r]) => r.test(s));
+  return c ? c[0] : s;
+}
+const DIA_LARGO = { Lun: "lunes", Mar: "martes", "Mié": "miércoles", Mie: "miércoles", Jue: "jueves", Vie: "viernes", "Sáb": "sábado", Sab: "sábado", Dom: "domingo" };
+const finalizado = (m) => !!(m && m.live && m.live.state === "final");
+// Partidos de un día (dd = «5/12», como los da /jornada). Aplazados fuera.
+export function partidosDelDia(jr, dd) {
+  return ((jr && jr.matches) || []).filter((m) => m && !m.aplazado && m.date === dd);
+}
+const idDia = (t, dd) => t + dd.split("/").map((x) => x.padStart(2, "0")).reverse().join("");
+
+// Hoy juegan: partidos del día, bajas, dudas, apercibidos y los de mejor media que juegan seguro.
+export function hoyJuegan(ps, jr, dd) {
+  const ms = partidosDelDia(jr, dd);
+  if (!ms.length || ms.every(finalizado)) return null;
+  const clubs = new Set(); ms.forEach((m) => { clubs.add(clubK(m.home)); clubs.add(clubK(m.away)); });
+  const hoy = ps.filter((p) => clubs.has(clubK(p.team)));
+  const dia = DIA_LARGO[ms[0].day] || "";
+  const partidos = ms.slice().sort((a, b) => String(a.time).localeCompare(String(b.time))).map((m) => "- " + (m.tbc ? "hora por confirmar" : m.time) + " · **" + m.home + "** – **" + m.away + "**");
+  const bajas = hoy.filter((p) => (p.est === "lesionado" || p.est === "sancionado") && p.matches >= 5 && p.avg >= 4).sort((a, b) => b.avg - a.avg).slice(0, 8);
+  const dudas = hoy.filter((p) => p.est === "duda" && p.matches >= 5 && p.avg >= 5).sort((a, b) => b.avg - a.avg).slice(0, 5);
+  const aperc = hoy.filter((p) => p.est === "apercibido" && p.matches >= 5 && p.avg >= 5).sort((a, b) => b.avg - a.avg).slice(0, 6);
+  const mejores = hoy.filter((p) => libre(p) && p.matches >= 6 && (p.prob || 0) >= 85).sort((a, b) => b.avg - a.avg).slice(0, 6);
+  return item(idDia("arthoy", dd), "Hoy " + (dia ? dia + " " : "") + dd + ": " + ms.length + (ms.length === 1 ? " partido" : " partidos") + " de LaLiga", "Partidos, bajas y los jugadores a seguir hoy.", [
+    { titulo: "Partidos de hoy", nota: "", filas: partidos },
+    { titulo: "Bajas de hoy", nota: "No juegan: lesionados y sancionados con media de 4 o más.", filas: bajas.map((p) => fila(p, p.est === "sancionado" ? "Sancionado" : "Baja", "no juega hoy")) },
+    { titulo: "Dudas", nota: "Su estado dice duda: pueden no jugar.", filas: dudas.map((p) => fila(p, "Duda", "estado")) },
+    { titulo: "Apercibidos que juegan hoy", nota: "Una amarilla más y se pierden el siguiente partido.", filas: aperc.map((p) => fila(p, "A una", "amarilla de la sanción")) },
+    { titulo: "Los mejores que juegan hoy", nota: "Mejor media entre los que tienen 85 % o más de probabilidad de jugar.", filas: mejores.map((p) => fila(p, dec(p.avg), "de media", p.prob + " % de jugar")) },
+  ], mejores.map((p) => p.name));
+}
+
+// Lo mejor del día: jugadores de los equipos que jugaron ese día con los puntos que Futmondo ya ha publicado.
+// Devuelve null si ese día no hay partidos terminados, undefined si aún faltan puntos (se reintenta).
+export function loMejorDelDia(ps, pts, jr, dd) {
+  const ms = partidosDelDia(jr, dd);
+  if (!ms.length || !ms.every(finalizado) || !pts) return null;
+  const clubs = new Set(); ms.forEach((m) => { clubs.add(clubK(m.home)); clubs.add(clubK(m.away)); });
+  const v = (p) => Number(pts[p.id]);
+  const jug = ps.filter((p) => clubs.has(clubK(p.team)) && pts[p.id] != null && Number.isFinite(v(p)) && v(p) !== 0);
+  // ¿Futmondo ha publicado ya los puntos de todos los equipos de ese día? (si no, el dato sería de otro partido o estaría incompleto)
+  const conPuntos = new Set(jug.map((p) => clubK(p.team)));
+  if ([...clubs].some((c) => !conPuntos.has(c) || jug.filter((p) => clubK(p.team) === c).length < 8)) return undefined;
+  const dia = DIA_LARGO[ms[0].day] || "";
+  const sgn = (n) => (n < 0 ? "−" + Math.abs(n) : String(n));
+  const mejores = jug.slice().sort((a, b) => v(b) - v(a) || b.value - a.value).slice(0, 5);
+  const baratos = jug.filter((p) => p.value <= 5e6 && !mejores.includes(p)).sort((a, b) => v(b) - v(a)).slice(0, 4);
+  const decep = jug.filter((p) => p.value >= 15e6 && v(p) <= 2).sort((a, b) => v(a) - v(b) || b.value - a.value).slice(0, 5);
+  return item(idDia("artdiares", dd), "Lo mejor del " + (dia ? dia + " " : "") + dd + ": los que más puntuaron", "Los mejores, los chollos y las decepciones del día con los puntos de Futmondo.", [
+    { titulo: "Los mejores del día", nota: "", filas: mejores.map((p) => fila(p, sgn(v(p)), "puntos")) },
+    { titulo: "Lo mejor por menos de 5 M", nota: "", filas: baratos.map((p) => fila(p, sgn(v(p)), "puntos")) },
+    { titulo: "Decepciones", nota: "Valen 15 M o más y jugaron, pero hicieron 2 puntos o menos.", filas: decep.map((p) => fila(p, sgn(v(p)), "puntos")) },
+  ], mejores.map((p) => p.name));
+}

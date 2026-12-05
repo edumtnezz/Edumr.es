@@ -76,8 +76,8 @@
     var v = VERED[item.veredicto] ? item.veredicto : "duda";
     var d = nodo("div", "eth eth-st2 eth-v-" + v);
     if (o.color) d.style.setProperty("--club", o.color);
-    // Escudo en vector (football-data, nítido a cualquier tamaño) para los 20 clubes; si no, el de 256 px de Futmondo
-    var FD = {"deportivo-alaves":263,"athletic-de-bilbao":77,"atletico-de-madrid":78,"barcelona":81,"betis":90,"celta-de-vigo":558,"deportivo-de-la-coruna":560,"elche":285,"espanyol":80,"getafe":82,"levante":88,"malaga":84,"osasuna":79,"racing-santander":5335,"rayo-vallecano":87,"real-madrid":86,"real-sociedad":92,"sevilla":559,"valencia":95,"villarreal":94};
+    // Escudo en vector (football-data, nítido) salvo Málaga (su SVG trae fondo blanco), Deportivo y Racing (sin SVG): esos usan el PNG de 256 px; si no, el de 256 px de Futmondo
+    var FD = {"deportivo-alaves":263,"athletic-de-bilbao":77,"atletico-de-madrid":78,"barcelona":81,"betis":90,"celta-de-vigo":558,"elche":285,"espanyol":80,"getafe":82,"levante":88,"osasuna":79,"rayo-vallecano":87,"real-madrid":86,"real-sociedad":92,"sevilla":559,"valencia":95,"villarreal":94};
     var slug = o.crest ? (String(o.crest).match(/\/teams\/\d+\/([^/]+)\.png/) || [])[1] : "";
     var crestHi = o.crest ? (FD[slug] ? "https://crests.football-data.org/" + FD[slug] + ".svg" : String(o.crest).replace(/\/teams\/64\//, "/teams/256/")) : "";
     // Fondo: palabra gigante del estado en contorno y el escudo en marca de agua (256 px, nítido)
@@ -110,6 +110,8 @@
     if (/^artconv/.test(a) || /^convocatoria d/i.test(String(item && item.title || ""))) return "conv";
     if (a === "artchollo" || /^chollo del d/i.test(String(item && item.title || ""))) return "chollo";
     if (/^artonce/.test(a) || /onces recomendados/i.test(String(item && item.title || ""))) return "once";
+    if (/^arthoy/.test(a)) return "previa"; // «Hoy juegan»: de momento con la portada de «Antes de la jornada»
+    if (/^artdiares/.test(a)) return "resumen"; // «Lo mejor del día»: de momento con la portada del resumen
     if (/^art(vender|fichar|claus|paron|vuelven|previa|suplente|rachas|resumen)/.test(a)) return a.slice(3).replace(/\d+$/, "");
     var t = String(item && item.title || "").toLowerCase();
     return /subidas y bajadas/.test(t) ? "merc" : /vender/.test(t) ? "vender" : /fichar/.test(t) ? "fichar" : /clausul/.test(t) ? "claus" : /par[oó]n/.test(t) ? "paron" : "fichar";

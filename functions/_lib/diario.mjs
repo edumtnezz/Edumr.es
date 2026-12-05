@@ -81,6 +81,32 @@ export function lideres(goles, amarillas) {
   return out;
 }
 
+// Líderes con football-data (desde 05/12/2026): FotMob bloquea las lecturas automáticas (401) y no se esquiva.
+// goles = respuesta de /competitions/PD/scorers (goles, penaltis marcados); apercibidos = jugadores que nuestro registro marca como
+// «apercibido» (a una amarilla de la sanción), ya con nombre, club y logo. football-data NO da amarillas por jugador: sin recuento, sin inventar.
+export function lideresFD(scorers, apercibidos) {
+  const L = (Array.isArray(scorers) ? scorers : []).filter((x) => x && x.player && x.player.name && Number.isFinite(Number(x.goals)));
+  const fila = (x, v) => ({ id: x.player.id, n: x.player.name, team: nombreClub(x.team), tid: x.team && x.team.id, logo: (x.team && x.team.crest) || "", v, pen: Number(x.penalties) || 0 });
+  const G = L.slice().sort((a, b) => Number(b.goals) - Number(a.goals));
+  return {
+    goles: G.slice(0, 5).map((x) => fila(x, Number(x.goals))),
+    penaltis: G.filter((x) => Number(x.penalties) > 0).sort((a, b) => Number(b.penalties) - Number(a.penalties)).slice(0, 3).map((x) => fila(x, Number(x.penalties))),
+    amarillas: (apercibidos || []).slice(0, 60).map((a) => ({ id: a.id, n: a.n, team: a.team, logo: a.logo || "", v: "Apercibido", ap: 1 })),
+    tarjetas: [],
+  };
+}
+export function nombreClub(t) {
+  const n = String((t && (t.shortName || t.name)) || "");
+  return n === "Santander" ? "Racing de Santander" : n;
+}
+// Mismo formato que rachasDe pero con los partidos terminados de football-data (/matches?status=FINISHED)
+export function rachasFD(matches) {
+  const all = (Array.isArray(matches) ? matches : []).filter((m) => m && m.status === "FINISHED" && m.utcDate && m.homeTeam && m.awayTeam && m.score && m.score.fullTime
+    && Number.isFinite(Number(m.score.fullTime.home)) && Number.isFinite(Number(m.score.fullTime.away)))
+    .map((m) => ({ status: { finished: true, cancelled: false, utcTime: m.utcDate, scoreStr: m.score.fullTime.home + " - " + m.score.fullTime.away }, home: { id: m.homeTeam.id, name: nombreClub(m.homeTeam) }, away: { id: m.awayTeam.id, name: nombreClub(m.awayTeam) } }));
+  return rachasDe(all);
+}
+
 // Rachas de equipos con TODOS los resultados de la temporada (FotMob, fixtures.allMatches): victorias seguidas y partidos seguidos sin perder,
 // contados desde el último partido hacia atrás. Devuelve [{ tid, team, w, u, pj, at }] (at = fecha del último partido).
 export function rachasDe(allMatches) {

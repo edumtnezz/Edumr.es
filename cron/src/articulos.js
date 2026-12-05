@@ -1,7 +1,7 @@
 // Artículos propios por jornada: a vender, rachas, a fichar, riesgo de suplente, antes de la jornada, vuelven, clausulazos, parón y resumen.
 // Una edición por jornada y tipo, repartidas por la semana (ver PLAN). La edición nueva sustituye a la anterior del mismo tipo.
 // Las reglas y los datos están en functions/_lib/articulos.mjs. Sin jugadores que cumplan, ese artículo no se publica.
-import { aVender, aFichar, clausulazos, paron, inicioJornada, esParon, subidasEntre, inicioParon, subidasBajadas, chollo, puntosPartido, vuelven, previa, riesgoSuplente, rachas, resumenJornada } from "../../functions/_lib/articulos.mjs";
+import { aVender, aFichar, clausulazos, paron, inicioJornada, esParon, subidasEntre, inicioParon, subidasBajadas, chollo, puntosPartido, vuelven, previa, riesgoSuplente, rachas, resumenJornada, hoyJuegan, loMejorDelDia, partidosDelDia } from "../../functions/_lib/articulos.mjs";
 import { emparejar } from "../../functions/_lib/estados.mjs";
 import { oncesArticulo, cambiosOnce } from "../../functions/_lib/onces.mjs";
 
@@ -28,7 +28,7 @@ export const PLAN = [
   { t: "artparon", h: 999, hora: 19, antes: true, paron: true },
 ];
 const SEMANALES = new Set(PLAN.map((x) => x.t).concat(["artresumen"]));
-const AVISO = { artvender: "🔻 A VENDER", artfichar: "✅ A FICHAR", artclaus: "💰 CLAUSULAZOS", artparon: "⏸️ PARÓN", artvuelven: "🔙 VUELVEN", artprevia: "⏰ ANTES DE LA JORNADA", artsuplente: "🔄 RIESGO DE SUPLENTE", artrachas: "🔥 RACHAS", artresumen: "🏆 RESUMEN DE LA JORNADA" };
+const AVISO = { arthoy: "📅 HOY JUEGAN", artdiares: "📊 LO MEJOR DEL DÍA", artvender: "🔻 A VENDER", artfichar: "✅ A FICHAR", artclaus: "💰 CLAUSULAZOS", artparon: "⏸️ PARÓN", artvuelven: "🔙 VUELVEN", artprevia: "⏰ ANTES DE LA JORNADA", artsuplente: "🔄 RIESGO DE SUPLENTE", artrachas: "🔥 RACHAS", artresumen: "🏆 RESUMEN DE LA JORNADA" };
 const diaDe = (t) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date(t));
 
 // Qué toca ahora (función pura, probada en tests/articulos-plan.test.mjs). own = artículos publicados; hechos = st.done.
@@ -53,6 +53,27 @@ export function tocaAhora({ now, dia, hora, ini, jn, own, hechos, paron, resumen
   return null;
 }
 
+// Artículos de días de partido (05/12/2026): «Hoy juegan» (desde las 10:00 del día con partidos) y «Lo mejor del día» (cuando todos los
+// partidos de ese día han terminado hace 4 h o más, de hoy o de ayer). Una edición por día; no cuentan para el tope de los semanales.
+export const DIARIOS = new Set(["arthoy", "artdiares"]);
+export const ddDe = (t) => new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "numeric", month: "numeric" }).format(new Date(t));
+export function tocaDiario({ now, hora, jr, hechos }) {
+  if (hora < 9 || hora >= 23) return null;
+  const hoy = ddDe(now), ayer = ddDe(now - 86400000);
+  for (const dd of [ayer, hoy]) {
+    if (hechos["artdiares" + dd]) continue;
+    const ms = partidosDelDia(jr, dd);
+    if (!ms.length || !ms.every((m) => m.live && m.live.state === "final")) continue;
+    const ult = ms.reduce((a, m) => Math.max(a, inicioJornada([m], now) || 0), 0);
+    if (ult && now - ult >= 4 * 3600000) return { t: "artdiares", dd };
+  }
+  if (hora >= 10 && !hechos["arthoy" + hoy]) {
+    const ms = partidosDelDia(jr, hoy);
+    if (ms.length && !ms.every((m) => m.live && m.live.state === "final")) return { t: "arthoy", dd: hoy };
+  }
+  return null;
+}
+
 export async function publicarArticulos(env, f = fetch, now = Date.now()) {
   if (!env || !env.PORRA) return { skipped: "sin kv" };
   if (new Date(now).getUTCMinutes() % 10 !== 7) return { skipped: "no toca" };
@@ -69,6 +90,7 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
   const ini = inicioJornada(jr.matches, now);
   let own = (await env.PORRA.get(OWN_KEY, "json")) || [];
   let tipos;
+  let diario = null; // { t, dd } si toca un artículo de día de partido
   let jRes = null;
   if (rehacer) {
     tipos = PLAN.map((x) => x.t).filter((t) => own.some((x) => x.id === t + jn));
@@ -92,8 +114,11 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
       }
     }
     const t = tocaAhora({ now, dia, hora, ini, jn, own, hechos: st.done, paron: esParon(ini, now), resumenListo: listo });
-    if (!t) return { esperando: true };
-    tipos = [t];
+    if (!t) {
+      diario = tocaDiario({ now, hora, jr, hechos: st.done });
+      if (!diario) return { esperando: true };
+      tipos = [diario.t];
+    } else tipos = [t];
   }
   const [mk, es] = await Promise.all([get("mercado"), get("estados")]);
   const ps = mk && Array.isArray(mk.players) ? mk.players : [];
@@ -119,10 +144,12 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
     },
     artrachas: async () => { const li = await get("lideres"); return li && Array.isArray(li.rachas) ? rachas(ps, li.rachas, jn) : undefined; },
     artresumen: async () => { const pj = await get("puntos-jornada?jornada=" + (jn - 1)); return pj && pj.pts ? resumenJornada(ps, pj.pts, jn - 1) : undefined; },
+    arthoy: async () => hoyJuegan(ps, jr, diario.dd),
+    artdiares: async () => { const pj = await get("puntos-jornada?jornada=" + jn); return pj && pj.pts ? loMejorDelDia(ps, pj.pts, jr, diario.dd) : undefined; },
   };
   const nuevas = [];
   for (const t of tipos) {
-    const clave = t === "artresumen" ? t + (jn - 1) : t + jn;
+    const clave = DIARIOS.has(t) ? t + diario.dd : t === "artresumen" ? t + (jn - 1) : t + jn;
     let a;
     try { a = await hechos[t](); } catch (e) { a = undefined; }
     // undefined = la fuente no respondió: se reintenta en las siguientes pasadas (hasta 6). null = con datos, pero nadie cumple: se da por hecho.
@@ -130,7 +157,8 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
     st.done[clave] = now;
     if (!a) continue;
     const prev = own.find((x) => x.art === t);
-    own = own.filter((x) => x.art !== t); // una sola edición viva de cada tipo
+    // Una sola edición viva de cada tipo; los diarios conservan los de los últimos 3 días (cada día tiene su artículo)
+    own = DIARIOS.has(t) ? own.filter((x) => x.id !== a.id && !(x.art === t && now - (x.publishedAt || 0) > 3 * 86400000)) : own.filter((x) => x.art !== t);
     const pa = rehacer && prev && prev.publishedAt ? prev.publishedAt : now; // al rehacer por formato se conserva su hora original
     const it = { id: a.id, title: a.title, lead: a.lead, body: a.body, status: "published", createdAt: pa, publishedAt: pa, thumb: "", club: "", players: a.players, tipo: "articulo", auto: "articulo", art: t, f: 1, fp: (a.body.match(/^@ (\S+) \|/m) || [])[1] || "" };
     own.unshift(it); nuevas.push(it);

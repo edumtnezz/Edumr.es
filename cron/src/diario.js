@@ -18,7 +18,9 @@ export async function apuntarDiario(env, f = fetch, now = Date.now()) {
   const prev = (await env.PORRA.get(K_FOTO, "json")) || {};
   const nuevos = [];
   if (tabla && prev.tabla) nuevos.push(...eventosTabla(prev.tabla, tabla));
-  if (goles && prev.goles) nuevos.push(...eventosGoles(prev.goles, goles));
+  // Solo se comparan fotos de la MISMA fuente (FotMob → football-data cambió los ids: saldrían goleadores «nuevos» falsos)
+  const golesSrc = (ld && ld.src) || "";
+  if (goles && prev.goles && prev.golesSrc === golesSrc) nuevos.push(...eventosGoles(prev.goles, goles));
   // Rachas de equipos: evento cuando un equipo juega y alarga la suya (la primera vez salen las que ya están vivas, con su fecha real)
   const rachas = ld && Array.isArray(ld.rachas) && ld.rachas.length >= 18 ? ld.rachas : null;
   if (rachas) nuevos.push(...eventosRachas(prev.rachas || null, rachas).filter((e) => now - e.at < 14 * 86400000));
@@ -47,8 +49,8 @@ export async function apuntarDiario(env, f = fetch, now = Date.now()) {
     try { if (await cholloSinArticulo(env, chollo.ids[0], now)) { const [mka, difa] = await Promise.all([get("mercado"), get("dificultad")]); if (mka && Array.isArray(mka.players) && mka.players.length >= 300 && difa && difa.equipos && difa.equipos.length) await publicarChollo(env, mka.players, chollo.ids[0], now, difa); } } catch (e) {}
   }
   // Si una fuente falla en esta pasada, se conserva su foto anterior (no se pierde la comparación).
-  const foto = { at: now, tabla: tabla || prev.tabla || null, goles: goles || prev.goles || null, rachas: fotoR, chollo };
-  if (JSON.stringify([prev.tabla, prev.goles, prev.rachas, prev.chollo]) !== JSON.stringify([foto.tabla, foto.goles, foto.rachas, foto.chollo])) await env.PORRA.put(K_FOTO, JSON.stringify(foto));
+  const foto = { at: now, tabla: tabla || prev.tabla || null, goles: goles || prev.goles || null, golesSrc: goles ? golesSrc : (prev.golesSrc || ""), rachas: fotoR, chollo };
+  if (JSON.stringify([prev.tabla, prev.goles, prev.golesSrc, prev.rachas, prev.chollo]) !== JSON.stringify([foto.tabla, foto.goles, foto.golesSrc, foto.rachas, foto.chollo])) await env.PORRA.put(K_FOTO, JSON.stringify(foto));
   if (nuevos.length) {
     const ev = ((await env.PORRA.get(K_EV, "json")) || []).filter((e) => e && now - e.at < 15 * 86400000);
     await env.PORRA.put(K_EV, JSON.stringify(ev.concat(nuevos.map((e) => Object.assign({}, e, { at: e.at || now }))).slice(-120)));
