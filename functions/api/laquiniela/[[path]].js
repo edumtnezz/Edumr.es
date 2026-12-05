@@ -2015,6 +2015,16 @@ async function playerFicha(env, id, fast, raw) {
       ...(raw ? { dta, po } : {}),
     };
   }).slice(0, 60);
+  // Partido ADELANTADO ya jugado (Futmondo lo numera con decimales, p. ej. 1.5): se busca de qué jornada era (J23) para enseñarlo aparte.
+  try {
+    if (matches.some((x) => x.r % 1 !== 0)) {
+      const pas = ((await getAplazados(env)) || {}).pasados || [];
+      matches.filter((x) => x.r % 1 !== 0).forEach((x) => {
+        const f = pas.find((y) => teamKey(y.home) === teamKey(x.home) && teamKey(y.away) === teamKey(x.away) && Math.abs(Date.parse(y.utcDate) - Date.parse(x.date)) < 36 * 3600 * 1000);
+        if (f) x.adel = f.matchday;
+      });
+    }
+  } catch (e) {}
   const todayVal = Number(pl.value) || 0;
   let temporadas = [];
   try {
@@ -4200,7 +4210,7 @@ async function fetchCalendario(env) {
 // Partidos aplazados: de una jornada ANTERIOR a la actual que aún no se han jugado o se juegan/han jugado hace poco
 // (p. ej. Levante–Athletic de la J6). Todo sale de football-data; nada se inventa.
 async function getAplazados(env) {
-  const kv = env.PORRA, key = "aplaz:v5";
+  const kv = env.PORRA, key = "aplaz:v6";
   const c = (await edgeGet(key)) || (await kv.get(key, "json"));
   if (c && c.at && Date.now() - c.at < 5 * 60 * 1000) return c.data;
   let data = null;
@@ -4221,8 +4231,13 @@ async function getAplazados(env) {
     const wdF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "short" });
     const dtF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit" });
     const tF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false });
-    const items = [], adelantados = [];
+    const items = [], adelantados = [], pasados = [];
     all.forEach((m) => {
+      // Adelantados YA JUGADOS (sin límite de tiempo): la ficha del jugador necesita saber de qué jornada era (Futmondo los numera "1.5").
+      if (m.status === "FINISHED" && m.matchday && m.utcDate && (Date.parse(m.utcDate) || 0) < (med[m.matchday] || Infinity) - 7 * DAY) {
+        const np = (x) => { const n = (x && (x.shortName || x.name)) || ""; return n === "Santander" ? "Racing de Santander" : n; };
+        pasados.push({ matchday: m.matchday, utcDate: m.utcDate, home: np(m.homeTeam), away: np(m.awayTeam) });
+      }
       // Partido ADELANTADO (30/11/2026: Real Sociedad–Real Madrid y Barça–Atleti de la J23, el 2/12): de una jornada
       // POSTERIOR que se juega semanas antes que el resto de su jornada. Va aparte (campo "adelantados"), nunca en "items".
       if (cur && m.matchday > cur) {
@@ -4263,7 +4278,7 @@ async function getAplazados(env) {
     });
     items.sort((a, b) => Date.parse(a.utcDate) - Date.parse(b.utcDate));
     adelantados.sort((a, b) => Date.parse(a.utcDate) - Date.parse(b.utcDate));
-    data = { current: cur, items, adelantados };
+    data = { current: cur, items, adelantados, pasados };
   } catch (e) {
     return c && c.data ? c.data : { current: 0, items: [], error: String(e) };
   }

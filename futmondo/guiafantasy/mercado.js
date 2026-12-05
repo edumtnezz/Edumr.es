@@ -5573,11 +5573,15 @@
         if (i < fit.length) valByR[m.r] = Math.round(fit[fit.length - 1 - i]);
       });
       ms.forEach((m) => { rivals[m.r] = m; });
-      const topJ = j0 || Math.max.apply(null, ms.map((x) => x.r).concat([0]));
+      const topJ = j0 || Math.max.apply(null, ms.filter((x) => x.r % 1 === 0).map((x) => x.r).concat([0]));
       const pendingHist = []; let hasCalc = false; const notaRows = [];
-      for (let j = topJ; j >= 1; j--) {
+      // Partidos ADELANTADOS ya jugados (J23 el 2/12: Futmondo los numera 1.5): van aparte, arriba, con la etiqueta «Adelantado» y sus puntos.
+      const adelKeys = ms.filter((x) => x.r % 1 !== 0 || x.r > topJ).map((x) => x.r).sort((a, b) => b - a);
+      const keys = adelKeys.concat(Array.from({ length: topJ }, (_, i) => topJ - i));
+      for (const j of keys) {
         const row = el("div", "fm-row");
-        row.appendChild(el("span", "fm-j", "J" + j));
+        const adelM = (j % 1 !== 0 || j > topJ) ? rivals[j] : null;
+        row.appendChild(el("span", "fm-j", adelM ? (adelM.adel ? "J" + adelM.adel : "Adel.") : "J" + j));
         const m = rivals[j];
         const body = el("div", "fm-body");
         row.appendChild(body);
@@ -5590,6 +5594,7 @@
           if (rlogo) { const ci = el("img", "fm-rcrest"); ci.src = rlogo.logo; ci.alt = ""; ci.loading = "lazy"; rl.appendChild(clubLink(ci, rival)); }
           rl.appendChild(clubLink(el("span", "fm-rname", rival), rival));
           const vc = el("span", "fm-venue " + (casa ? "h" : "a")); vc.appendChild(haIcon(casa)); vc.appendChild(document.createTextNode(casa ? "Casa" : "Fuera")); rl.appendChild(vc);
+          if (adelM) rl.appendChild(el("span", "fm-adel", "Adelantado"));
           body.appendChild(rl);
           const chips = el("div", "fm-chips");
           const mn = Number(m.mins) || 0;

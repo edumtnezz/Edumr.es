@@ -4228,3 +4228,4 @@ html[data-theme="dark"] .art-pt-hi b { color: #4ade80; } html[data-theme="dark"]
 .once-c-pts b { color: #15803d; }
 [data-theme="dark"] .once-c-pts b { color: #4ade80; }
 .once-c small { white-space: nowrap; }
+.fm-adel { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; background: rgba(245,158,11,.18); color: #b45309; }
