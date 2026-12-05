@@ -603,7 +603,7 @@ export async function avisar(env, deps) {
 
 // ---------- Aviso: Futmondo ya ha publicado los puntos de un partido ----------
 // El servidor (recordMatchPoints) devuelve los partidos que acaba de guardar; el cron los mete en una cola
-// y aquí se mandan. De 00:00 a 08:00 no suena nada: se quedan en la cola y salen a las 08:00.
+// y aquí se mandan. De 00:00 a 08:00 también salen, en el momento, pero en silencio (sin sonido), como el aviso del mercado (Edu, 05/12/2026).
 const PTS_Q_KEY = "tg:puntos-cola:v1";
 const PTS_SENT_KEY = "tg:puntos-enviados:v1"; // partidos YA avisados: un partido se avisa una sola vez, pase lo que pase con la cola
 const ptsClave = (it) => Number(it.j) + "|" + String(it.home) + "|" + String(it.away);
@@ -638,7 +638,7 @@ export async function avisarPuntos(env, deps) {
   const f = (deps && deps.fetch) || fetch;
   const now = (deps && deps.now) || Date.now();
   if (!env || !env.TELEGRAM_BOT_TOKEN || !env.PORRA) return { skipped: "sin token" };
-  if (madridHour(now) >= QUIET_FROM && madridHour(now) < QUIET_TO) return { skipped: "noche" };
+  const noche = madridHour(now) >= QUIET_FROM && madridHour(now) < QUIET_TO; // de noche se manda igual, pero en silencio
   let q = [];
   try { q = (await env.PORRA.get(PTS_Q_KEY, "json")) || []; } catch (e) { return { skipped: "sin cola" }; }
   if (!Array.isArray(q) || !q.length) return { sent: 0 };
@@ -657,7 +657,7 @@ export async function avisarPuntos(env, deps) {
     if (!Array.isArray(reg)) reg = [];
     if (reg.indexOf(k) >= 0) continue; // ya avisado: se descarta de la cola
     try { await env.PORRA.put(PTS_SENT_KEY, JSON.stringify(reg.concat(k).slice(-80))); } catch (e) { rest.push(it); continue; }
-    const ok = await send(env, f, chat, textoPuntos(it), { previewUrl: "https://edumr.es/img/aviso-puntos.jpg?v=1" });
+    const ok = await send(env, f, chat, textoPuntos(it), { previewUrl: "https://edumr.es/img/aviso-puntos.jpg?v=1", silent: noche });
     if (ok) sent++;
     else {
       rest.push(it);

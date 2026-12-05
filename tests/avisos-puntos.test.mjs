@@ -36,11 +36,12 @@ test("un partido ya avisado no se vuelve a avisar aunque vuelva a entrar en la c
   assert.equal(log.length, 1);
 });
 
-test("a medianoche en punto también rige el silencio", async () => {
+test("a medianoche en punto el aviso sale en silencio", async () => {
   const e = env(), log = [];
   await colaPuntos(e, [item]);
-  assert.equal((await avisarPuntos(e, { fetch: fakeFetch(log), now: Date.parse("2026-11-20T23:25:00Z") })).skipped, "noche");
-  assert.equal(log.length, 0);
+  assert.equal((await avisarPuntos(e, { fetch: fakeFetch(log), now: Date.parse("2026-11-20T23:25:00Z") })).sent, 1);
+  assert.equal(log.length, 1);
+  assert.equal(log[0].disable_notification, true);
 });
 
 test("de día se manda una vez y la cola queda vacía", async () => {
@@ -54,12 +55,16 @@ test("de día se manda una vez y la cola queda vacía", async () => {
   assert.equal(log.length, 1);
 });
 
-test("de noche (00:00-08:00) no suena y se queda en la cola", async () => {
+test("de noche (00:00-08:00) se manda en el momento pero sin sonido; de día suena", async () => {
   const e = env(), log = [];
   await colaPuntos(e, [item]);
-  assert.equal((await avisarPuntos(e, { fetch: fakeFetch(log), now: NOCHE })).skipped, "noche");
-  assert.equal(log.length, 0);
-  assert.equal((await avisarPuntos(e, { fetch: fakeFetch(log), now: DIA })).sent, 1);
+  assert.equal((await avisarPuntos(e, { fetch: fakeFetch(log), now: NOCHE })).sent, 1);
+  assert.equal(log.length, 1);
+  assert.equal(log[0].disable_notification, true);
+  const e2 = env(), log2 = [];
+  await colaPuntos(e2, [item]);
+  await avisarPuntos(e2, { fetch: fakeFetch(log2), now: DIA });
+  assert.equal(log2[0].disable_notification, undefined);
 });
 
 test("si Telegram falla, el aviso no se pierde", async () => {
