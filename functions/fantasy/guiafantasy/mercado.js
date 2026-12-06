@@ -6,7 +6,7 @@ export async function onRequest(context) {
   const { env } = context;
   const url = new URL(context.request.url);
   let base;
-  try { base = await env.ASSETS.fetch(new URL("/fantasy/guiafantasy/", url)); } catch (e) { return context.next(); }
+  try { base = await env.ASSETS.fetch(new URL("/fantasy/", url)); } catch (e) { return context.next(); }
   try {
     const tags = '<meta property="og:site_name" content="Guía Fantasy · Futmondo EduMR"><meta property="og:title" content="Subidas y bajadas">' +
       '<meta property="og:description" content="Las mayores subidas y bajadas de valor de Futmondo Social.">' +

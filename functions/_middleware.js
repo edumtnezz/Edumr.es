@@ -2,7 +2,7 @@ import { onRequestGet as apiGet } from "./api/laquiniela/[[path]].js";
 
 // Inicio de Guía Fantasy: la página sale ya con los partidos recién leídos dentro (window.__ini),
 // para que al abrirla no se vea nunca un marcador viejo ni haya que esperar a otra petición.
-const INICIO = /^\/fantasy\/guiafantasy\/(index\.html|inicio\/?)?$/;
+const INICIO = /^\/fantasy\/(index\.html)?$/;
 function apiJson(context, route, ms) {
   const u = new URL("/api/laquiniela/" + route, context.request.url);
   const path = u.pathname.replace("/api/laquiniela/", "").split("/");

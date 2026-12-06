@@ -11,8 +11,8 @@ const paginas = [
   { ruta: "/jasstrack/", debe: ["Descargar e instalar", "jasstrack.apk"] },
   { ruta: "/trackeredu/", debe: ["TrackerEdu", "Bot de alertas Telegram para Vinted y Wallapop"] },
   { ruta: "/edudownloader/", debe: ["EduDownloader", "Descarga listas de reproducción"] },
-  { ruta: "/fantasy/", debe: ["Futmondo"] },
-  { ruta: "/fantasy/guiafantasy/", debe: ["Guía Fantasy", "teams.js"] },
+  { ruta: "/fantasy/", debe: ["Guía Fantasy", "teams.js", "inicio.js"] },
+  { ruta: "/fantasy/guiafantasy/inicio", debe: ["Guía Fantasy", "teams.js"] }, // redirige a /fantasy/
   { ruta: "/fantasy/quiniela/", debe: ["Quiniela"] },
   { ruta: "/fantasy/porra/", debe: ["Porra"] },
   { ruta: "/fantasy/lapuja/", debe: ["Puja"] },

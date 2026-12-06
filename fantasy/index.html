@@ -1,71 +1,326 @@
 <!DOCTYPE html>
-<html lang="es" class="auth-loading">
+<html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Futmondo</title>
-  <meta name="description" content="Los juegos de LaLiga entre compañeros: La Quiniela, La Porra y La Puja.">
+  <title>Guía Fantasy · Futmondo EduMR</title>
+  <meta name="description" content="Valores, subidas y bajadas y estado de los jugadores de tu liga de Futmondo Social.">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#07090e">
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
-  <link rel="shortcut icon" href="/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="theme.js?v=65"></script>
-  <link rel="stylesheet" href="futmondo.css?v=139">
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&family=Fira+Sans+Condensed:wght@400;600;700;900&family=Poppins:wght@400;600;700;900&display=swap" rel="stylesheet">
+  <script src="/fantasy/theme.js?v=65"></script>
+  <script src="/fantasy/swr.js?v=4"></script>
+  <link rel="stylesheet" href="/fantasy/quiniela/quiniela.css?v=151">
+  <link rel="stylesheet" href="/fantasy/edumr.css?v=90">
+  <link rel="stylesheet" href="/fantasy/guiafantasy/mercado.css?v=340">
+  <link rel="stylesheet" href="/fantasy/guiafantasy/jugador.css?v=29">
+  <link rel="stylesheet" href="/fantasy/guiafantasy/partido.css?v=43">
+  <link rel="stylesheet" href="/fantasy/alineacion.css?v=32">
+  <link rel="stylesheet" href="/fantasy/guiafantasy/inicio.css?v=1">
+  <link rel="stylesheet" href="/fantasy/h2h.css?v=1">
 </head>
-<body class="hub-page">
-  <div class="hub-top">
-    <div class="hub-top-inner">
-      <a class="hub-home" href="/">Inicio web</a>
-      <div class="hub-top-right">
-        <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Modo claro / oscuro"><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
-        <div class="user-wrap" id="userBox" hidden></div>
+<body class="page-simple cx-page gf-page">
+  <header class="appbar cx-header">
+    <div class="cx-top">
+      <div class="cx-top-inner">
+        <a class="cx-logo" href="/fantasy/" title="Inicio"><svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-label="EduMR"><rect width="32" height="32" rx="9" fill="#fff"/><rect x="5" y="5" width="22" height="22" rx="7" fill="#16a34a"/><path d="M11 11.5H21M11 16H18M11 20.5H21" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg></a>
+        <nav class="cx-nav">
+          <a href="/fantasy/lapuja/">La Puja<span class="cx-nav-caret">▾</span></a>
+          <a href="/fantasy/quiniela/">La Quiniela<span class="cx-nav-caret">▾</span></a>
+          <a href="/fantasy/porra/">La Porra<span class="cx-nav-caret">▾</span></a>
+          <a class="active" href="/fantasy/">Guía Fantasy<span class="cx-nav-caret">▾</span></a>
+        </nav>
+        <div class="cx-tools">
+          <a class="cx-inicio" href="/">Inicio web</a>
+          <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Modo claro / oscuro"><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+          <div class="user-wrap" id="userBox" hidden></div>
+        </div>
       </div>
+    </div>
+    <div class="cx-sub">
+      <div class="cx-sub-inner">
+        <nav class="tabs" id="tabsNav">
+          <button class="tab" data-tab="inicio"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></svg>Inicio</button>
+          <button class="tab" data-tab="noticias"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="7" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="14" y2="13"/></svg>Noticias</button>
+          <button class="tab" data-tab="plantillas"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.2c2.4.2 4 2.2 4 4.8"/></svg>Mercado</button>
+        </nav>
+        <div class="cx-more-wrap">
+          <button class="cx-more-btn" id="cxMoreBtn" type="button" aria-haspopup="true" aria-expanded="false">
+            <span class="cx-more-ico">☰</span><span class="cx-more-label" id="cxMoreLabel">Más</span>
+          </button>
+          <div class="cx-more-menu hidden" id="cxMoreMenu">
+            <button class="cx-more-item tab" data-tab="actualizaciones"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Últimas actualizaciones</button>
+            <button class="cx-more-item tab" data-tab="clausulazos"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5 11.5 3.5H19a1.5 1.5 0 0 1 1.5 1.5v7.5l-8 8z"/><circle cx="15.5" cy="8.5" r="1.3"/></svg>Clausulazo Jugoso</button>
+            <button class="cx-more-item tab" data-tab="rentables"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg>Jugadores rentables</button>
+            <button class="cx-more-item tab" data-tab="calendario"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Calendario</button>
+            <button class="cx-more-item tab" data-tab="comparador"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20V11"/><path d="M12 20V4"/><path d="M18 20v-6"/></svg>Comparador</button>
+            <button class="cx-more-item tab" data-tab="analiza"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>Analiza tu equipo</button>
+            <a class="cx-more-item" href="/equipos"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 7.8 8 9 4.6-1.2 8-4.5 8-9V6z"/></svg>Equipos</a>
+            <a class="cx-more-item hidden" id="cxAdminLink" href="/fantasy/admin/"><svg class="tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Administración</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div id="cxChrome" class="hide-ticker"></div>
+  <div id="inicioTop">
+    <div class="tick" id="tick" aria-label="Últimas noticias"><div class="tick-tr" id="tickTr"></div></div>
+    <nav class="clubs" id="clubs" aria-label="Clubes"></nav>
+  </div>
+
+  <main class="quiniela-main">
+    <section class="tab-panel" id="tab-inicio">
+    <div class="wrap">
+  <a class="nx" id="next" href="#jornada" hidden></a>
+
+  <section class="card" id="jornada">
+    <div class="hd jh"><div class="jn"><button type="button" id="jPrev" aria-label="Jornada anterior">◀</button><h2 id="jTit">Jornada</h2><button type="button" id="jNext" aria-label="Jornada siguiente">▶</button></div><a href="/fantasy/guiafantasy/calendario">Calendario de dificultad</a></div>
+    <div class="gg" id="games"><p class="muted">Cargando partidos…</p></div>
+  </section>
+
+  <section class="card">
+    <div class="hd"><h2>Noticias</h2><a href="/fantasy/guiafantasy/noticias">Ver todas</a></div>
+    <div id="news"><p class="muted">Cargando noticias…</p></div>
+  </section>
+
+  <div class="duo">
+  <section class="card dk">
+    <div class="hd"><h2>Últimos cambios</h2><a href="/fantasy/guiafantasy/actualizaciones">Ver todos</a></div>
+    <div class="dk-b" id="cam"><p class="muted">Cargando…</p></div>
+  </section>
+  <section class="card dk">
+    <div class="hd"><h2>Suben y bajan hoy</h2><a id="mvAll" href="/fantasy/guiafantasy/mercado">Ver todos</a></div>
+    <div class="dk-b">
+      <div class="i-seg" id="mvTabs" role="tablist"><button class="on" data-k="up" type="button">Suben</button><button data-k="dn" type="button">Bajan</button></div>
+      <div id="mv"><p class="muted">Cargando…</p></div>
+    </div>
+  </section>
+  </div>
+
+  <section class="card" id="chol" hidden></section>
+  <section class="card">
+    <div class="hd"><h2>LaLiga</h2><button class="lnk" id="tblFull" type="button">Ver completa</button></div>
+    <div class="i-seg" id="ligaTabs" role="tablist">
+      <button class="on" data-k="goles" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8l3.5 2.5-1.3 4.1H9.8L8.5 10.5z"/></svg>Goles</button>
+      <button data-k="penaltis" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20V8h18v12"/><path d="M3 8h18"/><circle cx="12" cy="15" r="2"/></svg>Penaltis</button>
+      <button data-k="amarillas" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="4" width="10" height="16" rx="2" fill="currentColor" stroke="none"/></svg>Amarillas</button>
+      <button data-k="tabla" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Clasificación</button>
+    </div>
+    <div id="liga"><p class="muted">Cargando…</p></div>
+  </section>
+
+  <a class="same" href="/fantasy/guiafantasy/rentables">Jugadores rentables →</a>
+</div>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-mercado">
+      <section class="panel">
+        <div class="tab-h">
+          <h2>Mercado</h2>
+          <span class="tab-h-sub" id="mercadoUpdated"></span>
+        </div>
+        <div class="merc-search-hero">
+          <label class="msh-lab" for="mjSearch">🔎 Busca cualquier jugador</label>
+          <input id="mjSearch" class="market-search" type="text" placeholder="Escribe un nombre: Lamine, Mbappé, Fofana…" autocomplete="off">
+        </div>
+        <section class="mx-filters">
+          <div class="mx-row">
+            <span class="mx-lab">Posición</span>
+            <div class="mx-chips" id="mxRole">
+              <button type="button" class="mx-chip active" data-role="">Todas</button>
+              <button type="button" class="mx-chip r-por" data-role="portero">Porteros</button>
+              <button type="button" class="mx-chip r-def" data-role="defensa">Defensas</button>
+              <button type="button" class="mx-chip r-med" data-role="centrocampista">Medios</button>
+              <button type="button" class="mx-chip r-del" data-role="delantero">Delanteros</button>
+            </div>
+            <select id="mjRole" class="merc-select" hidden>
+              <option value="">Todas las posiciones</option>
+              <option value="portero">Porteros</option>
+              <option value="defensa">Defensas</option>
+              <option value="centrocampista">Centrocampistas</option>
+              <option value="delantero">Delanteros</option>
+            </select>
+          </div>
+          <div class="mx-row">
+            <span class="mx-lab">Ordenar</span>
+            <div class="merc-seg mx-chips" id="mercSeg">
+              <button class="merc-segbtn mx-chip" data-sort="all">Todos</button>
+              <button class="merc-segbtn mx-chip active" data-sort="up">Subidas</button>
+              <button class="merc-segbtn mx-chip" data-sort="down">Bajadas</button>
+              <button class="merc-segbtn mx-chip" data-sort="value">Valor</button>
+            </div>
+          </div>
+          <div class="mx-row">
+            <span class="mx-lab">Precio</span>
+            <div class="mx-chips" id="mxPrice">
+              <button type="button" class="mx-chip active" data-min="0" data-max="0">Cualquiera</button>
+              <button type="button" class="mx-chip" data-min="0" data-max="5000000">Hasta 5M</button>
+              <button type="button" class="mx-chip" data-min="5000000" data-max="20000000">5M – 20M</button>
+              <button type="button" class="mx-chip" data-min="20000000" data-max="0">Más de 20M</button>
+            </div>
+          </div>
+          <div class="mx-row mx-row-prob">
+            <span class="mx-lab">Prob. jugar <span class="mx-lab-src">FutbolFantasy</span></span>
+            <div class="mx-chips" id="mxProb">
+              <button type="button" class="mx-chip active" data-prob="">Todas</button>
+              <button type="button" class="mx-chip" data-prob="90">≥ 90 %</button>
+              <button type="button" class="mx-chip" data-prob="70">≥ 70 %</button>
+              <button type="button" class="mx-chip" data-prob="low">En duda</button>
+            </div>
+          </div>
+        </section>
+        <div id="marketGrid"></div>
+      </section>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-noticias">
+      <div class="tab-h"><h2>Noticias</h2></div>
+      <section class="panel">
+        <span id="newsUpdated" class="news-updated"></span>
+        <div id="newsAnuncios"><div class="cx-sk"></div></div>
+        <div id="noticiaView" class="hidden"></div>
+      </section>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-analiza">
+      <div class="tab-h"><h2>Analiza tu equipo</h2></div>
+      <section class="panel">
+        <div id="anOut"></div>
+        <div class="an-desc">
+          <b>¿Qué analiza la IA?</b>
+          <ul>
+            <li>🔎 <b>Quién juega</b> (probabilidad de ser titular).</li>
+            <li>📈 <b>Forma y puntos</b> de cada jugador.</li>
+            <li>🏠 <b>Casa o fuera</b> y el rival.</li>
+            <li>🧩 La <b>formación</b> y la <b>multiposición</b>.</li>
+            <li>🔁 Los <b>mejores cambios</b> según los horarios.</li>
+          </ul>
+        </div>
+        <details class="an-quote">
+          <summary>📘 Cómo puntúa tu liga</summary>
+          <blockquote>
+            <p><b>AS, Marca y SofaScore</b> pesan 50 % cada uno: aportan la mitad de los puntos de su tabla.</p>
+            <p><b>Suma:</b> 60+ min +1 · asistencia +1 · gol: portero 8, defensa 6, medio 4, delantero 3 · portería a cero +1 (solo portero y defensa).</p>
+            <p><b>Resta:</b> −1 por cada 2 goles encajados (portero y defensa) · propia −1 · penalti fallado −2 · doble amarilla −3 · roja −5.</p>
+            <p>Un delantero que juega de medio gana +1 por gol.</p>
+            <small>Fuente: ayuda oficial de Futmondo (modo Configurable).</small>
+          </blockquote>
+        </details>
+        <label class="an-drop" for="anFile">
+          <span class="an-drop-ico">📷</span>
+          <span class="an-drop-t">Sube una captura de tu equipo de Futmondo</span>
+          <span class="an-drop-s">PNG o JPG · toca aquí para elegir la imagen</span>
+        </label>
+        <input type="file" id="anFile" accept="image/*" class="an-file">
+        <img id="anPreview" class="an-preview hidden" alt="">
+        <button class="btn-primary big" id="anBtn">Analizar mi equipo</button>
+        <p class="muted small" id="anMsg"></p>
+      </section>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-clausulazos">
+      <div class="tab-h">
+        <h2>Clausulazos</h2>
+        <span class="tab-h-sub" id="clausUpdated">Cada 30 min</span>
+      </div>
+      <section class="panel">
+        <p class="claus-hero-sub">Jugadores de otros que merece la pena robar pagando su cláusula.</p>
+        <div class="claus-filters">
+          <div class="claus-frow" id="clausPos">
+            <button type="button" class="claus-chip active" data-pos="">Todas</button>
+            <button type="button" class="claus-chip" data-pos="portero">POR</button>
+            <button type="button" class="claus-chip" data-pos="defensa">DEF</button>
+            <button type="button" class="claus-chip" data-pos="centrocampista">MED</button>
+            <button type="button" class="claus-chip" data-pos="delantero">DEL</button>
+          </div>
+          <div class="claus-frow" id="clausSort">
+            <button type="button" class="claus-chip active" data-sort="desc">Mayor cláusula ↓</button>
+            <button type="button" class="claus-chip" data-sort="asc">Menor cláusula ↑</button>
+          </div>
+        </div>
+        <div id="clausOut"></div>
+      </section>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-rentables">
+      <div class="tab-h"><h2>Jugadores rentables</h2></div>
+      <section class="rtb">
+        <div class="rtb-sub" id="rtbSub"></div>
+        <div class="rtb-tabs" id="rtbPos"></div>
+        <div class="rtb-segs" id="rtbPrice"></div>
+        <div class="rtb-list" id="rtbList"><div class="cx-sk"></div></div>
+      </section>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-calendario">
+      <div class="tab-h">
+        <h2>Calendario</h2>
+      </div>
+      <section class="panel dif-panel"><div id="difBox"></div></section>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-comparador">
+      <div class="tab-h">
+        <h2>Comparador</h2>
+        <div class="tab-h-actions" id="cmpxBar"></div>
+      </div>
+      <section class="panel cmpx-panel">
+        <div class="cmp2" id="cmpxPick"></div>
+        <p class="cmpx-note" id="cmpxNote"></p>
+        <div id="cmpxOut"></div>
+        <div id="cmpxSaved"></div>
+      </section>
+    </section>
+
+    <section class="tab-panel hidden" id="tab-actualizaciones">
+      <div class="tab-h">
+        <h2>Últimas actualizaciones</h2>
+        <span class="tab-h-sub" id="updUpdated"></span>
+      </div>
+      <section class="panel">
+        <div class="up-filters" id="upFilters"></div>
+        <div id="updOut"></div>
+      </section>
+    </section>
+    <section class="tab-panel hidden" id="tab-plantillas">
+      <div class="tab-h"><h2>Mercado</h2></div>
+      <section class="panel plt-panel">
+        <div class="plt-head" id="pltHead">
+        <div class="plt-clubwrap" id="pltClubWrap">
+          <button type="button" class="plt-arrow l" data-dir="l" aria-label="Clubes anteriores">‹</button>
+          <div class="plt-clubs" id="pltClubs"></div>
+          <button type="button" class="plt-arrow r" data-dir="r" aria-label="Más clubes">›</button>
+        </div>
+        <div class="plt-row-btns" id="pltPos"></div>
+        <div class="plt-row-btns" id="pltSort"></div>
+        <div class="plt-row-btns plt-mins" id="pltMins"></div>
+        <div class="plt-row-btns plt-per" id="pltPeriod" hidden></div>
+        </div>
+        <div class="plt-list" id="pltList"><div class="cx-sk"></div></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="quiniela-footer"></footer>
+
+  <div class="ficha-overlay hidden" id="fichaOverlay">
+    <div class="ficha-modal">
+      <button class="ficha-close" id="fichaClose" aria-label="Cerrar">✕</button>
+      <div id="fichaBody"></div>
     </div>
   </div>
 
-  <header class="hub-header">
-    <h1 class="hub-title"><img src="/img/balonmundial.webp" alt=""><span>Futmondo</span></h1>
-    <p class="hub-sub">Los juegos de LaLiga entre compañeros</p>
-  </header>
-
-  <p class="hub-welcome" id="hubGreeting"></p>
-  <div class="hub-cta" id="hubCta" hidden>
-    <a class="top-btn" href="cuenta/">Crear cuenta o entrar</a>
-    <p class="hub-warn">La Guía Fantasy se ve sin cuenta. Cuenta solo para jugar a La Puja, La Quiniela y La Porra.</p>
-  </div>
-
-  <main class="hub-main">
-    <a class="hub-feature" href="guiafantasy/inicio">
-      <span class="hf-icon" aria-hidden="true"><svg class="ic ic-big" viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="b1" x="8" y="26" width="8" height="14" rx="2.4"/><rect class="b2" x="20" y="18" width="8" height="22" rx="2.4"/><rect class="b3" x="32" y="9" width="8" height="31" rx="2.4"/><path class="trend" d="M7 20 19 12l9 4 13-9" pathLength="1"/></svg></span>
-      <span class="hf-tx"><b>Guía Fantasy</b><span>Mercado, noticias y alineaciones.</span></span>
-      <span class="hf-go">Abrir la guía <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
-    </a>
-
-    <h2 class="hub-grp">Juegos</h2>
-    <nav class="hub-list" aria-label="Juegos">
-      <a class="hub-row t-amber" href="lapuja/">
-        <span class="hub-tile" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-gavel"><rect x="9.5" y="3" width="9" height="5" rx="1.5" transform="rotate(45 14 5.5)" fill="currentColor" fill-opacity=".3"/><path d="m11 9-6.5 6.5"/></g><path class="ic-base" d="M3.5 20.5h9"/></svg></span>
-        <span class="hub-tx"><b>La Puja</b><span>Subastas de los martes. Cierra a las 22:00.</span></span>
-        <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-      </a>
-      <a class="hub-row t-rose" href="quiniela/">
-        <span class="hub-tile" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-ticket"><path d="M3 9a2 2 0 0 0 0 6v2a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-2a2 2 0 0 0 0-6V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" fill="currentColor" fill-opacity=".25"/><path class="ic-dash" d="M14.5 6.5v11" stroke-dasharray="1.6 2.6"/></g></svg></span>
-        <span class="hub-tx"><b>La Quiniela</b><span>Los 10 partidos de la jornada, 1X2.</span></span>
-        <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-      </a>
-      <a class="hub-row t-sky" href="porra/">
-        <span class="hub-tile" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ic-ripple" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".18"/><circle class="ic-mid" cx="12" cy="12" r="5"/><circle class="ic-dot" cx="12" cy="12" r="1.6" fill="currentColor"/></svg></span>
-        <span class="hub-tx"><b>La Porra</b><span>Marcador exacto de Madrid y Barça. Hasta 1.000.000 €.</span></span>
-        <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-      </a>
-    </nav>
-  </main>
-
-  <script src="hub.js?v=7"></script>
+  <script src="/fantasy/teams.js?v=1"></script>
+  <script src="/fantasy/thumb.js?v=2"></script>
+  <script src="/fantasy/chrome.js?v=59"></script>
+  <script src="/fantasy/formaciones.js?v=1"></script>
+  <script src="/fantasy/alineacion.js?v=44"></script>
+  <script src="/fantasy/guiafantasy/icons.js?v=1"></script>
+  <script src="/fantasy/guiafantasy/mercado.js?v=507"></script>
+  <script src="/fantasy/guiafantasy/inicio.js?v=1"></script>
   <script src="/fantasy/totop.js?v=3" defer></script>
   <script src="/fantasy/fresh.js?v=2" defer></script>
   <script src="/fantasy/vista.js?v=1" defer></script>

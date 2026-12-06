@@ -6,7 +6,7 @@ Edu no sabe programar, escribe en español desde el móvil. Léete también AGEN
 | Sección | Dirección | Código | Reglas |
 |---|---|---|---|
 | Web principal (Inicio y Proyectos) | `/`, `/proyectos/` | `index.html`, `proyectos/`, `site.css`, `site.js`, `theme-init.js`, `fonts/` | PARTE C |
-| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (Guía: `/fantasy/guiafantasy/`) | `fantasy/`, `functions/fantasy/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
+| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (es el Inicio de la Guía; pestañas, fichas y partidos en `/fantasy/guiafantasy/…`) | `fantasy/`, `functions/fantasy/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
 | Pádel (comparador de palas) | `/padel/` | `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`, `.github/workflows/palas-catalogo.yml` | PARTE B |
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
 | TrackerEdu | `/trackeredu/` | `trackeredu/` | PARTE C |
@@ -25,6 +25,12 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - Una sola web, un solo repo: cada cambio se queda dentro de su sección y no toca las demás (Pádel no toca `/fantasy`; la Guía Fantasy no toca `/padel`). Las reglas de cada sección están en su PARTE más abajo.
 
 # PARTE A — GUÍA FANTASY / FUTMONDO (`/fantasy/`)
+
+## Rutas de la Guía (06/12/2026, pedido de Edu)
+- **`/fantasy/` ES el Inicio de la Guía Fantasy**: el selector «Futmondo» (Guía + Juegos) se quitó. La página única está en `fantasy/index.html` (antes `fantasy/guiafantasy/index.html`); `hub.js` y `futmondo.css` se borraron. La Puja, La Quiniela y La Porra se abren desde el menú de arriba de la propia Guía.
+- `/fantasy/guiafantasy/inicio`, `/fantasy/guiafantasy/` y `/demo` redirigen (301) a `/fantasy/`. El resto de pestañas y páginas siguen en `/fantasy/guiafantasy/<pestaña>`, `/partido/`, `/directo/`, `/jugador/`, `/noticias/…` y se sirven (200) con la misma página: las reglas están en `_redirects` y apuntan a `/fantasy/`.
+- Las dos funciones que ponen la vista previa del enlace (`functions/fantasy/guiafantasy/mercado.js` y `noticias/[[slug]].js`) leen la página de `/fantasy/`. `functions/_middleware.js` mete los datos frescos del Inicio cuando la ruta es `/fantasy/` (`INICIO`).
+- `switchTab("inicio")` pone `/fantasy/` en la barra; al abrir `/fantasy/` siempre sale Inicio (no la última pestaña guardada en la sesión). Nunca volver a enlazar `/fantasy/guiafantasy/inicio`. `tests/fantasy-ruta.test.mjs` lo vigila.
 
 ## Reglas de la Guía Fantasy
 - Solo valores de mercado de Futmondo (nada de Liga Fantasy Oficial, Mister, Comunio, Biwenger, Fantasy Marca).

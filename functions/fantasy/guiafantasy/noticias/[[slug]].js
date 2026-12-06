@@ -28,7 +28,7 @@ export async function onRequest(context) {
   const { request, env, params } = context;
   const url = new URL(request.url);
   let base;
-  try { base = await env.ASSETS.fetch(new URL("/fantasy/guiafantasy/", url)); } catch (e) { return context.next(); }
+  try { base = await env.ASSETS.fetch(new URL("/fantasy/", url)); } catch (e) { return context.next(); }
   const slug = Array.isArray(params.slug) ? params.slug.join("/") : String(params.slug || "");
   if (!slug || !/^[a-z0-9._-]+$/i.test(slug)) return base;
   try {

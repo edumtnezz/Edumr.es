@@ -180,7 +180,7 @@
   function goBack(fallback) {
     let same = false;
     try { same = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
-    if (same && history.length > 1) history.back(); else location.href = fallback || "/fantasy/guiafantasy/inicio";
+    if (same && history.length > 1) history.back(); else location.href = fallback || "/fantasy/";
   }
   function backBtn(fallback, extra, label) {
     const b = el("button", "bk" + (extra ? " " + extra : ""));
@@ -1684,7 +1684,7 @@
   }
   function renderMatchDetail(box, m, d, jn, xi, xiKind, finished, ffData) {
     box.innerHTML = "";
-    box.appendChild(backBtn("/fantasy/guiafantasy/inicio", "mpage-back", "Partidos"));
+    box.appendChild(backBtn("/fantasy/", "mpage-back", "Partidos"));
     const head = el("div", "mpage-top"); head.appendChild(refreshBtn());
     head.classList.add("has-stadium");
     const tl = el("div", "mpage-topline");
@@ -3941,7 +3941,7 @@
     if (name === "analiza") { fetch(API + "/me", { cache: "no-store" }).then((r) => r.json()).then((d) => { const m = $("anMsg"); if (!(d && d.user) && m && !m.querySelector(".an-login")) anMsgSet(m, "Inicia sesión para analizar tu equipo."); }).catch(() => {}); }
     try { sessionStorage.setItem("merc_tab", name); } catch (e) {}
     try {
-      const url = "/fantasy/guiafantasy/" + (name === "plantillas" ? "mercado" : name);
+      const url = name === "inicio" ? "/fantasy/" : "/fantasy/guiafantasy/" + (name === "plantillas" ? "mercado" : name);
       if (fromPop) history.replaceState({ tab: name }, "", url);
       else history.pushState({ tab: name }, "", url);
     } catch (e) {}
@@ -6338,7 +6338,7 @@
     } catch (e) { body.innerHTML = '<p class="muted small">No se pudo cargar el equipo.</p>'; }
   }
 
-  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => { if (document.querySelector(".eq-page, .mpage, .playerpage, .livepage")) { location.href = "/fantasy/guiafantasy/" + (t.dataset.tab === "plantillas" ? "mercado" : t.dataset.tab); return; } switchTab(t.dataset.tab); }));
+  document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => { if (document.querySelector(".eq-page, .mpage, .playerpage, .livepage")) { location.href = t.dataset.tab === "inicio" ? "/fantasy/" : "/fantasy/guiafantasy/" + (t.dataset.tab === "plantillas" ? "mercado" : t.dataset.tab); return; } switchTab(t.dataset.tab); }));
   setupMoreMenu();
   // Enlace «Administrador» en el menú Más: solo lo ve el administrador (comprobado en el servidor)
   try { fetch(API + "/me", { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d && d.admin) ["cxAdminLink"].forEach(function (x) { var a = $(x); if (a) a.classList.remove("hidden"); }); }).catch(() => {}); } catch (e) {}
@@ -6367,6 +6367,7 @@
       const m = location.pathname.match(/\/guiafantasy\/(inicio|mercado|actualizaciones|noticias|analiza|clausulazos|rentables|calendario|comparador|plantillas)/);
       if (m) name = m[1];
     } catch (e) {}
+    if (!name && /^\/fantasy\/?(index\.html)?$/.test(location.pathname)) name = "inicio";
     if (!name) { try { name = sessionStorage.getItem("merc_tab") || ""; } catch (e) {} }
     if (name === "mercado") name = "plantillas";
     if (!name || !$("tab-" + name)) name = "inicio";

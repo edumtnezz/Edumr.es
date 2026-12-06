@@ -4,7 +4,7 @@
 | Sección | Dirección | Código | Reglas |
 |---|---|---|---|
 | Web principal (Inicio y Proyectos) | `/`, `/proyectos/` | `index.html`, `proyectos/`, `site.css`, `site.js`, `theme-init.js`, `fonts/` | PARTE C |
-| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (Guía: `/fantasy/guiafantasy/`) | `fantasy/`, `functions/fantasy/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
+| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (es el Inicio de la Guía; pestañas, fichas y partidos en `/fantasy/guiafantasy/…`) | `fantasy/`, `functions/fantasy/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
 | Pádel (comparador de palas) | `/padel/` | `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`, `.github/workflows/palas-catalogo.yml` | PARTE B |
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
 | TrackerEdu | `/trackeredu/` | `trackeredu/` | PARTE C |
@@ -50,7 +50,7 @@ Para ver estilos/posiciones calculadas (depurar huecos, etc.) usar el CDP:
 ## Mapa rápido
 - Pádel (sección aparte, 30/11/2026, en /padel/): `padel/` + `functions/api/palas/` + `functions/_lib/palas.mjs`. Reglas y datos en CLAUDE.md → PARTE B «Pádel». No toca /fantasy.
 - Web principal: `index.html`, `proyectos/`, `site.css`, `site.js`, `theme-init.js`, `fonts/`.
-- Juegos (hub): `fantasy/` (hub), `fantasy/quiniela/`, `fantasy/porra/`, `fantasy/lapuja/`.
+- Guía Fantasy: `fantasy/index.html` es el Inicio y vive en `/fantasy/` (sin selector desde el 06/12/2026; nunca enlazar `/fantasy/guiafantasy/inicio`, que redirige). Juegos: `fantasy/quiniela/`, `fantasy/porra/`, `fantasy/lapuja/` (se abren desde el menú de arriba de la Guía).
 - CSS compartido de los juegos: `fantasy/quiniela/quiniela.css`.
 - Tema claro/oscuro compartido: `fantasy/theme.js` (clave `theme` en localStorage; por defecto CLARO).
 - Backend: `functions/api/laquiniela/[[path]].js` (KV namespace PORRA `4f99553a34954704b9786bbb14ca74c5`).
