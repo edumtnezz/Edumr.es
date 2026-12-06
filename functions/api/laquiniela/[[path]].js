@@ -6556,11 +6556,11 @@ async function handleGet({ request, env: env0, params }) {
     try { reg = await env.PORRA.get(KF, "json"); } catch (e) {}
     if (url.searchParams.has("run")) {
       const now = Date.now();
-      let n = 0, pend = 0;
+      let n = 0, pend = 0, nt = 0;
       try {
         const header = await futbolHeader(env);
         let rounds = null;
-        if (!reg || !reg.at || now - reg.at >= 30 * 60e3 || (reg.pend && reg.pend.length)) {
+        if (!reg || !reg.at || now - reg.at >= 30 * 60e3 || (reg.pend && reg.pend.length) || reg.tv !== 1) {
           const r = await futbolPost("/2/league/matches", header, { leagueId: LIGA, championshipId: FUTMONDO_CHAMPIONSHIP });
           rounds = r && r.answer && r.answer.rounds;
         }
@@ -6569,7 +6569,6 @@ async function handleGet({ request, env: env0, params }) {
           let ta = (await env.PORRA.get("tarj:v1", "json")) || { done: {}, p: {} };
           const ids = [];
           rounds.forEach((r) => (r.matches || []).forEach((m) => { if (m && m.st === "F" && m._id && (!st.done[m._id] || !ta.done[m._id]) && Date.parse(m.info && m.info.date) < now - 3 * 3600e3) ids.push([m._id, Date.parse(m.info.date)]); }));
-          let nt = 0;
           for (const [id, at] of ids.slice(0, 10)) {
             try {
               const f = await futbolPost("/2/match/fetchmatch", header, { matchId: id, championshipId: FUTMONDO_CHAMPIONSHIP });
@@ -6581,11 +6580,11 @@ async function handleGet({ request, env: env0, params }) {
           pend = Math.max(0, ids.length - Math.max(n, nt));
           if (n) await env.PORRA.put(KS, JSON.stringify(st));
           if (nt) await env.PORRA.put("tarj:v1", JSON.stringify(ta));
-          reg = Object.assign(registroFutmondo(rounds), { at: now, pend: pend ? [1] : [] });
+          reg = Object.assign(registroFutmondo(rounds), { at: now, pend: pend ? [1] : [], tv: 1 }); // tv: ya lleva también las tarjetas (tarj:v1)
           await env.PORRA.put(KF, JSON.stringify(reg));
         }
       } catch (e) {}
-      return json({ ok: true, cambiosLeidos: n, pendientes: pend, partidos: reg ? (reg.done || []).length : 0 });
+      return json({ ok: true, cambiosLeidos: n, tarjetasLeidas: nt, pendientes: pend, partidos: reg ? (reg.done || []).length : 0 });
     }
     if (!reg) { try { reg = await env.PORRA.get("form:v1", "json"); } catch (e) {} }
     return json(formacionesPublico(reg));
