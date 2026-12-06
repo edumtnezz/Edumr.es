@@ -47,7 +47,7 @@
 
   function img(p, size) {
     if (!p || !p.img) return null;
-    if (p.img === 1) return "https://www.padelful.com/images/rackets/variants/" + p.i + "-" + size + ".webp";
+    if (p.img === 1) return "/api/palas/foto?i=" + encodeURIComponent(p.i) + "&s=" + (size >= 512 ? 512 : size >= 256 ? 256 : 128);
     return p.img;
   }
   function foto(p, size, cls) {

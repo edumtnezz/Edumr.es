@@ -174,6 +174,25 @@ async function historial(url, env) {
 // Precio de hoy en las tiendas para el catálogo (copia de 10 min en el navegador y en Cloudflare)
 // Enlace de búsqueda en Vinted / Wallapop pasando por aquí: abierto directamente, la app del móvil
 // recibía la búsqueda mal decodificada («Nox+AT10…», «nox%20at10…») y no encontraba nada.
+// Fotos de Padelful servidas desde edumr.es: en algunos navegadores (Chrome del PC de Edu, 06/12/2026) las
+// imágenes de padelful.com no cargaban y la ficha salía sin foto. Solo palas del catálogo y tamaños fijos.
+const TAM_FOTO = new Set(["128", "256", "512"]);
+async function fotoPala(url, ctx) {
+  const id = url.searchParams.get("i") || "", s = url.searchParams.get("s") || "256";
+  if (!/^[a-z0-9][a-z0-9-]{2,150}$/.test(id) || !TAM_FOTO.has(s)) return new Response("No válido", { status: 400 });
+  const cache = caches.default, clave = new Request("https://edumr.es/api/palas/foto?i=" + id + "&s=" + s);
+  const hit = await cache.match(clave).catch(() => null);
+  if (hit) return hit;
+  const r = await fetch("https://www.padelful.com/images/rackets/variants/" + id + "-" + s + ".webp", {
+    headers: { "user-agent": UA, accept: "image/webp,image/*" },
+    cf: { cacheTtl: 60 * 60 * 24 * 7, cacheEverything: true }
+  }).catch(() => null);
+  if (!r || !r.ok || !/^image\//.test(r.headers.get("content-type") || "")) return new Response("Sin foto", { status: 404, headers: { "cache-control": "public, max-age=3600" } });
+  const res = new Response(r.body, { headers: { "content-type": r.headers.get("content-type"), "cache-control": "public, max-age=2592000, immutable" } });
+  ctx.waitUntil(cache.put(clave, res.clone()).catch(() => {}));
+  return res;
+}
+
 function irA(url) {
   const dest = urlSegunda(url.searchParams.get("d"), url.searchParams.get("q"));
   if (!dest) return new Response("No válido", { status: 400 });
@@ -245,6 +264,7 @@ export async function onRequest(ctx) {
   if (ruta === "historial" && request.method === "GET") return historial(url, env);
   if (ruta === "hoy" && request.method === "GET") return hoyApi(env);
   if (ruta === "ir" && request.method === "GET") return irA(url);
+  if (ruta === "foto" && request.method === "GET") return fotoPala(url, ctx);
   if (ruta === "veredicto" && request.method === "GET") return verdictoApi(request, url, env);
   return json({ error: "no encontrado" }, 404);
 }
