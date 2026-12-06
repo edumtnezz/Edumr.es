@@ -1,7 +1,7 @@
 {
-  "versionCode": 6,
-  "versionName": "1.5",
+  "versionCode": 7,
+  "versionName": "1.6",
   "apkUrl": "https://edumr.es/jasstrack/jasstrack.apk",
-  "tamanoBytes": 15941382,
-  "notas": "· Las copias son ahora un solo archivo .jasstrack y se guardan solas en Descargas\n· Para restaurar, basta con tocar el archivo y abrirlo con JassTrack\n· Al restaurar también puedes elegir con qué app buscar la copia\n· Al abrir la app ya no sale el logo en grande\n· Pantalla «Todo listo» con botón Continuar al terminar los permisos"
+  "tamanoBytes": 15531562,
+  "notas": "· La fila de días de la pantalla Hoy se pinta igual que el calendario de Historial: verde si se tomaron todas las dosis, ámbar si solo algunas y rojo si ninguna"
 }
