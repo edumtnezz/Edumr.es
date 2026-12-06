@@ -5,7 +5,7 @@
 //   GET  /api/palas/historial?run=1                           → (cron, una vez al día) apunta el precio de hoy de cada pala en las tiendas
 //   GET  /api/palas/hoy                                       → precio de hoy de cada pala en Padel Market y PadelPROShop (lo usa el catálogo)
 //   GET  /api/palas/veredicto?id=<id>|q=<título>&precio=<€>  → ¿Lo compro? (sí / espera / no) para el bot de Vinted
-import { leerAnuncio, parsePrecioPadelful, ofertasDeHtml, ofertasValidas, ID_VALIDO, K_TOKEN, cuboDe, preciosTienda, estadoTiendas, sumaPunto, veredicto, emparejaTitulo } from "../../_lib/palas.mjs";
+import { leerAnuncio, parsePrecioPadelful, ofertasDeHtml, ofertasValidas, ID_VALIDO, K_TOKEN, cuboDe, preciosTienda, estadoTiendas, sumaPunto, veredicto, emparejaTitulo, urlSegunda } from "../../_lib/palas.mjs";
 import { TIENDAS } from "../../_lib/palas-tiendas.mjs";
 
 const UA = "edumr.es/palas (comparador personal; https://edumr.es)";
@@ -172,6 +172,14 @@ async function historial(url, env) {
 }
 
 // Precio de hoy en las tiendas para el catálogo (copia de 10 min en el navegador y en Cloudflare)
+// Enlace de búsqueda en Vinted / Wallapop pasando por aquí: abierto directamente, la app del móvil
+// recibía la búsqueda mal decodificada («Nox+AT10…», «nox%20at10…») y no encontraba nada.
+function irA(url) {
+  const dest = urlSegunda(url.searchParams.get("d"), url.searchParams.get("q"));
+  if (!dest) return new Response("No válido", { status: 400 });
+  return new Response(null, { status: 302, headers: { location: dest, "cache-control": "public, max-age=86400" } });
+}
+
 async function hoyApi(env) {
   const h = await env.PORRA.get("palas:hoy:v1", "json");
   if (!h || !h.t) return json({ ok: false });
@@ -236,6 +244,7 @@ export async function onRequest(ctx) {
   if (ruta === "anuncio" && request.method === "POST") return anuncio(request, env);
   if (ruta === "historial" && request.method === "GET") return historial(url, env);
   if (ruta === "hoy" && request.method === "GET") return hoyApi(env);
+  if (ruta === "ir" && request.method === "GET") return irA(url);
   if (ruta === "veredicto" && request.method === "GET") return verdictoApi(request, url, env);
   return json({ error: "no encontrado" }, 404);
 }

@@ -223,3 +223,12 @@ export function ofertasDeHtml(s) {
   }
   return [];
 }
+
+export function urlSegunda(d, q) {
+  const t = String(q || "").replace(/[^0-9A-Za-zÀ-ÿ. ]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (!t) return null;
+  const e = encodeURIComponent(t);
+  if (d === "vinted") return "https://www.vinted.es/catalog?search_text=" + e;
+  if (d === "wallapop") return "https://es.wallapop.com/search?keywords=" + e + "&order_by=price_low_to_high";
+  return null;
+}

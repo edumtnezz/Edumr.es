@@ -127,3 +127,11 @@ test("precio de hoy por tienda: más barato disponible, agotada = null y enlace 
   ], "pm", mapa, "Padel Market", "padelmarket.com");
   assert.deepEqual(out, { a: { "Padel Market": [140, "https://padelmarket.com/products/x2"] }, b: { "Padel Market": [null, "https://padelmarket.com/products/z"] } });
 });
+
+test("urlSegunda: búsqueda limpia y bien codificada en Vinted y Wallapop", async () => {
+  const { urlSegunda } = await import("../functions/_lib/palas.mjs");
+  assert.equal(urlSegunda("vinted", "Nox AT10 Genius Ultra Light"), "https://www.vinted.es/catalog?search_text=Nox%20AT10%20Genius%20Ultra%20Light");
+  assert.equal(urlSegunda("wallapop", "Nox  AT10+Genius"), "https://es.wallapop.com/search?keywords=Nox%20AT10%20Genius&order_by=price_low_to_high");
+  assert.equal(urlSegunda("otro", "Nox"), null);
+  assert.equal(urlSegunda("vinted", "  "), null);
+});

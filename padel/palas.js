@@ -663,8 +663,8 @@
     h += '<div class="sm-ref">' +
       (p.h != null ? '<div><small>Tope razonable</small><b>' + eur(p.h) + "</b><span>Si piden más, cómprala nueva" + (p.ht ? " en " + esc(p.ht) : "") + "</span></div>" : "") +
       (ra && p.y ? '<div><small>Palas de ' + p.y + " hoy, nuevas</small><b>−" + Math.round((1 - ra.m) * 100) + ' %</b><span>de su precio de salida (media de ' + ra.n + " palas)</span></div>" : "") + "</div>" +
-      '<div class="sm-b"><a class="sm vinted" href="https://www.vinted.es/catalog?search_text=' + q + '" target="_blank" rel="noopener"><b>Vinted</b><span>Ver anuncios de esta pala</span>' + I_EXT + "</a>" +
-      '<a class="sm walla" href="https://es.wallapop.com/search?keywords=' + q + '&order_by=price_low_to_high" target="_blank" rel="noopener"><b>Wallapop</b><span>De más barato a más caro</span>' + I_EXT + "</a></div>" +
+      '<div class="sm-b"><a class="sm vinted" href="/api/palas/ir?d=vinted&q=' + q + '" target="_blank" rel="noopener"><b>Vinted</b><span>Ver anuncios de esta pala</span>' + I_EXT + "</a>" +
+      '<a class="sm walla" href="/api/palas/ir?d=wallapop&q=' + q + '" target="_blank" rel="noopener"><b>Wallapop</b><span>De más barato a más caro</span>' + I_EXT + "</a></div>" +
       (an && an.n >= 3 ? "" : '<p class="nota-p">Cada anuncio que analizas aquí suma su precio a esta pala. Con 3 anuncios sale lo que se pide de media.</p>') + "</div>";
     return h;
   }
