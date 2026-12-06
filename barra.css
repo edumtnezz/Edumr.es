@@ -54,7 +54,7 @@ html:not([data-theme="light"]) .gb:not(.gb-claro) {
 .gb-marca svg { display: block; width: 34px; height: 34px; color: var(--gb-acc); flex: none; }
 .gb-marca .em-l { stroke: var(--gb-bg); }
 .gb-marca i { font-style: normal; color: var(--gb-acc); }
-.gb-marca svg, .gb-marca svg * { stroke: none; }
+.gb-marca svg, .gb-marca svg *:not([stroke]) { stroke: none; }
 /* Logo de cada sección (Pádel, Fantasy): su emblema + su nombre, y EduMR.es debajo en pequeño */
 .gb-marca .gb-sec { display: flex; flex-direction: column; line-height: 0.95; }
 .gb-marca .gb-sec small {
