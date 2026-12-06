@@ -6630,7 +6630,7 @@ async function handleGet({ request, env: env0, params }) {
           const apIds = new Set(ap.map((x) => x.id));
           out.tarjetas = Object.keys(ta.p).filter((id) => ta.p[id].y > 0 && byId[id]).map((id) => ({ id, n: byId[id].name, team: byId[id].team, logo: byId[id].logo || "", v: ta.p[id].y, r: ta.p[id].r || 0 }))
             .sort((a, b) => b.v - a.v);
-          out.amarillas = out.tarjetas.filter((x) => x.v % 5 === 4).map((x) => Object.assign({}, x, { ap: apIds.has(x.id) ? 1 : 0 }));
+          out.amarillas = out.tarjetas.filter((x) => x.v % 5 === 4 && (byId[x.id] || {}).est !== "sancionado").map((x) => Object.assign({}, x, { ap: apIds.has(x.id) ? 1 : 0 }));
           out.amSrc = "futmondo";
         }
       } catch (e) {}
