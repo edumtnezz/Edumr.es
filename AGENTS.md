@@ -1,4 +1,18 @@
-# AGENTS.md — proyecto web edumr.es
+# AGENTS.md — web edumr.es (toda la web: Guía Fantasy, Pádel y más)
+
+## Mapa de la web (una sola web, un solo repo)
+| Sección | Dirección | Código | Reglas |
+|---|---|---|---|
+| Web principal | `/` | `index.html`, `styles.css`, `script.js`, `theme-init.js`, `theme.css` | PARTE C |
+| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/futmondo/` (Guía: `/futmondo/guiafantasy/`) | `futmondo/`, `functions/futmondo/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
+| Pádel (comparador de palas) | `/padel/` | `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`, `.github/workflows/palas-catalogo.yml` | PARTE B |
+| JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
+
+Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wrangler.toml`, `build.sh`, `.github/workflows/deploy.yml`, `scripts/` (menos `scripts/palas/`).
+
+El detalle de cada sección está en CLAUDE.md (misma estructura: PARTE 0 general, A Guía Fantasy, B Pádel, C otras).
+
+# PARTE 0 — GENERAL (vale para toda la web)
 
 ## Cómo trabajo aquí
 - Se despliega con un push a `main` (GitHub Action, ver "Despliegue automático"). `deploy.ps1` queda solo como plan B manual desde el PC (wrangler fijado a `4.131.1`; no subir esa versión).
@@ -21,8 +35,18 @@ Luego leer el PNG con la herramienta Read.
 Para ver estilos/posiciones calculadas (depurar huecos, etc.) usar el CDP:
 `node C:\Users\PC\AppData\Local\Temp\opencode\porra\cdp.js "<URL>"` (imprime padding/index del appbar, etc.).
 
+## 🚫 REGLA GRAVE: NO INVENTAR NADA (pedida por Edu)
+- Nunca inventar datos, cifras, pesos, rangos ni explicaciones. Todo dato sale de una fuente real (Futmondo, FutbolFantasy, football-data…). Si no hay dato, NO se muestra o se dice "sin datos".
+- Si una fórmula necesita parámetros arbitrarios (pesos, bonus, rangos), no usarlos; si no hay más remedio, decirlo claramente al usuario, nunca presentarlos como si fueran datos.
+- Al explicar algo, decir honestamente qué se verificó y qué no.
+
+## Reglas para continuar el trabajo (plan B con otro asistente)
+- Después de cada tarea importante, actualiza ESTADO.md.
+- Nunca inventes datos: todo dato debe salir de una fuente real (webs, APIs); si no hay dato, no lo inventes.
+- Comprueba y revisa las cosas tú mismo (entrar en la web, usar las APIs, comparar datos) en vez de pedirme datos que ya puedes consultar.
+
 ## Mapa rápido
-- Pádel (sección aparte, 30/11/2026, en /padel/): `padel/` + `functions/api/palas/` + `functions/_lib/palas.mjs`. Reglas y datos en CLAUDE.md → «Palas». No toca /futmondo.
+- Pádel (sección aparte, 30/11/2026, en /padel/): `padel/` + `functions/api/palas/` + `functions/_lib/palas.mjs`. Reglas y datos en CLAUDE.md → PARTE B «Pádel». No toca /futmondo.
 - Web principal: `index.html`, `styles.css`, `script.js`, `theme-init.js`.
 - Juegos (hub): `futmondo/` (hub), `futmondo/quiniela/`, `futmondo/porra/`, `futmondo/lapuja/`.
 - CSS compartido de los juegos: `futmondo/quiniela/quiniela.css`.
@@ -40,7 +64,7 @@ Para ver estilos/posiciones calculadas (depurar huecos, etc.) usar el CDP:
 - **Después de publicar**, el Action corre `scripts/smoke.mjs` (8 páginas + 4 APIs). Si la web se queda en blanco, sin datos o una API cae, el despliegue sale en rojo. Antes de dar algo por bueno, mira además con captura real a 390 px.
 - **Visitas**: `futmondo/vista.js` (sin cookies) → `/api/laquiniela/vista` → KV `st:v1:<día>` → `/futmondo/stats/` (noindex). Una visita por página y sesión.
 
-
+# PARTE A — GUÍA FANTASY / FUTMONDO (`/futmondo/`)
 
 ## 🔔 Avisos de Telegram (31/10/2026) — `cron/src/avisos.js`
 - Cron propio **cada minuto** (`* * * * *` en `cron/wrangler.toml`, rama en `cron/src/index.js`; posible porque Edu contrató el plan de pago de Cloudflare el 01/11/2026). Bot de Telegram solo para avisos.
@@ -84,11 +108,6 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 
 - **Partidos jugados ≠ número de jornada (arreglado 01/11/2026)**: con una jornada aplazada (Rayo–Athletic, J8) el equipo lleva un partido menos que la jornada en curso. El denominador de la ficha (partidos y minutos máximos) tienen que ser los partidos REALES del equipo: `playedDenominator`/`teamPlayedMatches` en `functions/_lib/played.mjs` (los saca del mercado: máximo de partidos de los jugadores de ese equipo). Unai Simón salía "9 de 10" y 900' cuando había jugado los 9 de 9 (810'). Si se añade otra pantalla con "X de Y partidos", usar ese mismo cálculo y su test.
 
-## 🚫 REGLA GRAVE: NO INVENTAR NADA (pedida por Edu)
-- Nunca inventar datos, cifras, pesos, rangos ni explicaciones. Todo dato sale de una fuente real (Futmondo, FutbolFantasy, football-data…). Si no hay dato, NO se muestra o se dice "sin datos".
-- Si una fórmula necesita parámetros arbitrarios (pesos, bonus, rangos), no usarlos; si no hay más remedio, decirlo claramente al usuario, nunca presentarlos como si fueran datos.
-- Al explicar algo, decir honestamente qué se verificó y qué no.
-
 ## Liga de Edu (verificado con captura de ajustes, 13/10/2026) — "Con Permisoo"
 - Futmondo Social, puntuación CONFIGURABLE: Diario AS 50%, Marca 50%, SofaScore 50%, Tiempo de juego 0%, estadísticas básicas. Capitán sí, multiposición sí, estrategias extra sí, entrenador manual, se puede cambiar un jugador ya puntuado, alineaciones bloqueadas en partidos aplazados.
 - Primas: 70.000€/punto, 1.000.000€ por jugador en el equipo ideal, 2.000.000€ por MVP de jornada.
@@ -125,11 +144,6 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - Se pidió las dos fichas a la vez: releer el almacén DESPUÉS de esperar la respuesta (una versión anterior se pisaba y solo guardaba una).
 - Se eliminó el comparador antiguo huérfano (sin HTML) que calculaba una "Prob. jugar" con una fórmula inventada.
 
-## Reglas para continuar el trabajo (plan B con otro asistente)
-- Después de cada tarea importante, actualiza ESTADO.md.
-- Nunca inventes datos: todo dato debe salir de una fuente real (webs, APIs); si no hay dato, no lo inventes.
-- Comprueba y revisa las cosas tú mismo (entrar en la web, usar las APIs, comparar datos) en vez de pedirme datos que ya puedes consultar.
-
 ## 🧪 Redactor automático — lee `docs/redactor.md` antes de tocarlo
 - Publica directo en la web y avisa por Telegram con enlace a edumr.es. No crea borradores. Sin `GEMINI_API_KEY` no hace nada. Tope 450.000 tokens/día.
 - Código: `cron/src/redactor.js`. Clubes y listados: `FUENTES` (tabla en ESTADO.md). Estilo: `docs/estilo-noticias.md`.
@@ -148,3 +162,23 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - 08/11: Telegram YA NO avisa de noticias de otras webs (decisión de Edu): solo llegan las propias (redactor) y los demás avisos (alineaciones, mercado…). Por dentro, el redactor compara cada 10 min nuestras noticias con FutbolFantasy/Comuniate/Jornada Perfecta (`rd:cmp:v1`: coincidencias por jugador, cobertura, lo que no tratamos) y guarda un registro de sus titulares (`rd:ext:v1`, 400) para estudiar cómo redactan. Se ve solo en el panel de administrador (pestaña Comparar y dentro de cada noticia).
 
 - Hora en que Futmondo actualiza los valores: el Worker (`cron/src/avisos.js`) lo apunta en KV `mkchg:v2` cuando cambia el valor de algún jugador (con los movimientos de 500.000 o más) (hora real detectada, nunca inventada). Se lee en `/api/laquiniela/mercado-horas`. No dar una hora como fija hasta tener varios días de datos.
+
+# PARTE B — PÁDEL (`/padel/`)
+
+## Pádel (sección aparte, 30/11/2026)
+- Código: `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`. No toca `/futmondo` ni la Guía Fantasy. Dirección única: `/padel/` (no usar `/palas` ni `/paddle`).
+- Reglas completas, fuentes, listas y decisiones de Edu: CLAUDE.md → PARTE B → «Pádel». Léelas antes de tocar nada de pádel.
+- Resumen de las reglas de Edu para pádel (las de CLAUDE.md): nunca inventar (sin fuente = «sin dato»; lo deducido con una regla se dice); comprobar yo la web y las fuentes; poco texto y mucho visual, nada de aspecto «IA»; móvil primero, sin saltos; botón de vuelta = flecha en círculo + nombre del sitio; si una fuente falla, el último dato bueno.
+
+# PARTE C — OTRAS SECCIONES
+
+## Web principal (`/`)
+- `index.html`, `styles.css`, `script.js`, `theme-init.js`, `theme.css`. Título de la página: «EduMR | Automatización y Desarrollo».
+
+## JassTrack (`/jasstrack/`)
+- `jasstrack/`: `index.html` y `estilo.css` (página de la app), `jasstrack.apk` y `version.json` (versión publicada, con `apkUrl`). Para cambiar la versión que se ofrece, se cambian el APK y su `version.json` a la vez.
+
+## Cómo añadir una sección nueva (convención de este archivo)
+- Carpeta propia en la raíz (como `padel/`), su API en `functions/api/<nombre>/` y su lógica en `functions/_lib/<nombre>*.mjs`; no se toca el código de las demás secciones.
+- Sus reglas van en una PARTE nueva de CLAUDE.md y AGENTS.md (con su dirección) y una fila en «Mapa de la web».
+- Las reglas generales (PARTE 0) valen para todas; las que sean solo de esa sección se escriben en su parte, no en la general.
