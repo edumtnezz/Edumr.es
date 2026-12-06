@@ -64,7 +64,7 @@
     if (M && M.E) {
       var tb = el("div", "alz-tab2");
       var h = el("div", "alz-tr h"); ["", "Once", "Jugadores bien", "Error"].forEach(function (x) { h.appendChild(el("span", null, x)); }); tb.appendChild(h);
-      [["E7", "Nuestra web (E7)"], ["F", "FutbolFantasy"], ["FM", "Once previsto de FotMob"], ["E8", "Prueba E8 (+ FotMob)"], ["E5", "E5"], ["E6", "E6 (sin bajas)"], ["E2", "E2"], ["E", "E antigua"], ["E3", "Prueba E3"], ["E4", "Prueba E4 (convocatoria)"]].forEach(function (s) {
+      [["E7", "Nuestra web (E7)"], ["F", "FutbolFantasy"], ["E5", "E5"], ["E6", "E6 (sin bajas)"], ["E2", "E2"], ["E", "E antigua"], ["E3", "Prueba E3"], ["E4", "Prueba E4 (convocatoria)"]].forEach(function (s) {
         var v = M[s[0]]; if (!v) return;
         var r = el("div", "alz-tr " + s[0]);
         r.appendChild(el("span", null, s[1]));
@@ -74,7 +74,7 @@
         tb.appendChild(r);
       });
       sum.appendChild(tb);
-      sum.appendChild(el("p", "alz-note", "Medido con toda la plantilla. «Error» = Brier: cuanto más bajo, mejor. La web enseña E7: mitad nuestra (E6, o E2 si no hay) y mitad FutbolFantasy, y nunca menos de 50 si FutbolFantasy lo pone en su once. FotMob = su once previsto (desde la J14). E6 = E2 sin contar los partidos perdidos por lesión o sanción. E3 y E4 son pruebas. E4 = nuestra web + convocatoria oficial del club (no convocado = 0 %); de momento solo Real Madrid y Betis, en " + (M.conConvocatoria || 0) + " equipos medidos."));
+      sum.appendChild(el("p", "alz-note", "Medido con toda la plantilla. «Error» = Brier: cuanto más bajo, mejor. La web enseña E7: mitad nuestra (E6, o E2 si no hay) y mitad FutbolFantasy, y nunca menos de 50 si FutbolFantasy lo pone en su once. E6 = E2 sin contar los partidos perdidos por lesión o sanción. E3 y E4 son pruebas. E4 = nuestra web + convocatoria oficial del club (no convocado = 0 %); de momento solo Real Madrid y Betis, en " + (M.conConvocatoria || 0) + " equipos medidos."));
     } else {
       [["E", "Nuestra web", T.E], ["F", "FutbolFantasy", T.F]].forEach(function (s) {
         var c = el("div", "alz-box " + s[0]);
