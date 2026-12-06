@@ -43,3 +43,15 @@ export function riesgoCambio(lista) {
     return { id: o.id, n: o.n, team: o.team, tid: o.tid, tit: o.tit, sale: o.sale, min: o.min, rev: r ? { n: r.n, k: r.k } : null };
   }).sort((a, b) => b.sale / b.tit - a.sale / a.tit || b.sale - a.sale);
 }
+
+// (06/12/2026) Lo mismo con la ficha de Futmondo (fetchmatch), que sustituye a FotMob (401 desde el 1/12/2026):
+// titulares = jugadores con s.st «st»; cambios = tl «subs» (p1 entra, p2 sale, t minuto). Futmondo no dice si el cambio fue por lesión.
+export function subsDeFutmondo(match) {
+  if (!match || !match.h || !match.a) return null;
+  const eq = (s) => ({ name: (match[s].t && match[s].t.n) || "", tid: String((match[s].t && match[s].t._id) || ""), st: (match[s].ps || []).filter((x) => x && x.p && x.s && x.s.st === "st").map((x) => [String(x.p._id), String(x.p.name || "").trim()]) });
+  const home = eq("h"), away = eq("a");
+  if (home.st.length !== 11 || away.st.length !== 11) return null;
+  const subs = (match.tl || []).filter((x) => x && x.typ === "subs" && x.p1 && x.p2 && x.p1._id && x.p2._id)
+    .map((x) => ({ h: x.h ? 1 : 0, m: Number(x.t) || 0, i: [String(x.p1._id), String(x.p1.name || "").trim()], o: [String(x.p2._id), String(x.p2.name || "").trim()], l: 0 }));
+  return { home, away, subs };
+}

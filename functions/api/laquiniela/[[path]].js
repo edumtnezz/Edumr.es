@@ -9,10 +9,10 @@ import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
 import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, directoDeFm } from "../../_lib/fm-directo.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
-import { agregarSubs, riesgoCambio } from "../../_lib/sustituciones.mjs";
+import { agregarSubs, riesgoCambio, subsDeFutmondo } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
 import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
-import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico } from "../../_lib/formaciones.mjs";
+import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico, registroFutmondo } from "../../_lib/formaciones.mjs";
 import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
 import { cuerpoAHtml } from "../../_lib/noticia-cuerpo.mjs";
 import { minutosEnAlineacion, partidoDelDia } from "../../_lib/fotmob-min.mjs";
@@ -6501,37 +6501,50 @@ async function handleGet({ request, env: env0, params }) {
     } catch (e) { return json({ updatedAt: Date.now(), items: [], error: String(e) }); }
   }
   if (path === "formaciones") {
-    // Registro de formaciones de cada equipo (FotMob, partidos terminados de la temporada). La web lo usa para no dibujar formaciones que el equipo no juega.
-    const KF = "form:v1";
+    // Registro de formaciones de cada equipo y de los cambios de cada partido (06/12/2026: de Futmondo; antes FotMob, que nos bloquea).
+    // ?run=1 (cron): cada 30 min relee la lista de partidos de la liga (trae la formación de cada equipo) y lee hasta 10 fichas de partidos
+    // terminados nuevos para «quién sustituye a quién» (KV subs:v2).
+    const KF = "form:v2", KS = "subs:v2", LIGA = "504e4f584d8bec9a67000079";
     let reg = null;
     try { reg = await env.PORRA.get(KF, "json"); } catch (e) {}
     if (url.searchParams.has("run")) {
-      reg = reg && reg.eq ? reg : { done: [], eq: {}, pend: [], chk: 0 };
-      const now = Date.now(), UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
-      let cambio = false, n = 0;
+      const now = Date.now();
+      let n = 0, pend = 0;
       try {
-        // Cada 30 min se mira si hay partidos terminados nuevos; los pendientes se leen de 6 en 6
-        if ((!reg.pend || !reg.pend.length) && now - (reg.chk || 0) >= 30 * 60e3) {
-          const lg = await (await fetch("https://www.fotmob.com/api/data/leagues?id=87&ccode3=ESP", { headers: UA })).json();
-          const ids = terminadosFm(((lg || {}).fixtures || {}).allMatches || []);
-          if (ids.length) { reg.pend = ids.filter((id) => reg.done.indexOf(id) < 0); reg.chk = now; cambio = true; }
+        const header = await futbolHeader(env);
+        let rounds = null;
+        if (!reg || !reg.at || now - reg.at >= 30 * 60e3 || (reg.pend && reg.pend.length)) {
+          const r = await futbolPost("/2/league/matches", header, { leagueId: LIGA, championshipId: FUTMONDO_CHAMPIONSHIP });
+          rounds = r && r.answer && r.answer.rounds;
         }
-        while (reg.pend && reg.pend.length && n < 6) {
-          const id = reg.pend[0];
-          const det = await fetch("https://www.fotmob.com/api/data/matchDetails?matchId=" + id, { headers: UA }).then((r) => r.json()).catch(() => null);
-          if (!det || !det.content) break; // falló: se reintenta en la próxima pasada, no se da por leído
-          sumarFormacion(reg, id, formacionesDe(det));
-          reg.pend.shift(); n++; cambio = true;
+        if (Array.isArray(rounds) && rounds.length) {
+          const st = (await env.PORRA.get(KS, "json")) || { done: {}, p: [] };
+          const ids = [];
+          rounds.forEach((r) => (r.matches || []).forEach((m) => { if (m && m.st === "F" && m._id && !st.done[m._id] && Date.parse(m.info && m.info.date) < now - 3 * 3600e3) ids.push([m._id, Date.parse(m.info.date)]); }));
+          for (const [id, at] of ids.slice(0, 10)) {
+            try {
+              const f = await futbolPost("/2/match/fetchmatch", header, { matchId: id, championshipId: FUTMONDO_CHAMPIONSHIP });
+              const pt = subsDeFutmondo(f && f.answer && f.answer.match);
+              if (!pt) continue;
+              st.p.push(Object.assign({ id, at }, pt)); st.done[id] = 1; n++;
+            } catch (e) {}
+          }
+          pend = Math.max(0, ids.length - n);
+          if (n) await env.PORRA.put(KS, JSON.stringify(st));
+          reg = Object.assign(registroFutmondo(rounds), { at: now, pend: pend ? [1] : [] });
+          await env.PORRA.put(KF, JSON.stringify(reg));
         }
       } catch (e) {}
-      if (cambio) { try { await env.PORRA.put(KF, JSON.stringify(reg)); } catch (e) {} }
-      return json({ ok: true, leidos: n, pendientes: (reg.pend || []).length, partidos: reg.done.length });
+      return json({ ok: true, cambiosLeidos: n, pendientes: pend, partidos: reg ? (reg.done || []).length : 0 });
     }
+    if (!reg) { try { reg = await env.PORRA.get("form:v1", "json"); } catch (e) {} }
     return json(formacionesPublico(reg));
   }
   if (path === "sustituciones") {
-    // Titulares a los que suelen cambiar y, si casi siempre entra el mismo, quién (cambios reales de cada partido, KV subs:v1)
-    const st = await env.PORRA.get("subs:v1", "json");
+    // Titulares a los que suelen cambiar y, si casi siempre entra el mismo, quién (cambios reales de cada partido de Futmondo, KV subs:v2;
+    // mientras se rellena, la copia antigua de FotMob, subs:v1)
+    let st = await env.PORRA.get("subs:v2", "json");
+    if (!st || !Array.isArray(st.p) || st.p.length < 60) st = await env.PORRA.get("subs:v1", "json");
     if (!st || !Array.isArray(st.p) || st.p.length < 10) return json({ error: "Aún sin datos." });
     return json({ jugadores: riesgoCambio(agregarSubs(st.p)), partidos: st.p.length, at: Date.now() });
   }

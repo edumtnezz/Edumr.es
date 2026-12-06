@@ -38,3 +38,16 @@ test("ficha: formación, cambios y marcador de cada gol", () => {
 test("ficha parada en juego: no se enseña", () => {
   assert.equal(directoDeFm({ st: "Second Half", h: { score: 2, ps: [] }, a: { score: 1, ps: [] }, tl: [], info: { min: 83 } }, null, {}, false), null);
 });
+
+import { subsDeFutmondo } from "../functions/_lib/sustituciones.mjs";
+import { registroFutmondo, publico } from "../functions/_lib/formaciones.mjs";
+test("cambios y formaciones de Futmondo", () => {
+  const ps = (pre) => Array.from({ length: 11 }, (_, i) => ({ p: { _id: pre + i, name: pre + i }, s: { st: "st" } }));
+  const m = { h: { t: { n: "Barcelona", _id: "b" }, ps: ps("b") }, a: { t: { n: "Celta de Vigo", _id: "c" }, ps: ps("c") }, tl: [{ typ: "subs", h: false, t: 46, p1: { _id: "x", name: "Swedberg" }, p2: { _id: "c4", name: "c4" } }] };
+  const pt = subsDeFutmondo(m);
+  assert.equal(pt.home.st.length, 11);
+  assert.deepEqual(pt.subs[0], { h: 0, m: 46, i: ["x", "Swedberg"], o: ["c4", "c4"], l: 0 });
+  const r = publico(registroFutmondo([{ matches: [{ _id: "1", st: "F", h: { name: "Barcelona", f: "433" }, a: { name: "Celta de Vigo", f: "343" } }, { _id: "2", st: null, h: { name: "Barcelona", f: "442" }, a: { name: "Elche", f: "442" } }] }]));
+  assert.equal(r.partidos, 1);
+  assert.deepEqual(r.equipos[0].f, { "4-3-3": 1 });
+});

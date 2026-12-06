@@ -4,6 +4,7 @@ import { subsDePartido } from "../../functions/_lib/sustituciones.mjs";
 const K = "subs:v1", UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
 export async function apuntarSustituciones(env, f = fetch, now = Date.now()) {
   if (!env || !env.PORRA) return { skipped: "sin kv" };
+  return { skipped: "FotMob bloqueado (01/12/2026): ahora lo hace /formaciones?run=1 con Futmondo" };
   if (new Date(now).getUTCMinutes() % 10 !== 3) return { skipped: "no toca" };
   const lg = await (await f("https://www.fotmob.com/api/data/leagues?id=87&ccode3=ESP", { headers: UA })).json();
   const all = (((lg || {}).fixtures || {}).allMatches) || [];

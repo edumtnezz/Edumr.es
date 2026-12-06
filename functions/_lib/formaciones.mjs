@@ -44,3 +44,19 @@ export function publico(reg) {
   const eq = (reg && reg.eq) || {};
   return { equipos: Object.keys(eq).map((k) => ({ name: eq[k].name, n: eq[k].n, f: eq[k].f })), partidos: ((reg && reg.done) || []).length };
 }
+
+// (06/12/2026) Registro sacado de Futmondo (/2/league/matches: cada partido trae la formación «f» de cada equipo, p. ej. «4231»),
+// que sustituye a FotMob (401 desde el 1/12/2026). Solo partidos terminados («F»).
+export function registroFutmondo(rounds) {
+  let reg = { done: [], eq: {} };
+  for (const r of rounds || []) for (const m of (r && r.matches) || []) {
+    if (!m || m.st !== "F" || !m.h || !m.a) continue;
+    const items = [];
+    for (const t of [m.h, m.a]) {
+      const f = String(t.f || "").replace(/\D/g, "").split("").join("-");
+      if (formOk(f)) items.push({ k: fmKey(t.name), name: t.name, f });
+    }
+    reg = sumar(reg, m._id, items);
+  }
+  return reg;
+}
