@@ -64,7 +64,7 @@
     if (M && M.E) {
       var tb = el("div", "alz-tab2");
       var h = el("div", "alz-tr h"); ["", "Once", "Jugadores bien", "Error"].forEach(function (x) { h.appendChild(el("span", null, x)); }); tb.appendChild(h);
-      [["E7", "Nuestra web (E7)"], ["F", "FutbolFantasy"], ["E5", "E5"], ["E6", "E6 (sin bajas)"], ["E2", "E2"], ["E", "E antigua"], ["E3", "Prueba E3"], ["E4", "Prueba E4 (convocatoria)"]].forEach(function (s) {
+      [["E7", "Nuestra web (E7)"], ["F", "FutbolFantasy"], ["E5", "E5"], ["E9W", "Prueba E9 + FF (web)"], ["E9", "Prueba E9 (no convocados)"], ["E6", "E6 (sin bajas)"], ["E2", "E2"], ["E", "E antigua"], ["E3", "Prueba E3"], ["E4", "Prueba E4 (convocatoria)"]].forEach(function (s) {
         var v = M[s[0]]; if (!v) return;
         var r = el("div", "alz-tr " + s[0]);
         r.appendChild(el("span", null, s[1]));

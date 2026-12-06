@@ -388,7 +388,7 @@ export function normalizar11(pe) {
   return Object.fromEntries(ids.map((id) => [id, Math.round(v[id])]));
 }
 export function marcadorFormulas(resultados) {
-  const V = { FM: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E8: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E7: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E6: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E5: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E4: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, F: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E2: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E3: { n: 0, ok: 0, b: 0, once: 0, p: 0 } };
+  const V = { E9: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E9W: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, FM: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E8: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E7: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E6: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E5: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E4: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, F: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E2: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E3: { n: 0, ok: 0, b: 0, once: 0, p: 0 } };
   const jornadas = new Set();
   for (const r of resultados || []) {
     if (!r.real || !r.real.length || !r.pe || !Object.keys(r.pe).length) continue;
@@ -400,6 +400,9 @@ export function marcadorFormulas(resultados) {
       F: Object.fromEntries(ids.map((id) => [id, ff.has(id) ? Number((r.pf || {})[id] ?? 50) : 0])),
       E2: r.pe2 && Object.keys(r.pe2).length ? r.pe2 : null,
       E3: normalizar11(pe),
+      // E9: nuestra sola con «no convocado» de Futmondo; E9W: la fórmula de la web (E7) con E9 como parte nuestra
+      E9: r.pe9 && Object.keys(r.pe9).length ? r.pe9 : null,
+      E9W: r.pe9 && Object.keys(r.pe9).length ? Object.fromEntries(ids.map((id) => { const e = r.pe9[id] != null ? Number(r.pe9[id]) : Number(pe[id]) || 0; const f = ff.has(id) ? Number((r.pf || {})[id] ?? 50) : 0; const v = (e + f) / 2; return [id, Math.round(ff.has(id) && f >= 50 ? Math.max(50, v) : v)]; })) : null,
       // FM: el once previsto de FotMob (dentro 80 %, fuera 5 %). E8: media de lo nuestro, FutbolFantasy y FotMob; suelo de 50 si FF y FotMob lo ponen
       FM: Array.isArray(r.pfm) && r.pfm.length >= 9 ? Object.fromEntries(ids.map((id) => [id, r.pfm.includes(id) ? 80 : 5])) : null,
       E8: Array.isArray(r.pfm) && r.pfm.length >= 9 ? Object.fromEntries(ids.map((id) => { const e = r.pe6 && r.pe6[id] != null ? Number(r.pe6[id]) : r.pe2 && r.pe2[id] != null ? Number(r.pe2[id]) : Number(pe[id]) || 0; const f = ff.has(id) ? Number((r.pf || {})[id] ?? 50) : 0; const g = r.pfm.includes(id) ? 80 : 5; const v = (e + f + g) / 3; return [id, Math.round(f >= 50 && g >= 50 ? Math.max(50, v) : v)]; })) : null,
