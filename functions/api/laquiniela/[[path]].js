@@ -1,6 +1,6 @@
 import { cleanStarters } from "../../_lib/starters.mjs";
 import { teamPlayedMatches, playedDenominator } from "../../_lib/played.mjs";
-import { sameTeam, pendingMatches, rosterFor, isComplete, claveClub } from "../../_lib/matchpoints.mjs";
+import { sameTeam, pendingMatches, rosterFor, isComplete, claveClub, doneTeams, puedeProvisional, puntosAtascado } from "../../_lib/matchpoints.mjs";
 import { fitLagOf, fitIndex } from "../../_lib/fitness.mjs";
 import { backtest as probBacktest } from "../../_lib/probjugar.mjs";
 import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_lib/change.mjs";
@@ -5042,6 +5042,24 @@ async function getPlayerJornadaPoints(env, playerId, jornada) {
 // El cron los busca cada minuto en cuanto Futmondo los publica tras el final de un partido y los deja
 // guardados, así la página del partido ya los trae al abrirla (sin rayas ni esperas). Todo es dato real
 // de Futmondo: si aún no están publicados, no se guarda nada y la página sigue con su método de siempre.
+// Partido que Futmondo NO ha marcado como terminado (se queda en «Second Half 83\'»): se busca en su lista del día y se lee dentro del partido.
+// Solo si de verdad no está cerrado (si Futmondo lo da por terminado, vale el camino normal y no se usa esto).
+async function partidoAtascado(env, pm) {
+  try {
+    const header = await futbolHeader(env);
+    const dias = [new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date(pm.t)), new Date(pm.t).toISOString().slice(0, 10)].filter((x, i, a) => a.indexOf(x) === i);
+    let hit = null;
+    for (const dia of dias) {
+      const r = await futbolPost("/2/match/bydate", header, { date: dia, championshipId: FUTMONDO_CHAMPIONSHIP });
+      hit = ((r.answer && r.answer.matches) || []).find((x) => x && x.h && x.a && x.league && x.league.dsc === "espana" && sameTeam(teamKey(x.h.name || ""), pm.home) && sameTeam(teamKey(x.a.name || ""), pm.away));
+      if (hit) break;
+    }
+    if (!hit || hit.st === "F" || !hit._id) return null;
+    const f = await futbolPost("/2/match/fetchmatch", header, { matchId: hit._id, championshipId: FUTMONDO_CHAMPIONSHIP });
+    const m = f.answer && f.answer.match;
+    return m && m.h && m.a ? { partido: m, id: String(hit._id), st: hit.st } : null;
+  } catch (e) { return null; }
+}
 const PTJ_PREFIX = "ptj:v2:"; // v2 (09/11/2026): los guardados con v1 tenían 38 valores del J12 desplazados (fichajes tardíos)
 async function recordMatchPoints(env) {
   const out = { checked: 0, saved: [], savedInfo: [], waiting: [] };
@@ -5061,7 +5079,7 @@ async function recordMatchPoints(env) {
     try { jd = await getJornada(env, n); } catch (e) {}
     let rec = null;
     try { rec = await env.PORRA.get(PTJ_PREFIX + n, "json"); } catch (e) {}
-    const done = (rec && rec.teams) || [];
+    const done = doneTeams(rec); // los provisionales se vuelven a mirar hasta que Futmondo publique los definitivos
     const pend = pendingMatches((jd && jd.matches) || [], done, teamKey, now);
     for (const pm of pend) {
       out.checked++;
@@ -5071,27 +5089,43 @@ async function recordMatchPoints(env) {
       // Una sola consulta de prueba: si Futmondo aún no ha publicado los puntos, no se piden los 40 jugadores.
       const probe = roster.filter((p) => sameTeam(teamKey(p.team || ""), pm.home)).sort((a, b) => (Number(b.matches) || 0) - (Number(a.matches) || 0))[0] || roster[0];
       const pr = await getPlayerJornadaPoints(env, probe.id, n);
-      if (!pr || !pr.finished || pr.points == null) { out.waiting.push(pm.home + "-" + pm.away + ":esperando-futmondo"); continue; }
       const results = {};
-      for (let i = 0; i < roster.length; i += 8) {
-        await Promise.all(roster.slice(i, i + 8).map(async (p) => {
-          const r = await getPlayerJornadaPoints(env, p.id, n);
-          results[p.id] = r ? { p: r.points, f: !!r.finished } : null;
-        }));
+      let provisional = false;
+      if (!pr || !pr.finished || pr.points == null) {
+        // Futmondo aún no ha publicado. Si lleva 2 h 30 min del inicio, football-data lo da por terminado y Futmondo lo dejó sin cerrar, se sacan los puntos que enseña su app (provisionales).
+        const yaProv = !!(rec && rec.prov && rec.prov[pm.home] && rec.prov[pm.away]);
+        if (yaProv) { out.waiting.push(pm.home + "-" + pm.away + ":provisional"); continue; }
+        if (!puedeProvisional(pm, now)) { out.waiting.push(pm.home + "-" + pm.away + ":esperando-futmondo"); continue; }
+        const at = await partidoAtascado(env, pm);
+        if (!at) { out.waiting.push(pm.home + "-" + pm.away + ":esperando-futmondo"); continue; }
+        const pp = puntosAtascado(at.partido, leagueMatchPoints);
+        roster.forEach((p) => { results[p.id] = pp[p.id] || null; });
+        provisional = true;
+      } else {
+        for (let i = 0; i < roster.length; i += 8) {
+          await Promise.all(roster.slice(i, i + 8).map(async (p) => {
+            const r = await getPlayerJornadaPoints(env, p.id, n);
+            results[p.id] = r ? { p: r.points, f: !!r.finished } : null;
+          }));
+        }
       }
       if (!isComplete(results, roster.length)) { out.waiting.push(pm.home + "-" + pm.away + ":incompleto"); continue; }
       // Se relee antes de escribir por si otro partido de la misma jornada se guardó mientras tanto
       let cur2 = null;
       try { cur2 = await env.PORRA.get(PTJ_PREFIX + n, "json"); } catch (e) {}
       // Otra pasada del cron ya guardó este partido mientras éste leía los 40 jugadores: no se repite (ni el aviso de Telegram)
-      if (cur2 && Array.isArray(cur2.teams) && cur2.teams.indexOf(pm.home) >= 0 && cur2.teams.indexOf(pm.away) >= 0) { out.waiting.push(pm.home + "-" + pm.away + ":ya-guardado"); continue; }
+      // (un guardado provisional sí se sustituye por el definitivo; un provisional no se repite)
+      const eraProv = !!(cur2 && cur2.prov && (cur2.prov[pm.home] || cur2.prov[pm.away]));
+      if (cur2 && Array.isArray(cur2.teams) && cur2.teams.indexOf(pm.home) >= 0 && cur2.teams.indexOf(pm.away) >= 0 && (provisional || !eraProv)) { out.waiting.push(pm.home + "-" + pm.away + ":ya-guardado"); continue; }
       const store = cur2 && cur2.pts ? cur2 : { at: 0, pts: {}, teams: [] };
       Object.keys(results).forEach((id) => { const r = results[id]; if (r && r.f === true && r.p != null) store.pts[id] = r.p; });
       [pm.home, pm.away].forEach((k) => { if (store.teams.indexOf(k) < 0) store.teams.push(k); });
       store.at = Date.now();
       store.ta = store.ta || {}; // hora real en que se guardaron los puntos de cada equipo (para el aviso del Inicio)
-      [pm.home, pm.away].forEach((k) => { if (!store.ta[k]) store.ta[k] = store.at; });
-      try { await env.PORRA.put(PTJ_PREFIX + n, JSON.stringify(store), { expirationTtl: 120 * 24 * 3600 }); out.saved.push(pm.home + "-" + pm.away); const nm = (k) => { const q = roster.find((x) => sameTeam(teamKey(x.team || ""), k)); return q ? q.team : k; }; out.savedInfo.push({ j: n, home: nm(pm.home), away: nm(pm.away) }); } catch (e) { out.waiting.push(pm.home + "-" + pm.away + ":kv-error"); }
+      [pm.home, pm.away].forEach((k) => { if (!store.ta[k] || (!provisional && eraProv)) store.ta[k] = store.at; });
+      store.prov = store.prov || {}; // equipos con puntos PROVISIONALES (partido sin cerrar en Futmondo)
+      [pm.home, pm.away].forEach((k) => { if (provisional) store.prov[k] = store.at; else delete store.prov[k]; });
+      try { await env.PORRA.put(PTJ_PREFIX + n, JSON.stringify(store), { expirationTtl: 120 * 24 * 3600 }); out.saved.push(pm.home + "-" + pm.away); const nm = (k) => { const q = roster.find((x) => sameTeam(teamKey(x.team || ""), k)); return q ? q.team : k; }; out.savedInfo.push({ j: n, home: nm(pm.home), away: nm(pm.away), ...(provisional ? { prov: 1 } : {}) }); } catch (e) { out.waiting.push(pm.home + "-" + pm.away + ":kv-error"); }
     }
   }
   return out;
@@ -6907,7 +6941,7 @@ async function handleGet({ request, env: env0, params }) {
           });
         } catch (e) {}
       }
-      return json({ jornada: j, pts: (rec && rec.pts) || {}, teams: (rec && rec.teams) || [], items });
+      return json({ jornada: j, pts: (rec && rec.pts) || {}, teams: (rec && rec.teams) || [], prov: Object.keys((rec && rec.prov) || {}), items });
     } catch (e) { return json({ jornada: 0, pts: {} }); }
   }
   if (path === "puntos") {

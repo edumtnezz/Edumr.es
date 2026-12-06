@@ -190,9 +190,10 @@ export function puntosPartido(ps, pts, it, marcador) {
   const chips = [
     marcador ? "= MARCADOR | " + marcador + " | az | " + it.home + " – " + it.away : "",
     "= MEJOR | " + sg(num(mejor)) + " puntos | ok | " + mejor.name,
+    it.prov ? "= PROVISIONAL | Sin cerrar en Futmondo | mo | Se corrigen solos" : "", // Futmondo no ha marcado el partido como terminado (ver matchpoints.mjs)
   ].filter(Boolean);
   const id = "artpuntos" + Number(it.j) + String(it.home + it.away).toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "").slice(0, 10);
-  const a = item(id, "Puntos del " + it.home + " – " + it.away + " (J" + Number(it.j) + ")", "Los puntos de Futmondo de los jugadores del partido.", [
+  const a = item(id, "Puntos del " + it.home + " – " + it.away + " (J" + Number(it.j) + ")", (it.prov ? "Puntos PROVISIONALES: Futmondo no ha cerrado el partido y faltan sus últimos minutos. Se corrigen solos cuando los publique." : "Los puntos de Futmondo de los jugadores del partido."), [
     { titulo: "Resumen", nota: "", filas: chips },
     { titulo: it.home, nota: "", filas: H.map((p) => "+ " + nm(p) + " | " + sg(num(p))) },
     { titulo: it.away, nota: "", filas: A.map((p) => "+ " + nm(p) + " | " + sg(num(p))) },

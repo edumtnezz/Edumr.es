@@ -37,7 +37,7 @@ export function pendingMatches(matches, done, keyOf, now) {
     if (!h || !a) return;
     const isDone = (k) => (done || []).some((d) => sameTeam(d, k));
     if (isDone(h) && isDone(a)) return;
-    out.push({ home: h, away: a, t });
+    out.push({ home: h, away: a, t, fin });
   });
   return out;
 }
@@ -57,4 +57,38 @@ export function isComplete(results, rosterSize) {
   const ids = Object.keys(results || {});
   const fin = ids.filter((id) => results[id] && results[id].f === true && results[id].p != null).length;
   return fin >= 14 && rosterSize > 0 && fin / rosterSize >= 0.8;
+}
+
+// Equipos con sus puntos DEFINITIVOS. Los guardados como provisionales (`rec.prov`, ver abajo) no cuentan: se vuelven a mirar hasta que Futmondo cierre el partido.
+export function doneTeams(rec) {
+  const prov = (rec && rec.prov) || {};
+  return ((rec && rec.teams) || []).filter((k) => !prov[k]);
+}
+
+// 06/12/2026 (Villarreal–Real Sociedad): Futmondo dejó el partido en «Second Half 83'» (2-1; acabó 3-1) y no lo marcó terminado nunca.
+// Un partido así no sale en la lista de partidos del jugador (`/2/player/matches`), así que el aviso de puntos no saltaba, aunque la
+// app de Futmondo SÍ enseña los puntos: salen de los datos de cada jugador DENTRO del partido (`/2/match/fetchmatch` → h.ps / a.ps).
+// Se usan solo si football-data da el partido por terminado y han pasado 2 h 30 min del inicio; se guardan como PROVISIONALES
+// (faltan los últimos minutos que Futmondo no recogió) y se sustituyen solos cuando Futmondo publique los suyos.
+export const ESPERA_ATASCADO = 150 * 60000;
+export function puedeProvisional(pm, now) {
+  return !!(pm && pm.fin && pm.t && now >= pm.t + ESPERA_ATASCADO);
+}
+
+// partido: `answer.match` de fetchmatch. leaguePts(po, data, role): puntos de la liga (los mismos que el histórico: comprobado con partidos ya cerrados).
+// Devuelve { idJugador: { p, f: true } | null }. Titular o suplente que entró = puntos calculados; banquillo sin jugar o no convocado = 0 (como `fitness`).
+export function puntosAtascado(partido, leaguePts) {
+  const res = {};
+  [partido && partido.h, partido && partido.a].forEach((lado) => {
+    ((lado && lado.ps) || []).forEach((x) => {
+      const id = x && x.p && x.p._id;
+      const s = (x && x.s) || {};
+      if (!id) return;
+      if (s.st === "st" || s.st === "bc") {
+        const v = leaguePts(s.po, s.data, x.p.role);
+        res[id] = v == null || !Number.isFinite(v) ? null : { p: v, f: true };
+      } else if (s.st === "b" || s.st === "nc") res[id] = { p: 0, f: true };
+    });
+  });
+  return res;
 }

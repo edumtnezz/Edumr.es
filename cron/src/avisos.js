@@ -614,7 +614,7 @@ export function textoPuntos(it) {
   // Resumen corto: los puntos de todos los jugadores de cada equipo (de mayor a menor), una línea por equipo. Sin datos de jugadores: solo el partido.
   const eq = Array.isArray(it.eq) ? it.eq.filter((e) => e && e.n && Array.isArray(e.j) && e.j.length) : [];
   const lin = eq.map((e) => "<b>" + esc(e.n) + "</b>\n" + e.j.map(esc).join(" · ")).join("\n\n");
-  return "✅ <b>PUNTOS DE FUTMONDO</b>\n<b>" + cab + "</b>" + (lin ? "\n\n" + lin : "") + "\n\n👉 " + enlace;
+  return "✅ <b>PUNTOS DE FUTMONDO" + (it.prov ? " (PROVISIONALES)" : "") + "</b>\n<b>" + cab + "</b>" + (lin ? "\n\n" + lin : "") + (it.prov ? "\n\n⚠️ Futmondo no ha cerrado el partido: se corrigen solos cuando publique los definitivos." : "") + "\n\n👉 " + enlace;
 }
 export async function colaPuntos(env, items) {
   if (!env || !env.PORRA || !Array.isArray(items) || !items.length) return 0;
@@ -629,7 +629,7 @@ export async function colaPuntos(env, items) {
     if (q.some((x) => x.j === it.j && x.home === it.home && x.away === it.away)) return;
     if (sent.indexOf(ptsClave(it)) >= 0) return; // ya se avisó de este partido
     const eq = Array.isArray(it.eq) ? it.eq.slice(0, 2).map((e) => ({ n: String(e.n), j: (e.j || []).slice(0, 40).map(String) })) : undefined;
-    q.push({ j: Number(it.j), home: String(it.home), away: String(it.away), art: it.art ? String(it.art) : undefined, top: Array.isArray(it.top) ? it.top.map(String).slice(0, 3) : undefined, eq, marcador: it.marcador ? String(it.marcador) : undefined }); n++;
+    q.push({ j: Number(it.j), home: String(it.home), away: String(it.away), art: it.art ? String(it.art) : undefined, top: Array.isArray(it.top) ? it.top.map(String).slice(0, 3) : undefined, eq, marcador: it.marcador ? String(it.marcador) : undefined, prov: it.prov ? 1 : undefined }); n++;
   });
   if (n) { try { await env.PORRA.put(PTS_Q_KEY, JSON.stringify(q.slice(-40))); } catch (e) { return 0; } }
   return n;
