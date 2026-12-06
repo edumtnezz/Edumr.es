@@ -6,7 +6,9 @@ const BASE = (process.env.BASE || "https://edumr.es").replace(/\/$/, "");
 const intentos = Number(process.env.SMOKE_TRIES || 6);
 
 const paginas = [
-  { ruta: "/", debe: ["Aplicaciones y automatizaciones"] },
+  { ruta: "/", debe: ["Aplicaciones y", "automatizaciones", "Proyectos propios", "site.css"] },
+  { ruta: "/proyectos/", debe: ["EduDownloader", "TrackerEdu", "Entrar en Fantasy"] },
+  { ruta: "/jasstrack/", debe: ["Descargar e instalar", "jasstrack.apk"] },
   { ruta: "/fantasy/", debe: ["Futmondo"] },
   { ruta: "/fantasy/guiafantasy/", debe: ["Guía Fantasy", "teams.js"] },
   { ruta: "/fantasy/quiniela/", debe: ["Quiniela"] },

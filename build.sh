@@ -2,10 +2,12 @@
 set -e
 rm -rf dist
 mkdir -p dist
-for f in index.html theme.css 404.html script.js theme-init.js styles.css favicon.ico favicon.png _headers _redirects; do
+for f in index.html 404.html site.css site.js theme-init.js favicon.ico favicon.png _headers _redirects; do
   if [ -f "$f" ]; then cp "$f" dist/; fi
 done
 [ -d img ] && cp -r img dist/
+[ -d fonts ] && cp -r fonts dist/
+[ -d proyectos ] && cp -r proyectos dist/
 [ -d fantasy ] && cp -r fantasy dist/
 [ -d padel ] && cp -r padel dist/
 [ -d jasstrack ] && cp -r jasstrack dist/

@@ -1,9 +1,5 @@
 (function () {
-  try {
-    var s = localStorage.getItem("theme");
-    if (s === "dark") document.documentElement.removeAttribute("data-theme");
-    else document.documentElement.setAttribute("data-theme", "light");
-  } catch (e) {
-    document.documentElement.setAttribute("data-theme", "light");
-  }
+  var t = "light";
+  try { if (localStorage.getItem("theme") === "dark") t = "dark"; } catch (e) {}
+  document.documentElement.setAttribute("data-theme", t);
 })();

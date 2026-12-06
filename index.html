@@ -1,414 +1,109 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>EduMR | Automatización y Desarrollo</title>
-  <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
-  <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
-  <link rel="shortcut icon" href="favicon.ico">
-  <meta name="description" content="Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo. Web oficial de Edu MR.">
-  <meta name="keywords" content="Edu MR, edumr.es, EduMR | Automatización y Desarrollo, desarrollo, inteligencia artificial, automatización, JassTrack, Vinted, Wallapop">
-  <meta name="author" content="Edu MR">
-  <meta name="robots" content="index, follow">
-  <meta name="theme-color" content="#07090e">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="EduMR | Automatización y Desarrollo">
-  <meta property="og:description" content="Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo.">
-  <meta property="og:url" content="https://edumr.es">
-  <meta property="og:site_name" content="EduMR | Automatización y Desarrollo">
-  <meta name="twitter:card" content="summary">
-  <meta name="twitter:title" content="EduMR | Automatización y Desarrollo">
-  <meta name="twitter:description" content="Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo.">
-  <link rel="canonical" href="https://edumr.es">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    "name": "Edu MR",
-    "url": "https://edumr.es",
-    "sameAs": [],
-    "jobTitle": "Creador y Desarrollador Digital",
-    "knowsAbout": ["Desarrollo Android", "Inteligencia Artificial", "Automatización", "Bots de Telegram", "Infraestructura VPS"]
-  }
-  </script>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "EduMR | Automatización y Desarrollo",
-    "url": "https://edumr.es",
-    "description": "Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo.",
-    "inLanguage": "es"
-  }
-  </script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script src="theme-init.js"></script>
-  <link rel="stylesheet" href="theme.css?v=3">
-  <link rel="stylesheet" href="styles.css?v=22">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EduMR | Automatización y Desarrollo</title>
+<meta name="description" content="Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo. Web oficial de Edu MR.">
+<meta name="author" content="Edu MR">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#edeff2">
+<link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="/img/favicon-64.png">
+<link rel="shortcut icon" href="/favicon.ico">
+<link rel="canonical" href="https://edumr.es">
+<meta property="og:type" content="website">
+<meta property="og:title" content="EduMR | Automatización y Desarrollo">
+<meta property="og:description" content="Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo.">
+<meta property="og:url" content="https://edumr.es">
+<meta property="og:site_name" content="EduMR | Automatización y Desarrollo">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="EduMR | Automatización y Desarrollo">
+<meta name="twitter:description" content="Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": "Edu MR",
+  "url": "https://edumr.es",
+  "sameAs": [],
+  "jobTitle": "Creador y Desarrollador Digital",
+  "knowsAbout": ["Desarrollo Android", "Inteligencia Artificial", "Automatización", "Bots de Telegram", "Infraestructura VPS"]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "name": "EduMR | Automatización y Desarrollo",
+  "url": "https://edumr.es",
+  "description": "Espacio personal de Edu MR. Proyectos, automatización, IA y desarrollo.",
+  "inLanguage": "es"
+}
+</script>
+<link rel="preload" href="/fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme-init.js"></script>
+<link rel="stylesheet" href="/site.css?v=1">
 </head>
 <body>
-
-  <!-- Fondo interactivo con partículas -->
-  <canvas id="bgCanvas"></canvas>
-
-  <!-- Barra superior (estilo Aureum) -->
-  <header class="site-nav">
-    <div class="site-nav-in">
-      <a href="#sec-inicio" class="logo">
-        <div class="logo-emblem">
-          <svg width="22" height="22" viewBox="0 0 32 32" fill="none">
-            <rect width="32" height="32" rx="9" fill="url(#logoG)"/>
-            <path d="M10 8.5H22M10 16H18.5M10 23.5H22" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
-            <defs>
-              <linearGradient id="logoG" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-                <stop stop-color="#22c55e"/>
-                <stop offset="1" stop-color="#10b981"/>
-              </linearGradient>
-            </defs>
-          </svg>
-        </div>
-        <span class="logo-text">EduMR<span class="accent">.es</span></span>
-      </a>
-
-      <nav class="site-links">
-        <a href="#sec-proyectos">Proyectos</a>
-        <a href="#sec-demos">Demos</a>
-        <a href="/fantasy/">Futmondo</a>
-      </nav>
-
-      <div class="site-nav-right">
-        <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema">
-          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/></svg>
-          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main>
-    <div class="view" id="view-inicio">
-    <!-- Hero Section -->
-    <section class="hero" id="sec-inicio">
-      <div class="hero-content">
-        <h1 class="hero-title">Aplicaciones y automatizaciones <span class="gradient-text">con IA</span></h1>
-        <div class="typewriter-container">
-          <span class="typewriter-prefix">&gt; </span>
-          <span class="typewriter-text" id="typewriter"></span>
-          <span class="cursor">|</span>
-        </div>
-
-        <p class="hero-description">
-          Construyo aplicaciones, automatizaciones y proyectos digitales de principio a fin, apoyándome en los modelos de IA más avanzados del momento. Todo con infraestructura propia, máxima velocidad y un diseño cuidado hasta el último detalle.
-        </p>
-
-        <div class="hero-buttons">
-          <a class="btn btn-primary" href="#sec-proyectos">
-            <span>Ver Mis Proyectos</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-          </a>
-        </div>
-
-        <!-- Tech Quick Bar -->
-        <div class="tech-bar">
-          <span class="tech-pill">Claude Sonnet 4.6</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">Gemini 3.8</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">DeepSeek V4</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">VPS &amp; edumr.es</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">La Quiniela</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">La Porra</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">La Puja</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">Mercado</span>
-          <span class="tech-dot">&bull;</span>
-          <span class="tech-pill">EduDownloader</span>
-        </div>
-      </div>
-    </section>
-    </div>
-
-    <!-- Proyectos (unificado con el cuadro de stats) -->
-    <div class="view" id="view-proyectos">
-    <section class="section projects-section" id="sec-proyectos">
-      <div class="container">
-        <p class="why-eyebrow">Proyectos propios</p>
-        <div class="why-line"></div>
-        <div class="why-grid">
-          <div class="why-item"><span class="why-num">4</span><span class="why-label">Proyectos en producción</span></div>
-          <div class="why-item"><span class="why-num">3</span><span class="why-label">Modelos de IA integrados</span></div>
-          <div class="why-item"><span class="why-num">24<i class="slash">/</i>7</span><span class="why-label">Automatización en marcha</span></div>
-          <div class="why-item"><span class="why-num">100<i class="pct">%</i></span><span class="why-label">Infraestructura propia</span></div>
-        </div>
-        <div class="projects-grid">
-          <!-- Proyecto 1: Futmondo (el que más se usa: va primero) -->
-          <div class="project-card featured-project quiniela-project">
-            <div class="project-top">
-              <div class="project-logo-wrap">
-                <img src="img/balonmundial.webp" alt="Balón" class="project-logo" loading="lazy" width="120" height="120">
-              </div>
-              <div class="project-main-info">
-                <div class="project-header">
-                  <div class="badge-group">
-                    <span class="project-badge highlight-badge">En vivo</span>
-                    <span class="model-badge deepseek-badge">Uso diario</span>
-                  </div>
-                  <span class="project-year">2026</span>
-                </div>
-                <h3>Futmondo</h3>
-                <p class="project-tagline">Valores, alineaciones y tres juegos con tus compañeros</p>
-              </div>
-            </div>
-            <p class="project-desc">
-              La web que uso todos los días: <strong>Guía Fantasy</strong> con valores de mercado, alineaciones probables y confirmadas, noticias y fichas de cada jugador; y tres juegos entre compañeros: <strong>La Quiniela</strong> (1X2 semanal), <strong>La Porra</strong> (resultado exacto con primas) y <strong>La Puja</strong> (subastas de los martes con contador y ganador automático). Todo con datos reales de Futmondo, FutbolFantasy y football-data, backend propio y avisos por Telegram.
-            </p>
-            <div class="project-tech">
-              <span>Guía Fantasy</span>
-              <span>Alineaciones</span>
-              <span>Cuentas con código</span>
-              <span>Telegram</span>
-              <span>Datos en vivo</span>
-              <span>Anti-trampas</span>
-            </div>
-            <div class="project-actions">
-              <a href="/fantasy/" class="btn btn-primary">
-                <span>Entrar en Futmondo</span>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
-              </a>
-            </div>
-          </div>
-
-          <!-- Proyecto 2: JassTrack -->
-          <div class="project-card featured-project">
-            <div class="project-top">
-              <div class="project-logo-wrap">
-                <img src="img/jasstrack.webp" alt="Logo JassTrack" class="project-logo" loading="lazy" width="120" height="120">
-              </div>
-              <div class="project-main-info">
-                <div class="project-header">
-                  <div class="badge-group">
-                    <span class="project-badge highlight-badge">App Android</span>
-                    <span class="model-badge">Claude Sonnet 4.6</span>
-                  </div>
-                  <span class="project-year">2026</span>
-                </div>
-                <h3>JassTrack</h3>
-                <p class="project-tagline">Control inteligente de medicación y pastillas con aviso al cuidador</p>
-              </div>
-            </div>
-            <p class="project-desc">
-              Aplicación Android desarrollada conjuntamente con <strong>Claude Sonnet 4.6</strong> pensada para el seguimiento riguroso de tomas médicas. Envía una <strong>alerta inmediata a la persona cuidadora</strong> en el momento exacto en que se realiza la toma. Cuenta con control automático de stock de pastillas, asistente con <strong>IA personal</strong>, calendario de dosis y una <strong>notificación semanal de seguimiento</strong> con el balance de cumplimiento.
-            </p>
-            <div class="project-tech">
-              <span>Android</span>
-              <span>Claude Sonnet 4.6</span>
-              <span>Alerta Cuidador</span>
-              <span>Stock Pastillas</span>
-              <span>IA Personal</span>
-              <span>Calendario</span>
-              <span>Reporte Semanal</span>
-            </div>
-          </div>
-
-          <!-- Proyecto 2: TrackerEdu (Bot Alertas Telegram) -->
-          <div class="project-card featured-project">
-            <div class="project-top">
-              <div class="project-logo-wrap round-wrap">
-                <img src="img/tracker-edu.webp" alt="Logo TrackerEdu" class="project-logo" loading="lazy" width="120" height="120">
-              </div>
-              <div class="project-main-info">
-                <div class="project-header">
-                  <div class="badge-group">
-                    <span class="project-badge">Bot &amp; Scraping</span>
-                    <span class="model-badge deepseek-badge">DeepSeek V4</span>
-                  </div>
-                  <span class="project-year">2026</span>
-                </div>
-                <h3>TrackerEdu</h3>
-                <p class="project-tagline">Bot de alertas Telegram para Vinted y Wallapop</p>
-              </div>
-            </div>
-            <p class="project-desc">
-              Desarrollado con <strong>DeepSeek V4</strong>. Bot de Telegram para la detección y notificación inmediata de oportunidades en plataformas de compraventa. Incorpora monitorización constante de artículos, <strong>control y evolución de precios</strong> para detectar gangas, e integración de <strong>traducción en directo</strong> para artículos internacionales sin fricción.
-            </p>
-            <div class="project-tech">
-              <span>DeepSeek V4</span>
-              <span>Telegram API</span>
-              <span>Vinted &amp; Wallapop</span>
-              <span>Control de Precios</span>
-              <span>Traducción Live</span>
-              <span>Alertas 24/7</span>
-            </div>
-          </div>
-
-          <!-- Proyecto 3: EduDownloader -->
-          <div class="project-card featured-project">
-            <div class="project-top">
-              <div class="project-logo-wrap">
-                <img src="img/edudownloader.webp" alt="EduDownloader" class="project-logo" loading="lazy" width="120" height="120">
-              </div>
-              <div class="project-main-info">
-                <div class="project-header">
-                  <div class="badge-group">
-                    <span class="project-badge">App de PC</span>
-                  </div>
-                  <span class="project-year">2026</span>
-                </div>
-                <h3>EduDownloader</h3>
-                <p class="project-tagline">Descarga listas de reproducción de YouTube, Spotify y SoundCloud</p>
-              </div>
-            </div>
-            <p class="project-desc">
-              Aplicación de escritorio para <strong>descargar listas de reproducción enteras</strong> (o canciones sueltas) de <strong>YouTube, Spotify y SoundCloud</strong>, convertirlas a <strong>MP3</strong> y pasarlas fácilmente a un <strong>USB para el coche</strong>. Sencilla y rápida, pensada para llenar el pincho con las canciones que quieras llevar.
-            </p>
-            <div class="project-tech">
-              <span>Windows / PC</span>
-              <span>YouTube</span>
-              <span>Spotify</span>
-              <span>SoundCloud</span>
-              <span>Listas de reproducción</span>
-              <span>MP3</span>
-              <span>USB coche</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-    </div>
-
-    <!-- Demos -->
-    <div class="view" id="view-demos">
-    <section class="section" id="sec-demos">
-      <div class="container">
-        <div class="divider"><span>Demos</span></div>
-        <div class="section-heading">
-          <h2 class="section-title">Cómo funcionan mis apps</h2>
-          <p class="section-sub">Pulsa cada punto para ver la pantalla.</p>
-        </div>
-        <div class="demo-tabs">
-          <button class="demo-tab active" data-demo="jasstrack">JassTrack</button>
-          <button class="demo-tab" data-demo="trackeredu">TrackerEdu</button>
-          <button class="demo-tab" data-demo="edudownloader">EduDownloader</button>
-        </div>
-        <div class="demo-panel" data-demo="jasstrack">
-        <p class="demo-panel-sub">Control de medicación y aviso al cuidador.</p>
-        <div class="demo-wrap">
-          <div class="demo-phone">
-            <div class="demo-cam"></div>
-            <div class="demo-screen">
-              <img class="demo-img" src="img/demo/jasstrack-2.png" alt="JassTrack — Hoy" loading="lazy">
-              <div class="demo-fallback" hidden>
-                <span>📱</span>
-                <p>Coloca aquí las capturas en <code>img/demo/jasstrack-N.png</code></p>
-              </div>
-            </div>
-          </div>
-          <div class="demo-steps" id="demoSteps">
-            <button class="demo-step active" data-img="img/demo/jasstrack-2.png" data-alt="Pantalla Hoy">
-              <span class="demo-step-n">1</span>
-              <div><b>Hoy</b><small>Tomas del día, aviso de stock, calendario y adherencia.</small></div>
-            </button>
-            <button class="demo-step" data-img="img/demo/jasstrack-3.png" data-alt="Medicamentos y stock">
-              <span class="demo-step-n">2</span>
-              <div><b>Medicamentos</b><small>Añade pastillas, dosis, horarios y control de stock.</small></div>
-            </button>
-            <button class="demo-step" data-img="img/demo/jasstrack-4.png" data-alt="Historial y adherencia">
-              <span class="demo-step-n">3</span>
-              <div><b>Historial</b><small>Adherencia del mes y calendario de cumplimiento.</small></div>
-            </button>
-            <button class="demo-step" data-img="img/demo/jasstrack-5.png" data-alt="Citas médicas">
-              <span class="demo-step-n">4</span>
-              <div><b>Citas</b><small>Tus próximas visitas médicas, con cuenta atrás.</small></div>
-            </button>
-            <button class="demo-step" data-img="img/demo/jasstrack-1.png" data-alt="EduarIA, asistente personal">
-              <span class="demo-step-n">5</span>
-              <div><b>EduarIA, tu asistente</b><small>Pregúntale por tu medicación o cómo te sientes.</small></div>
-            </button>
-          </div>
-        </div>
-        </div>
-
-        <div class="demo-panel hidden" data-demo="trackeredu">
-        <p class="demo-panel-sub">Bot de alertas de Vinted y Wallapop.</p>
-        <div class="demo-wrap">
-          <div class="demo-phone">
-            <div class="demo-cam"></div>
-            <div class="demo-screen">
-              <img class="demo-img" src="img/demo/trackeredu-3.jpg?v=5" alt="TrackerEdu — gestor de alertas" loading="lazy">
-              <div class="demo-fallback" hidden>
-                <span>📱</span>
-                <p>Coloca aquí las capturas en <code>img/demo/trackeredu-N.png</code></p>
-              </div>
-            </div>
-          </div>
-          <div class="demo-steps">
-            <button class="demo-step active" data-img="img/demo/trackeredu-3.jpg?v=5" data-alt="Gestor de alertas">
-              <span class="demo-step-n">1</span>
-              <div><b>Gestiona tus alertas</b><small>Crea, edita o borra alertas con filtros de precio, marca, estado y palabras excluidas.</small></div>
-            </button>
-            <button class="demo-step" data-img="img/demo/trackeredu-1.jpg?v=5" data-alt="Aviso de producto en Telegram">
-              <span class="demo-step-n">2</span>
-              <div><b>Te llega el aviso</b><small>Foto, precio, media de mercado, estado, marca, vendedor y descripción (traducida si hace falta).</small></div>
-            </button>
-            <button class="demo-step" data-img="img/demo/trackeredu-2.jpg?v=5" data-alt="Lista de avisos">
-              <span class="demo-step-n">3</span>
-              <div><b>Todos los avisos</b><small>La lista de productos que han saltado en cada alerta, con acceso directo al anuncio.</small></div>
-            </button>
-          </div>
-        </div>
-        </div>
-
-        <div class="demo-panel hidden" data-demo="edudownloader">
-        <p class="demo-panel-sub">App de escritorio (PC): descarga listas de YouTube, Spotify y SoundCloud y pásalas al USB del coche.</p>
-        <div class="demo-wrap pc-wrap">
-          <div class="pc">
-            <div class="pc-bar"><span class="pc-dots"><i></i><i></i><i></i></span><span class="pc-title">EduDownloader</span></div>
-            <div class="pc-screen">
-              <img class="demo-img" src="img/demo/edudownloader-1.png" alt="EduDownloader" loading="lazy">
-              <div class="demo-fallback" hidden>
-                <span>🖥️</span>
-                <p>Coloca aquí las capturas en <code>img/demo/edudownloader-N.png</code></p>
-              </div>
-            </div>
-          </div>
-          <div class="demo-steps">
-            <button class="demo-step active" data-img="img/demo/edudownloader-1.png" data-alt="Descargas y cola">
-              <span class="demo-step-n">1</span>
-              <div><b>Descargas y cola</b><small>Pega el enlace o la lista y ve en directo el progreso y la conversión a MP3.</small></div>
-            </button>
-            <button class="demo-step" data-img="img/demo/edudownloader-2.png" data-alt="Ajustes">
-              <span class="demo-step-n">2</span>
-              <div><b>Ajustes</b><small>Carpeta destino, calidad MP3, Spotify y cookies.</small></div>
-            </button>
-          </div>
-        </div>
-        </div>
-      </div>
-    </section>
-    </div>
-  </main>
-
-  <footer class="footer">
-    <div class="container footer-content">
-      <div class="footer-logo">
-        <span class="logo-text">EduMR<span class="accent">.es</span></span>
-        <p>Espacio personal &bull; Desarrollos, IA y automatización.</p>
-      </div>
-      <div class="footer-copy">
-        <p>&copy; 2026 Edu MR. Todos los derechos reservados.</p>
-      </div>
-    </div>
-  </footer>
-
-  <script src="script.js?v=7"></script>
-  <script src="/fantasy/vista.js?v=1" defer></script>
+<header class="top">
+  <div class="top-in">
+    <a class="marca" href="/" aria-label="EduMR.es, inicio"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="currentColor"/><path class="em-l" d="M10 8.5H22M10 16H18.5M10 23.5H22" stroke-width="3.2" stroke-linecap="round" fill="none"/></svg><span>EduMR<i>.es</i></span></a>
+    <nav class="links" aria-label="Principal"><a href="/" aria-current="page">Inicio</a><a href="/proyectos/">Proyectos</a><a href="/padel/">Pádel</a><a href="/jasstrack/">JassTrack</a><a href="/fantasy/">Fantasy</a></nav>
+    <button class="tema" id="tema" type="button" aria-label="Cambiar tema"><svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <h1 class="h"><span class="ln"><span>Aplicaciones y</span></span><span class="ln"><span>automatizaciones</span></span><span class="ln"><span>con IA</span></span></h1>
+    <p class="lead">Construyo aplicaciones, automatizaciones y proyectos digitales de principio a fin, apoyándome en los modelos de IA más avanzados del momento.</p>
+  </section>
+  <div class="sec-h"><h2>Proyectos propios</h2><a href="/proyectos/">Ver Proyectos</a></div>
+  <ul class="obras">
+    <li><a class="band b-fan" href="/fantasy/">
+      <span class="b-top"><span class="pill">En vivo</span><span class="pill">Uso diario</span></span>
+      <span class="b-name h">Fantasy</span>
+      <span class="b-logo"><img src="/img/balonmundial.webp" alt="" width="92" height="92" loading="lazy"></span>
+      <span class="b-desc">Valores, alineaciones y tres juegos con tus compañeros</span>
+      <span class="b-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+    </a></li>
+    <li><a class="band b-pad" href="/padel/">
+      <span class="b-top"><span class="pill">Catálogo</span><span class="pill">Analizar</span><span class="pill">Comparar</span></span>
+      <span class="b-name h">Pádel</span>
+      <span class="b-logo"><img src="/padel/favicon.svg" alt="" width="92" height="92" loading="lazy"></span>
+      <span class="b-desc">Comparador de palas de pádel: fichas con datos reales, analizador de anuncios de Vinted y comparativa lado a lado.</span>
+      <span class="b-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+    </a></li>
+    <li><a class="band b-jas" href="/jasstrack/">
+      <span class="b-top"><span class="pill">App Android</span><span class="pill">Claude Sonnet 4.6</span></span>
+      <span class="b-name h">JassTrack</span>
+      <span class="b-logo"><img src="/img/jasstrack.webp" alt="" width="92" height="92" loading="lazy"></span>
+      <span class="b-desc">Control inteligente de medicación y pastillas con aviso al cuidador</span>
+      <span class="b-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+    </a></li>
+    <li><a class="band b-trk" href="/proyectos/#trackeredu">
+      <span class="b-top"><span class="pill">Bot &amp; Scraping</span><span class="pill">DeepSeek V4</span></span>
+      <span class="b-name h">TrackerEdu</span>
+      <span class="b-logo"><img src="/img/tracker-edu.webp" alt="" width="92" height="92" loading="lazy"></span>
+      <span class="b-desc">Bot de alertas Telegram para Vinted y Wallapop</span>
+      <span class="b-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+    </a></li>
+    <li><a class="band b-dwn" href="/proyectos/#edudownloader">
+      <span class="b-top"><span class="pill">App de PC</span></span>
+      <span class="b-name h">EduDownloader</span>
+      <span class="b-logo"><img src="/img/edudownloader.webp" alt="" width="92" height="92" loading="lazy"></span>
+      <span class="b-desc">Descarga listas de reproducción de YouTube, Spotify y SoundCloud</span>
+      <span class="b-go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span>
+    </a></li>
+  </ul>
+</main>
+<footer class="pie">
+  <p><b>EduMR.es</b> · Espacio personal • Desarrollos, IA y automatización.</p>
+  <p>© 2026 Edu MR. Todos los derechos reservados.</p>
+</footer>
+<nav class="dock" aria-label="Secciones"><a href="/" aria-current="page">Inicio</a><a href="/proyectos/">Proyectos</a><a href="/padel/" class="k-pad">Pádel</a><a href="/jasstrack/" class="k-jas">JassTrack</a><a href="/fantasy/" class="k-fan">Fantasy</a></nav>
+<script src="/site.js?v=1" defer></script>
+<script src="/fantasy/vista.js?v=1" defer></script>
 </body>
 </html>
