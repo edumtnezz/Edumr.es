@@ -361,6 +361,22 @@
     paintMercado();
   });
 
+  // jugador del mercado por nombre y equipo (mismo equipo; todas las palabras de su nombre dentro del nombre completo, o apellido único). Si hay duda, ninguno.
+  function byNameTeam(full, team) {
+    var tk = canon(team), ft = fold(full).split(/[^a-z0-9]+/).filter(Boolean);
+    if (!ft.length || !tk) return null;
+    var pool = players.filter(function (p) { return p && p.id && canon(p.team) === tk; });
+    var best = null, bs = 0, tie = false;
+    pool.forEach(function (p) {
+      var pt = fold(p.name).split(/[^a-z0-9]+/).filter(function (w) { return w.length > 1; });
+      if (pt.length && pt.every(function (w) { return ft.indexOf(w) >= 0; })) { if (pt.length > bs) { bs = pt.length; best = p; tie = false; } else if (pt.length === bs && best && best.id !== p.id) tie = true; }
+    });
+    if (best && !tie) return best;
+    var last = ft[ft.length - 1];
+    var same = pool.filter(function (p) { var pt = fold(p.name).split(/[^a-z0-9]+/).filter(Boolean); return pt[pt.length - 1] === last; });
+    return same.length === 1 ? same[0] : null;
+  }
+
   // ---------- LaLiga: tabla y líderes juntos ----------
   var tabla = null, lideres = null, ligaKey = "goles", full = false;
   function paintLiga() {
@@ -391,6 +407,7 @@
         // ficha del jugador: id de Futmondo (`fid` en goles/penaltis, `id` en amarillas); si no se identifica con seguridad, sin enlace
         var fid = x.fid || (typeof x.id === "string" && /^[a-f0-9]{24}$/i.test(x.id) ? x.id : "");
         var pl = fid ? players.find(function (q) { return String(q.id) === String(fid); }) : null;
+        if (!pl && !fid) { pl = byNameTeam(x.n, x.team); fid = pl ? pl.id : ""; } // copia sin `fid` (caché): se busca por nombre y equipo, solo si es único
         var href = fid ? "/jugador/" + encodeURIComponent(fid) + "/" + nameSlug((pl && pl.name) || x.n) : "";
         var inner = '<span class="n' + (i ? "" : " n1") + '">' + (i + 1) + "</span>" + (lg ? '<img src="' + esc(lg) + '" alt="">' : "") + "<span>" + esc(x.n) + '<span class="sm">' + esc(x.team) + "</span></span>" + (x.ap ? "" : '<span class="v big">' + esc(x.v) + "</span>"); // apercibidos: el encabezado ya lo dice, sin columna repetida
         return href ? '<a class="row" href="' + esc(href) + '">' + inner + "</a>" : '<div class="row">' + inner + "</div>";
