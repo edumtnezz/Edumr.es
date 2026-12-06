@@ -6612,6 +6612,15 @@ async function handleGet({ request, env: env0, params }) {
       ]);
       const ap = ((mk && mk.players) || []).filter((p) => p.est === "apercibido").sort((a, b) => (b.value || 0) - (a.value || 0)).map((p) => ({ id: p.id, n: p.name, team: p.team, logo: p.logo || "" }));
       const out = lideresFD((sc && sc.scorers) || [], ap);
+      // (06/12/2026) Cada goleador/penalti de football-data lleva `fid` = su id de Futmondo (para abrir su ficha). Emparejado estricto:
+      // si hay duda, sin `fid` (sin enlace), nunca la ficha de otro jugador.
+      try {
+        const uni = new Map(); [...out.goles, ...out.penaltis].forEach((r) => { if (!uni.has(r.id)) uni.set(r.id, r); });
+        const filas = [...uni.values()];
+        const mm = emparejar(filas.map((r, i) => ({ id: i, name: r.n, teamID: i, position: 0 })), Object.fromEntries(filas.map((r, i) => [i, { name: r.team }])), (mk && mk.players) || [], { estricto: true });
+        const fidDe = {}; filas.forEach((r, i) => { const f = mm.get(i); if (f && f.id) fidDe[r.id] = String(f.id); });
+        [...out.goles, ...out.penaltis].forEach((r) => { if (fidDe[r.id]) r.fid = fidDe[r.id]; });
+      } catch (e) {}
       // (06/12/2026) Amarillas contadas partido a partido con Futmondo (KV tarj:v1). Solo si ya están todos los partidos terminados leídos.
       try {
         const ta = await env.PORRA.get("tarj:v1", "json"), fr = await env.PORRA.get("form:v2", "json");

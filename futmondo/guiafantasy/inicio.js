@@ -388,7 +388,12 @@
     box.innerHTML = (ligaKey === "amarillas" ? '<p class="i-muted">A una amarilla de la sanción</p>' : "") +
       L.slice(0, ligaKey === "amarillas" ? 10 : 5).map(function (x, i) {
         var lg = x.logo || logoOf(x.team);
-        return '<div class="row"><span class="n' + (i ? "" : " n1") + '">' + (i + 1) + "</span>" + (lg ? '<img src="' + esc(lg) + '" alt="">' : "") + "<span>" + esc(x.n) + '<span class="sm">' + esc(x.team) + "</span></span>" + (x.ap ? "" : '<span class="v big">' + esc(x.v) + "</span>") + "</div>"; // apercibidos: el encabezado ya lo dice, sin columna repetida
+        // ficha del jugador: id de Futmondo (`fid` en goles/penaltis, `id` en amarillas); si no se identifica con seguridad, sin enlace
+        var fid = x.fid || (typeof x.id === "string" && /^[a-f0-9]{24}$/i.test(x.id) ? x.id : "");
+        var pl = fid ? players.find(function (q) { return String(q.id) === String(fid); }) : null;
+        var href = fid ? "/jugador/" + encodeURIComponent(fid) + "/" + nameSlug((pl && pl.name) || x.n) : "";
+        var inner = '<span class="n' + (i ? "" : " n1") + '">' + (i + 1) + "</span>" + (lg ? '<img src="' + esc(lg) + '" alt="">' : "") + "<span>" + esc(x.n) + '<span class="sm">' + esc(x.team) + "</span></span>" + (x.ap ? "" : '<span class="v big">' + esc(x.v) + "</span>"); // apercibidos: el encabezado ya lo dice, sin columna repetida
+        return href ? '<a class="row" href="' + esc(href) + '">' + inner + "</a>" : '<div class="row">' + inner + "</div>";
       }).join("");
   }
   $("#ligaTabs").addEventListener("click", function (e) {
