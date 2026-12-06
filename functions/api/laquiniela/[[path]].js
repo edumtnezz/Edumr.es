@@ -13,7 +13,7 @@ import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
 import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
 import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico, registroFutmondo } from "../../_lib/formaciones.mjs";
-import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
+import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
 import { cuerpoAHtml } from "../../_lib/noticia-cuerpo.mjs";
 import { minutosEnAlineacion, partidoDelDia } from "../../_lib/fotmob-min.mjs";
 const COMPETITION = "PD";
@@ -6825,6 +6825,19 @@ async function handleGet({ request, env: env0, params }) {
       aprendizaje: aprendizaje(res, sitDe), marcador: marcadorFormulas(res), resultados, pendientes: pendientes.sort((a, b) => String(a.rival && a.rival.date).localeCompare(String(b.rival && b.rival.date))) });
   }
   if (path === "analitica") {
+    // Prueba hacia atrás del modelo (06/12/2026): ?bt=<última jornada de entrenamiento>
+    if (url.searchParams.has("bt")) {
+      try {
+        const hasta = Number(url.searchParams.get("bt")) || 10;
+        const ds = (await env.PORRA.get(AN_DS, "json")) || {}; const lista = Object.values(ds);
+        const fp = (await env.PORRA.get(FM_PART, "json")) || {}; const part = fp.r || {};
+        const [ev, cal] = await Promise.all([env.PORRA.get("est:eventos:v1", "json").then((x) => x || []), getCalendario(env)]);
+        const b6 = (jug) => bajasPorJornada(jug, ev, cal);
+        const b9 = (jug) => { const b = new Map(b6(jug)); for (const [rn, mp] of Object.entries(part)) for (const p of jug) if (mp[p.id] === "nc") { const k = String(p.id); if (!b.has(k)) b.set(k, new Set()); b.get(k).add(Number(rn)); } return b; };
+        const r = probarModelo(lista, hasta, { E2: {}, E6: { bajas: b6 }, E9: { bajas: b9 }, E10: { part, bajas: b6 }, E10b: { part } });
+        return json({ ok: true, hasta, jugadores: lista.length, r });
+      } catch (e) { return json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); }
+    }
     if (url.searchParams.has("run")) { try { return json({ ok: true, result: await analiticaRun(env, url.searchParams.has("calc") ? "calc" : url.searchParams.has("reset")) }); } catch (e) { return json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); } }
     // Datos de partida (titularidades y minutos por jugador y jornada, de Futmondo): para comprobar reglas nuevas contra jornadas pasadas
     // Detalle de los últimos duelos (sin fotos) para comprobarlos desde fuera; lo mismo que enseña la comparativa privada

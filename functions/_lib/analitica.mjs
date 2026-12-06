@@ -217,7 +217,7 @@ export function previsionValor(cambioHoy, cambioAyer, valor) {
 // (`pe2` en el duelo) y solo se enseña si gana en el duelo real. Con menos de 5 partidos del equipo no hay modelo (null).
 const STIT = (c) => catN(c) === "completo" || catN(c) === "sustituido";
 // Filas (una por jugador) con las variables de cada jugador ANTES de la jornada j (null = el próximo partido)
-export function filasModelo(jug, j, bajas) {
+export function filasModelo(jug, j, bajas, part) {
   const cnt = {};
   for (const p of jug) for (const x of p.m) if (STIT(x[4])) cnt[x[0]] = (cnt[x[0]] || 0) + 1;
   const games = Object.keys(cnt).map(Number).filter((r) => cnt[r] >= 9).sort((a, b) => a - b);
@@ -236,7 +236,10 @@ export function filasModelo(jug, j, bajas) {
     let streak = 0; while (streak < 6 && !(e[streak] && (STIT(e[streak][4]) || catN(e[streak][4]) === "banquillo"))) streak++;
     const sc = W.reduce((t, w, i) => t + w * (s[i] || 0), 0) / 15;
     const jx = j == null ? null : by.get(j);
-    return { id: p.id, ro: p.ro, s, b, mi, rate: starts / prior.length, streak: streak / 6, sc, y: jx && STIT(jx[4]) ? 1 : 0 };
+    // E10 (06/12/2026): Futmondo distingue «banquillo sin jugar» (b) de «no convocado» (nc)
+    let px;
+    if (part) { const st = L.slice(0, 5).map((r) => (part[r] || {})[p.id] || ""); px = [st[0] === "nc" ? 1 : 0, st[0] === "b" ? 1 : 0, st.filter((v) => v === "nc").length / 5, st.filter((v) => v === "b").length / 5]; }
+    return { id: p.id, ro: p.ro, s, b, mi, rate: starts / prior.length, streak: streak / 6, sc, px, y: jx && STIT(jx[4]) ? 1 : 0 };
   });
   const slots = {};
   for (const x of pl) if (x.s[0]) slots[x.ro] = (slots[x.ro] || 0) + 1;
@@ -245,9 +248,12 @@ export function filasModelo(jug, j, bajas) {
   return pl;
 }
 export const featModelo = (x) => [1, x.s[0] || 0, x.s[1] || 0, x.s[2] || 0, x.s[3] || 0, x.s[4] || 0, x.b[0] || 0, x.b[1] || 0, x.mi[0] || 0, x.mi[1] || 0, x.mi[2] || 0, x.rate, x.streak, x.sc, x.gap, x.ro === "portero" ? 1 : 0];
+const featX = (x, ext) => (ext ? featModelo(x).concat(x.px || [0, 0, 0, 0]) : featModelo(x));
 const sigm = (z) => 1 / (1 + Math.exp(-z));
 // Entrena con todas las jornadas pasadas de todos los equipos (nunca con la jornada que se va a predecir)
-export function entrenarModelo(ds, iter) {
+// opts: { part } = registro de Futmondo (rasgos E10); { hasta } = solo jornadas <= hasta (para probar hacia atrás)
+export function entrenarModelo(ds, iter, opts) {
+  const part = opts && opts.part, hasta = opts && opts.hasta;
   const porEquipo = new Map();
   for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
   const X = [], Y = [];
@@ -255,7 +261,7 @@ export function entrenarModelo(ds, iter) {
     const cnt = {};
     for (const p of jug) for (const x of p.m) if (STIT(x[4])) cnt[x[0]] = (cnt[x[0]] || 0) + 1;
     const games = Object.keys(cnt).map(Number).filter((r) => cnt[r] >= 9).sort((a, b) => a - b);
-    for (let gi = 5; gi < games.length; gi++) { const f = filasModelo(jug, games[gi]); if (f) for (const x of f) { X.push(featModelo(x)); Y.push(x.y); } }
+    for (let gi = 5; gi < games.length; gi++) { if (hasta != null && games[gi] > hasta) continue; const f = filasModelo(jug, games[gi], null, part); if (f) for (const x of f) { X.push(featX(x, !!part)); Y.push(x.y); } }
   }
   if (X.length < 500) return null;
   const d = X[0].length; const w = new Array(d).fill(0);
@@ -264,16 +270,41 @@ export function entrenarModelo(ds, iter) {
     for (let i = 0; i < X.length; i++) { let z = 0; for (let k = 0; k < d; k++) z += X[i][k] * w[k]; const e = sigm(z) - Y[i]; for (let k = 0; k < d; k++) g[k] += e * X[i][k]; }
     for (let k = 0; k < d; k++) w[k] -= 0.5 * (g[k] / X.length + (k ? 0.001 * w[k] : 0));
   }
-  return { w: w.map((v) => +v.toFixed(4)), n: X.length };
+  return { w: w.map((v) => +v.toFixed(4)), n: X.length, ext: part ? 1 : undefined };
+}
+// Prueba hacia atrás: entrena con jornadas <= hasta y mide en las siguientes (sin estados: solo el modelo)
+export function probarModelo(ds, hasta, variantes) {
+  const porEquipo = new Map();
+  for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
+  const out = {};
+  for (const [nom, v] of Object.entries(variantes)) {
+    const m = entrenarModelo(ds, 3000, { part: v.part, hasta }); if (!m) { out[nom] = null; continue; }
+    let br = 0, n = 0, ac = 0, part = 0;
+    for (const jug of porEquipo.values()) {
+      const cnt = {};
+      for (const p of jug) for (const x of p.m) if (STIT(x[4])) cnt[x[0]] = (cnt[x[0]] || 0) + 1;
+      const games = Object.keys(cnt).map(Number).filter((r) => cnt[r] >= 9).sort((a, b) => a - b);
+      for (const g of games) {
+        if (g <= hasta) continue;
+        const f = filasModelo(jug, g, v.bajas ? v.bajas(jug) : null, v.part); if (!f) continue;
+        const pr = f.map((x) => ({ y: x.y, p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
+        for (const r of pr) { br += (r.p - r.y) ** 2; n++; }
+        const top = pr.slice().sort((a, b) => b.p - a.p).slice(0, 11); ac += top.filter((r) => r.y).length; part++;
+      }
+    }
+    out[nom] = { brier: n ? +(br / n).toFixed(4) : null, once: part ? +(ac / part).toFixed(2) : null, partidos: part, filas: m.n };
+  }
+  return out;
 }
 // % (0-100) de cada jugador del equipo para el próximo partido; lesionado/sancionado 0, duda ×0,6 (igual que E)
-export function probModelo(modelo, jug, estados, bajas) {
+export function probModelo(modelo, jug, estados, bajas, part) {
   if (!modelo || !modelo.w) return null;
-  const f = filasModelo(jug, null, bajas); if (!f) return null;
+  if (modelo.ext && !part) return null;
+  const f = filasModelo(jug, null, bajas, modelo.ext ? part : null); if (!f) return null;
   const out = {};
   for (const x of f) {
     const e = estados ? (estados[x.id] || {}).e : "";
-    let p = sigm(featModelo(x).reduce((t, v, k) => t + v * modelo.w[k], 0));
+    let p = sigm(featX(x, !!modelo.ext).reduce((t, v, k) => t + v * modelo.w[k], 0));
     if (e === "lesionado" || e === "sancionado") p = 0; else if (e === "duda") p *= 0.6;
     out[x.id] = Math.round(p * 100);
   }
