@@ -9,7 +9,7 @@ import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
 import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, directoDeFm } from "../../_lib/fm-directo.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
-import { agregarSubs, riesgoCambio, subsDeFutmondo } from "../../_lib/sustituciones.mjs";
+import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
 import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
 import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico, registroFutmondo } from "../../_lib/formaciones.mjs";
@@ -6519,18 +6519,21 @@ async function handleGet({ request, env: env0, params }) {
         }
         if (Array.isArray(rounds) && rounds.length) {
           const st = (await env.PORRA.get(KS, "json")) || { done: {}, p: [] };
+          let ta = (await env.PORRA.get("tarj:v1", "json")) || { done: {}, p: {} };
           const ids = [];
-          rounds.forEach((r) => (r.matches || []).forEach((m) => { if (m && m.st === "F" && m._id && !st.done[m._id] && Date.parse(m.info && m.info.date) < now - 3 * 3600e3) ids.push([m._id, Date.parse(m.info.date)]); }));
+          rounds.forEach((r) => (r.matches || []).forEach((m) => { if (m && m.st === "F" && m._id && (!st.done[m._id] || !ta.done[m._id]) && Date.parse(m.info && m.info.date) < now - 3 * 3600e3) ids.push([m._id, Date.parse(m.info.date)]); }));
+          let nt = 0;
           for (const [id, at] of ids.slice(0, 10)) {
             try {
               const f = await futbolPost("/2/match/fetchmatch", header, { matchId: id, championshipId: FUTMONDO_CHAMPIONSHIP });
-              const pt = subsDeFutmondo(f && f.answer && f.answer.match);
-              if (!pt) continue;
-              st.p.push(Object.assign({ id, at }, pt)); st.done[id] = 1; n++;
+              const match = f && f.answer && f.answer.match;
+              if (!st.done[id]) { const pt = subsDeFutmondo(match); if (pt) { st.p.push(Object.assign({ id, at }, pt)); st.done[id] = 1; n++; } }
+              if (!ta.done[id] && match && match.h && Array.isArray(match.h.ps) && match.h.ps.length) { ta = sumarTarjetas(ta, id, match); nt++; }
             } catch (e) {}
           }
-          pend = Math.max(0, ids.length - n);
+          pend = Math.max(0, ids.length - Math.max(n, nt));
           if (n) await env.PORRA.put(KS, JSON.stringify(st));
+          if (nt) await env.PORRA.put("tarj:v1", JSON.stringify(ta));
           reg = Object.assign(registroFutmondo(rounds), { at: now, pend: pend ? [1] : [] });
           await env.PORRA.put(KF, JSON.stringify(reg));
         }
@@ -6563,6 +6566,19 @@ async function handleGet({ request, env: env0, params }) {
       ]);
       const ap = ((mk && mk.players) || []).filter((p) => p.est === "apercibido").sort((a, b) => (b.value || 0) - (a.value || 0)).map((p) => ({ id: p.id, n: p.name, team: p.team, logo: p.logo || "" }));
       const out = lideresFD((sc && sc.scorers) || [], ap);
+      // (06/12/2026) Amarillas contadas partido a partido con Futmondo (KV tarj:v1). Solo si ya están todos los partidos terminados leídos.
+      try {
+        const ta = await env.PORRA.get("tarj:v1", "json"), fr = await env.PORRA.get("form:v2", "json");
+        const nTa = ta && ta.done ? Object.keys(ta.done).length : 0, nPt = fr && fr.done ? fr.done.length : 0;
+        if (ta && ta.p && nPt && nTa >= nPt) {
+          const byId = {}; ((mk && mk.players) || []).forEach((p) => { byId[p.id] = p; });
+          const apIds = new Set(ap.map((x) => x.id));
+          out.tarjetas = Object.keys(ta.p).filter((id) => ta.p[id].y > 0 && byId[id]).map((id) => ({ id, n: byId[id].name, team: byId[id].team, logo: byId[id].logo || "", v: ta.p[id].y, r: ta.p[id].r || 0 }))
+            .sort((a, b) => b.v - a.v);
+          out.amarillas = out.tarjetas.filter((x) => x.v % 5 === 4).map((x) => Object.assign({}, x, { ap: apIds.has(x.id) ? 1 : 0 }));
+          out.amSrc = "futmondo";
+        }
+      } catch (e) {}
       if (out.goles.length < 5) return json({ error: "Sin datos de goleadores." });
       let rachas = [];
       try { rachas = rachasFD((ms && ms.matches) || []); } catch (e) {}

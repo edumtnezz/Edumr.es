@@ -55,3 +55,19 @@ export function subsDeFutmondo(match) {
     .map((x) => ({ h: x.h ? 1 : 0, m: Number(x.t) || 0, i: [String(x.p1._id), String(x.p1.name || "").trim()], o: [String(x.p2._id), String(x.p2.name || "").trim()], l: 0 }));
   return { home, away, subs };
 }
+
+// (06/12/2026) Amarillas y rojas de LaLiga por jugador, sumadas partido a partido con la ficha de Futmondo (s.data.yellow_card / red_card).
+// reg = { done: { idPartido: 1 }, p: { idJugador: { n, y, r } } }. Un partido solo se suma una vez.
+export function sumarTarjetas(reg, matchId, match) {
+  reg = reg && reg.p ? reg : { done: {}, p: {} };
+  if (!match || !match.h || !match.a || reg.done[matchId]) return reg;
+  for (const s of ["h", "a"]) for (const x of match[s].ps || []) {
+    if (!x || !x.p || !x.s || !x.p._id) continue;
+    const d = x.s.data || {}, y = Number(d.yellow_card) || 0, r = Number(d.red_card) || 0;
+    if (!y && !r) continue;
+    const o = reg.p[x.p._id] || (reg.p[x.p._id] = { n: String(x.p.name || "").trim(), y: 0, r: 0 });
+    o.y += y; o.r += r;
+  }
+  reg.done[matchId] = 1;
+  return reg;
+}

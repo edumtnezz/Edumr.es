@@ -51,3 +51,13 @@ test("cambios y formaciones de Futmondo", () => {
   assert.equal(r.partidos, 1);
   assert.deepEqual(r.equipos[0].f, { "4-3-3": 1 });
 });
+
+import { sumarTarjetas } from "../functions/_lib/sustituciones.mjs";
+test("amarillas sumadas una vez por partido", () => {
+  const m = { h: { ps: [{ p: { _id: "a", name: "Gavi" }, s: { data: { yellow_card: 1 } } }] }, a: { ps: [{ p: { _id: "b", name: "Aspas" }, s: { data: { red_card: 1 } } }] } };
+  let r = sumarTarjetas(null, "1", m);
+  r = sumarTarjetas(r, "1", m);
+  r = sumarTarjetas(r, "2", m);
+  assert.deepEqual(r.p.a, { n: "Gavi", y: 2, r: 0 });
+  assert.equal(r.p.b.r, 2);
+});
