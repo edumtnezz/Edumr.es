@@ -15,12 +15,13 @@ if (m) cur = Math.min(P.length - 1, Math.max(0, Number(m[1]) - 1));
 
 document.title = g.nombre + " · Ayuda Pádel";
 $("nombre").textContent = g.nombre;
+if ($("mgolpe")) { $("mgolpe").textContent = g.nombre; $("mgolpe").href = "/ayudapadel/" + g.id + "/"; }
 $("tipo").textContent = g.tipo;
 $("bars").innerHTML = P.map(() => "<i><b></b></i>").join("");
 const bars = [...document.querySelectorAll("#bars b")];
 $("pasos").innerHTML = P.map((p, k) => '<li><button type="button" class="' + (p.ok ? "ok" : "ko") + '" data-k="' + k + '"><i>' + (p.ok ? "✓" : "✕") + "</i>" + esc(p.t) + "</button></li>").join("");
 $("src").innerHTML = (g.mov ? "Movimiento del 3D sacado del vídeo, fotograma a fotograma. " : "") + 'Vídeo: <a href="' + esc(g.video.url) + '" target="_blank" rel="noopener">' + esc(g.video.titulo) + "</a> (" + esc(g.video.canal) + ")";
-if (!g.mov) $("m3d").hidden = true;
+if (!g.mov) $("m3d").parentElement.hidden = true;
 
 function cargando(txt) { const c = $("cargando"); if (!c) return; if (txt) c.textContent = txt; else c.remove(); }
 
