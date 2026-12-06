@@ -316,7 +316,7 @@ export async function publicarPuntos(env, items, f = fetch, now = Date.now()) {
       if (!a) { out.push(it); continue; }
       const prev = own.find((x) => x.id === a.id); // si ya existía (rehacer en otro formato), conserva su hora de publicación
       own = own.filter((x) => x.id !== a.id);
-      own.unshift({ id: a.id, title: a.title, lead: a.lead, body: a.body, status: "published", createdAt: prev ? prev.createdAt || now : now, publishedAt: prev ? prev.publishedAt || now : now, thumb: "", club: "", players: a.players, tipo: "articulo", auto: "articulo", art: "artpuntos", f: 2, mr: 1, fp: (a.body.match(/^@ (\S+) \|/m) || [])[1] || "" });
+      own.unshift({ id: a.id, title: a.title, lead: a.lead, body: a.body, status: "published", createdAt: prev ? prev.createdAt || now : now, publishedAt: prev ? prev.publishedAt || now : now, thumb: "", club: "", players: a.players, tipo: "articulo", auto: "articulo", art: "artpuntos", f: 2, mr: 1, pv: it.prov ? 1 : 0, pvc: 1, fp: (a.body.match(/^@ (\S+) \|/m) || [])[1] || "" });
       cambio = true;
       out.push(Object.assign({}, it, { art: a.id, top: a.top, eq: a.equipos, marcador: a.marcador }));
     } catch (e) { out.push(it); }
@@ -332,9 +332,30 @@ export async function rehacerPuntos(env, f = fetch, now = Date.now()) {
   const own = (await env.PORRA.get(OWN_KEY, "json")) || [];
   // mr = ya se intentó poner el marcador: sin él, los artículos sin marcador (el calendario no emparejaba «Barça») se rehacen una vez más
   const x = own.find((y) => y && y.art === "artpuntos" && (y.f !== 2 || (!y.mr && !/^= MARCADOR/m.test(String(y.body || "")))));
-  if (!x) return 0;
+  if (!x) return provisionalesPuntos(env, own, f, now);
   const m = String(x.title || "").match(/^Puntos del (.+) – (.+) \(J(\d+)\)$/);
   if (!m) return 0;
   const r = await publicarPuntos(env, [{ j: Number(m[3]), home: m[1], away: m[2] }], f, now);
   return r && r[0] && r[0].art ? 1 : 0;
+}
+
+
+// Puntos PROVISIONALES (Futmondo no cerró el partido): el artículo debe decirlo mientras lo sea y dejar de decirlo cuando Futmondo publique los definitivos.
+// Revisa, de uno en uno, los artículos de puntos provisionales (pv = 1) y los de las últimas 12 h que aún no se han comprobado (sin pvc).
+// Si lo que dicen no coincide con el estado del partido (`prov` de /puntos-jornada), se rehacen sin aviso de Telegram.
+async function provisionalesPuntos(env, own, f, now) {
+  const x = own.find((y) => y && y.art === "artpuntos" && y.f === 2 && (y.pv === 1 || (y.pvc !== 1 && now - (y.publishedAt || 0) < 12 * 3600000)));
+  if (!x) return 0;
+  const m = String(x.title || "").match(/^Puntos del (.+) – (.+) \(J(\d+)\)$/);
+  if (!m) return 0;
+  const fold = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]/g, "").replace(/^barca$/, "barcelona");
+  const mismo = (a, b) => { a = fold(a); b = fold(b); return !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0); };
+  const r = await f(SITE + "puntos-jornada?jornada=" + Number(m[3]) + "&items=1&t=" + now, { headers: { "user-agent": "edumr-cron" } }).then((q) => (q.ok ? q.json() : null)).catch(() => null);
+  if (!r || !Array.isArray(r.items)) return 0; // sin dato no se toca nada
+  const it = r.items.find((i) => mismo(i.home, m[1]) && mismo(i.away, m[2]));
+  if (!it) return 0;
+  const prov = !!it.prov;
+  if (prov === (x.pv === 1)) { x.pvc = 1; await env.PORRA.put(OWN_KEY, JSON.stringify(own)); return 0; } // ya dice lo que toca: solo se apunta como comprobado
+  const res = await publicarPuntos(env, [{ j: Number(m[3]), home: m[1], away: m[2], ...(prov ? { prov: 1 } : {}) }], f, now);
+  return res && res[0] && res[0].art ? 1 : 0;
 }

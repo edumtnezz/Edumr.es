@@ -6950,7 +6950,7 @@ async function handleGet({ request, env: env0, params }) {
             const kh = rec.teams.find((d) => sameTeam(d, hk)), ka = rec.teams.find((d) => sameTeam(d, ak));
             if (!kh || !ka) return;
             const ta = rec.ta || {};
-            items.push({ home: hn, away: an, at: Math.max(Number(ta[kh]) || 0, Number(ta[ka]) || 0) || Number(rec.at) || 0 });
+            items.push({ home: hn, away: an, at: Math.max(Number(ta[kh]) || 0, Number(ta[ka]) || 0) || Number(rec.at) || 0, ...(rec.prov && rec.prov[kh] && rec.prov[ka] ? { prov: 1 } : {}) });
           });
         } catch (e) {}
       }

@@ -54,3 +54,25 @@ test("el aviso y el artículo dicen que son provisionales", () => {
   assert.doesNotMatch(b.lead, /PROVISIONAL/);
   assert.doesNotMatch(b.body, /PROVISIONAL/);
 });
+
+import { rehacerPuntos } from "../cron/src/articulos.js";
+const envConKV = (own) => { const kv = { "own:news:v2": own }; return { kv, PORRA: { get: async (k) => kv[k], put: async (k, v) => { kv[k] = JSON.parse(v); } } }; };
+const resp = (o) => async () => ({ ok: true, json: async () => o });
+const art = (extra) => Object.assign({ id: "artpuntos15villarreal", art: "artpuntos", f: 2, mr: 1, title: "Puntos del Villarreal – Real Sociedad (J15)", body: "= MARCADOR | 3 - 1 | az | x", publishedAt: Date.now() - 600000 }, extra);
+
+test("rehacerPuntos: si el artículo ya dice lo que toca, solo se marca como comprobado", async () => {
+  const e = envConKV([art({ pv: 1 })]);
+  const n = await rehacerPuntos(e, resp({ items: [{ home: "Villarreal", away: "Real Sociedad", prov: 1 }] }), Date.now());
+  assert.equal(n, 0);
+  assert.equal(e.kv["own:news:v2"][0].pvc, 1);
+});
+test("rehacerPuntos: partido no provisional y artículo normal sin marcar: se marca y no se rehace", async () => {
+  const e = envConKV([art({})]);
+  assert.equal(await rehacerPuntos(e, resp({ items: [{ home: "Villarreal", away: "Real Sociedad" }] }), Date.now()), 0);
+  assert.equal(e.kv["own:news:v2"][0].pvc, 1);
+});
+test("rehacerPuntos: sin respuesta de la API no toca nada", async () => {
+  const e = envConKV([art({})]);
+  assert.equal(await rehacerPuntos(e, async () => ({ ok: false }), Date.now()), 0);
+  assert.equal(e.kv["own:news:v2"][0].pvc, undefined);
+});
