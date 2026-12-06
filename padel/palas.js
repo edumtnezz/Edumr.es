@@ -122,7 +122,18 @@
     var r = pide / p.h;
     return { r: r, nivel: r <= 0.75 ? 0 : r <= 1 ? 1 : 2, pct: Math.round((1 - r) * 100) };
   }
-  function busqueda(p) { return (p.m + " " + (p.mo || p.n)).replace(/\s+-\s+/g, " ").replace(/\b(Ale Gal[aá]n|Agust[ií]n Tapia)\b/g, "").replace(/\s+/g, " ").trim(); }
+  // Texto para buscar en tiendas, Vinted y Wallapop: marca + modelo base (sin año, jugador, «by …» ni símbolos),
+  // p. ej. «Nox AT10 Genius Ultra Light». Con el nombre largo las búsquedas salían vacías.
+  function busqueda(p) {
+    var mo = String(p.mo || p.n || "");
+    if (p.j) mo = mo.split(p.j).join(" ");
+    mo = mo.replace(/\b(Ale Gal[aá]n|Agust[ií]n Tapia)\b/g, " ");
+    var y = mo.match(/\b20\d\d\b/); if (y && y.index > 0) mo = mo.slice(0, y.index);
+    mo = mo.replace(/\bby\b.*$/i, "").replace(/[^0-9A-Za-zÀ-ÿ.]+/g, " ").replace(/\s+/g, " ").trim();
+    var m = String(p.m || "");
+    if (mo.toLowerCase().indexOf(m.toLowerCase()) === 0) m = "";
+    return (m + " " + mo).replace(/\s+/g, " ").trim();
+  }
   var TIENDAS_ES = [
     ["Padel Nuestro", "https://www.padelnuestro.com/catalogsearch/result/?q="],
     ["PadelPROShop", "https://padelproshop.com/search?q="],
@@ -653,7 +664,7 @@
       (p.h != null ? '<div><small>Tope razonable</small><b>' + eur(p.h) + "</b><span>Si piden más, cómprala nueva" + (p.ht ? " en " + esc(p.ht) : "") + "</span></div>" : "") +
       (ra && p.y ? '<div><small>Palas de ' + p.y + " hoy, nuevas</small><b>−" + Math.round((1 - ra.m) * 100) + ' %</b><span>de su precio de salida (media de ' + ra.n + " palas)</span></div>" : "") + "</div>" +
       '<div class="sm-b"><a class="sm vinted" href="https://www.vinted.es/catalog?search_text=' + q + '" target="_blank" rel="noopener"><b>Vinted</b><span>Ver anuncios de esta pala</span>' + I_EXT + "</a>" +
-      '<a class="sm walla" href="https://es.wallapop.com/app/search?keywords=' + q + '&order_by=price_low_to_high" target="_blank" rel="noopener"><b>Wallapop</b><span>De más barato a más caro</span>' + I_EXT + "</a></div>" +
+      '<a class="sm walla" href="https://es.wallapop.com/search?keywords=' + q + '&order_by=price_low_to_high" target="_blank" rel="noopener"><b>Wallapop</b><span>De más barato a más caro</span>' + I_EXT + "</a></div>" +
       (an && an.n >= 3 ? "" : '<p class="nota-p">Cada anuncio que analizas aquí suma su precio a esta pala. Con 3 anuncios sale lo que se pide de media.</p>') + "</div>";
     return h;
   }
