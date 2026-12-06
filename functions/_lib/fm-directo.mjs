@@ -54,6 +54,8 @@ const STATS = [
 export function directoDeFm(match, statsMatch, fotos, fresco) {
   if (!match || !match.h || !match.a) return null;
   const e = estadoFm(match.st);
+  // Partido «en juego» con la ficha parada (no se actualiza desde hace rato): mejor nada que datos a medias.
+  if ((e === "live" || e === "descanso") && !fresco) return null;
   const tl = (match.tl || []).slice().sort((x, y) => (x.t || 0) - (y.t || 0));
   const subIn = {}, subOut = {};
   tl.forEach((x) => { if (x.typ === "subs" && x.p1 && x.p2) { subIn[x.p1._id] = x.t; subOut[x.p2._id] = x.t; } });

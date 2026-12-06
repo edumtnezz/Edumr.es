@@ -34,3 +34,7 @@ test("ficha: formación, cambios y marcador de cada gol", () => {
   assert.equal(o.events[0].sc, "1 - 0");
   assert.equal(formacion("4231"), "4-2-3-1");
 });
+
+test("ficha parada en juego: no se enseña", () => {
+  assert.equal(directoDeFm({ st: "Second Half", h: { score: 2, ps: [] }, a: { score: 1, ps: [] }, tl: [], info: { min: 83 } }, null, {}, false), null);
+});
