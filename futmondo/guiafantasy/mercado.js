@@ -1747,26 +1747,7 @@
     head.appendChild(teams);
     if (isLive || mpLive) head.classList.add("mpage-top-live");
     box.appendChild(head);
-    // Botón central "Ver partido en directo": activo desde el inicio del partido y hasta 2 días después; antes del inicio sale apagado con la hora
-    try {
-      const ko = kickoffMs(m);
-      if (ko) {
-        const wrap = el("div", "mpage-actions");
-        const svgS = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-        const act = (tag, cls, ico, t1, t2, extra) => {
-          const b = el(tag, "mpa " + cls);
-          const i = el("span", "mpa-ico"); i.innerHTML = ico; b.appendChild(i);
-          const tx = el("span", "mpa-tx"); tx.appendChild(el("b", null, t1)); tx.appendChild(el("small", null, t2)); b.appendChild(tx);
-          if (extra) b.appendChild(extra);
-          return b;
-        };
-        const liveNow = isLive || mpLive;
-        const dot = liveNow ? el("span", "mpa-live", "En juego") : null;
-        const a1 = act("a", "mpa-data", svgS('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), "En directo", "Alineación y datos", dot);
-        a1.href = "/futmondo/guiafantasy/directo/" + matchSlug(m.home, m.away) + "?t=" + encodeURIComponent("Alineación") + (jn ? "&j=" + encodeURIComponent(jn) : "");
-        if (liveNow) { wrap.appendChild(a1); box.appendChild(wrap); } // sin «Puntos Futmondo» ni «Cara a cara» (Edu 06/12/2026)
-      }
-    } catch (e) {}
+    // Sin botones «En directo» ni «Puntos Futmondo» (Edu 06/12/2026)
     if (d && d.__quick) return; // pintado instantáneo: solo cabecera, el resto llega después
     const evSlot = el("div"); box.appendChild(evSlot);
     if (finished) {
