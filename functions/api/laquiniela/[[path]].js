@@ -6834,7 +6834,7 @@ async function handleGet({ request, env: env0, params }) {
         const [ev, cal] = await Promise.all([env.PORRA.get("est:eventos:v1", "json").then((x) => x || []), getCalendario(env)]);
         const b6 = (jug) => bajasPorJornada(jug, ev, cal);
         const b9 = (jug) => { const b = new Map(b6(jug)); for (const [rn, mp] of Object.entries(part)) for (const p of jug) if (mp[p.id] === "nc") { const k = String(p.id); if (!b.has(k)) b.set(k, new Set()); b.get(k).add(Number(rn)); } return b; };
-        const r = probarModelo(lista, hasta, { E2: {}, E6: { bajas: b6 }, E9: { bajas: b9 }, E10: { part, bajas: b6 }, E10b: { part } });
+        const r = probarModelo(lista, hasta, { E2: {}, E6: { bajas: b6 }, E6t: { bajas: b6, entrenaBajas: 1 }, E9t: { bajas: b9, entrenaBajas: 1 }, E10b: { part }, E10t: { part, bajas: b6, entrenaBajas: 1 } });
         return json({ ok: true, hasta, jugadores: lista.length, r });
       } catch (e) { return json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); }
     }

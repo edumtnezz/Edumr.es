@@ -253,7 +253,7 @@ const sigm = (z) => 1 / (1 + Math.exp(-z));
 // Entrena con todas las jornadas pasadas de todos los equipos (nunca con la jornada que se va a predecir)
 // opts: { part } = registro de Futmondo (rasgos E10); { hasta } = solo jornadas <= hasta (para probar hacia atrás)
 export function entrenarModelo(ds, iter, opts) {
-  const part = opts && opts.part, hasta = opts && opts.hasta;
+  const part = opts && opts.part, hasta = opts && opts.hasta, bjF = opts && opts.bajas;
   const porEquipo = new Map();
   for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
   const X = [], Y = [];
@@ -261,7 +261,7 @@ export function entrenarModelo(ds, iter, opts) {
     const cnt = {};
     for (const p of jug) for (const x of p.m) if (STIT(x[4])) cnt[x[0]] = (cnt[x[0]] || 0) + 1;
     const games = Object.keys(cnt).map(Number).filter((r) => cnt[r] >= 9).sort((a, b) => a - b);
-    for (let gi = 5; gi < games.length; gi++) { if (hasta != null && games[gi] > hasta) continue; const f = filasModelo(jug, games[gi], null, part); if (f) for (const x of f) { X.push(featX(x, !!part)); Y.push(x.y); } }
+    for (let gi = 5; gi < games.length; gi++) { if (hasta != null && games[gi] > hasta) continue; const f = filasModelo(jug, games[gi], bjF ? bjF(jug) : null, part); if (f) for (const x of f) { X.push(featX(x, !!part)); Y.push(x.y); } }
   }
   if (X.length < 500) return null;
   const d = X[0].length; const w = new Array(d).fill(0);
@@ -278,7 +278,7 @@ export function probarModelo(ds, hasta, variantes) {
   for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
   const out = {};
   for (const [nom, v] of Object.entries(variantes)) {
-    const m = entrenarModelo(ds, 3000, { part: v.part, hasta }); if (!m) { out[nom] = null; continue; }
+    const m = entrenarModelo(ds, 3000, { part: v.part, hasta, bajas: v.entrenaBajas ? v.bajas : null }); if (!m) { out[nom] = null; continue; }
     let br = 0, n = 0, ac = 0, part = 0;
     for (const jug of porEquipo.values()) {
       const cnt = {};
