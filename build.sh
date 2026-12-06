@@ -10,6 +10,7 @@ done
 [ -d proyectos ] && cp -r proyectos dist/
 [ -d fantasy ] && cp -r fantasy dist/
 [ -d padel ] && cp -r padel dist/
+[ -d ayudapadel ] && cp -r ayudapadel dist/
 [ -d jasstrack ] && cp -r jasstrack dist/
 [ -d trackeredu ] && cp -r trackeredu dist/
 [ -d edudownloader ] && cp -r edudownloader dist/

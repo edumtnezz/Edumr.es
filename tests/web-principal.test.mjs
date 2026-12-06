@@ -5,6 +5,7 @@ import path from "node:path";
 
 const root = path.resolve(new URL("..", import.meta.url).pathname);
 const leer = (f) => fs.readFileSync(path.join(root, f), "utf8");
+const rewrites = Object.fromEntries([...leer("_redirects").matchAll(/^(\/\S+) (\/\S+) 200$/gm)].map((m) => [m[1], m[2]]));
 const paginas = ["index.html", "404.html", "proyectos/index.html", "jasstrack/index.html", "trackeredu/index.html", "edudownloader/index.html"];
 
 test("las páginas de la web principal no llevan estilos ni scripts en línea (la CSP no los deja)", () => {
@@ -24,8 +25,9 @@ test("todo enlace e imagen local de esas páginas existe", () => {
   for (const p of paginas) {
     const h = leer(p);
     for (const m of h.matchAll(/\b(?:href|src)="(\/[^"#?]*)(?:[?#][^"]*)?"/g)) {
-      const u = m[1];
+      let u = m[1];
       if (u.startsWith("//")) continue;
+      if (rewrites[u]) u = rewrites[u]; // rutas servidas con 200 desde _redirects
       const f = u.endsWith("/") ? path.join(root, u, "index.html") : path.join(root, u);
       assert.ok(fs.existsSync(f), p + " enlaza a " + u + " y no existe");
     }

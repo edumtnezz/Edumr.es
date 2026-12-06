@@ -26,6 +26,7 @@
   --fan: #0b6b3a;  --fan-i: #f3faf5;
   --jas: #3d22a6;  --jas-i: #ffffff;
   --pad: #d6f23a;  --pad-i: #121410;
+  --ayu: #ff7a45;  --ayu-i: #1a0d05;
   --trk: #8fd3f8;  --trk-i: #0e1218;
   --dwn: #f6b73c;  --dwn-i: #0e1218;
 
@@ -189,6 +190,7 @@ button { font: inherit; color: inherit; }
 .b-fan { --c: var(--fan); --ci: var(--fan-i); }
 .b-jas { --c: var(--jas); --ci: var(--jas-i); }
 .b-pad { --c: var(--pad); --ci: var(--pad-i); }
+.b-ayu { --c: var(--ayu); --ci: var(--ayu-i); }
 .b-trk { --c: var(--trk); --ci: var(--trk-i); }
 .b-dwn { --c: var(--dwn); --ci: var(--dwn-i); }
 

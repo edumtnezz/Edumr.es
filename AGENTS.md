@@ -6,6 +6,7 @@
 | Web principal (Inicio y Proyectos) | `/`, `/proyectos/` | `index.html`, `proyectos/`, `site.css`, `site.js`, `theme-init.js`, `fonts/` | PARTE C |
 | Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (es el Inicio de la Guía; pestañas, fichas y partidos en `/fantasy/guiafantasy/…`) | `fantasy/`, `functions/fantasy/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
 | Pádel (comparador de palas) | `/padel/` | `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`, `.github/workflows/palas-catalogo.yml` | PARTE B |
+| Ayuda Pádel (técnica con vídeos) | `/ayudapadel/` | `ayudapadel/`, `tests/ayudapadel.test.mjs` | PARTE D |
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
 | TrackerEdu | `/trackeredu/` | `trackeredu/` | PARTE C |
 | EduDownloader | `/edudownloader/` | `edudownloader/` | PARTE C |
@@ -190,3 +191,13 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - Carpeta propia en la raíz (como `padel/`), su API en `functions/api/<nombre>/` y su lógica en `functions/_lib/<nombre>*.mjs`; no se toca el código de las demás secciones.
 - Sus reglas van en una PARTE nueva de CLAUDE.md y AGENTS.md (con su dirección) y una fila en «Mapa de la web».
 - Las reglas generales (PARTE 0) valen para todas; las que sean solo de esa sección se escriben en su parte, no en la general.
+
+# PARTE D — AYUDA PÁDEL (`/ayudapadel/`)
+
+## Ayuda Pádel (06/12/2026, pedido de Edu) — sección independiente
+- Técnica de pádel para repasar en el móvil antes y después de jugar. NO toca `/padel` ni `/fantasy`. Archivos: `ayudapadel/` (`index.html` portada, `golpe/index.html` ficha, `golpes.js` datos, `inicio.js`, `golpe.js`, `ayuda.css`, `favicon.svg`), `tests/ayudapadel.test.mjs`. Rutas: `/ayudapadel/` y una por golpe en `_redirects` (`/ayudapadel/bandeja /ayudapadel/golpe/ 200`).
+- **Descartado el muñeco 3D** (probado el 06/12): sin un movimiento real grabado el gesto se inventa y no se entiende; Edu no quiere grabar ni pagar. Se usan **trozos de vídeos reales de YouTube** (API de iframe, `youtube-nocookie`) en bucle: deslizar = cambiar de paso, tocar = pausar, botón 0,5×. Cada ficha enlaza al vídeo original.
+- **Nada inventado**: cada paso (título y frase) sale de lo que dice el jugador en el vídeo (transcripción) y su tramo (`s`–`e`, máx. 20 s) se comprueba mirando los fotogramas. Bandeja: «Aprende con Paquito Navarro 2x02 - La Bandeja» (DaleCandela TV, `5c52jcX5HQU`). Un golpe nuevo = una entrada en `golpes.js` + su línea en `_redirects`.
+- CSP propia solo en `/ayudapadel/*` (`! Content-Security-Policy` en `_headers`): deja `script-src` de youtube.com/s.ytimg.com y `frame-src` de youtube-nocookie/youtube. El resto de la web sigue sin YouTube.
+- En la web principal: franja `b-ayu` (color `--ayu`) en el Inicio y bloque en Proyectos. No va en la barra de 5 secciones.
+- Próximamente (se enseña como tal, sin contenido inventado): Víbora, Remate, Volea, Bajada de pared, Calentamiento y Diccionario.

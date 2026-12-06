@@ -16,7 +16,7 @@ foreach ($f in $publicFiles) {
   }
 }
 
-foreach ($dir in @("img", "fonts", "fantasy", "padel", "jasstrack", "trackeredu", "edudownloader", "proyectos")) {
+foreach ($dir in @("img", "fonts", "fantasy", "padel", "ayudapadel", "jasstrack", "trackeredu", "edudownloader", "proyectos")) {
   $src = Join-Path $root $dir
   if (Test-Path -LiteralPath $src) {
     Copy-Item -LiteralPath $src -Destination $dist -Recurse
