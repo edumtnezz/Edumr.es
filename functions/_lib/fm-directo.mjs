@@ -4,29 +4,55 @@
 // así que un partido «en juego» solo vale si su ficha (fetchmatch) se actualizó hace poco (uAt).
 
 export const FRESCO_MS = 5 * 60 * 1000;
+// Ningún partido acaba antes de 100 min desde su hora de saque (45 + 15 de descanso + 45 + añadido).
+export const FIN_MIN_MS = 100 * 60 * 1000;
 
 // Estado de Futmondo → nuestro estado. null = no empezado o desconocido.
+// OJO (06/12/2026): se compara el texto ENTERO. Con «^F» el «First Half» (primera parte) salía como «final» y todo
+// partido aparecía FINALIZADO y «pendiente de puntos» durante sus primeros 45 minutos.
 export function estadoFm(st) {
   const s = String(st || "").trim();
-  if (!s || /^(NS|Not Started|Postponed|Cancel)/i.test(s)) return null;
-  if (/^(F|FT|Finished|Full ?Time|AET|Pen)/i.test(s)) return "final";
-  if (/^(HT|Half ?Time|Break)/i.test(s)) return "descanso";
+  if (!s || /^(NS|Not Started|Postponed|Cancel|Suspend|Abandon|Interrupt)/i.test(s)) return null;
+  if (/^(F|FT|AET|Pen|Pens|Penalties|Final|Finished|Full ?Time|Ended|After Extra Time|After Penalties)$/i.test(s)) return "final";
+  if (/^(HT|Half ?Time|Break)$/i.test(s)) return "descanso";
   return "live";
+}
+
+// «1ª parte» / «2ª parte» / «Prórroga» según el estado de Futmondo. Su minuto (info.min) NO se usa: el 06/12/2026 se quedó
+// en 28' con el Athletic–Madrid ya en el 44' (la ficha sí se actualiza, el minuto no).
+export function periodoFm(st) {
+  const s = String(st || "").trim();
+  if (/^(First Half|1H|1st Half)$/i.test(s)) return "1ª parte";
+  if (/^(Second Half|2H|2nd Half)$/i.test(s)) return "2ª parte";
+  if (/extra|overtime/i.test(s)) return "Prórroga";
+  return "";
+}
+
+// ¿Puede haber terminado ya el partido? Con la hora de saque conocida, no antes de FIN_MIN_MS. Sin hora, se da por posible.
+export function finCreible(info, now) {
+  const ko = Date.parse(info && info.date);
+  return !Number.isFinite(ko) || (now == null ? Date.now() : now) - ko >= FIN_MIN_MS;
+}
+
+// Dos marcadores «a - b» en directo: los goles solo suben, así que el que va más atrasado es el que no se ha actualizado.
+// Gana el de más goles en total; si empatan o uno no se entiende, el primero.
+export function marcadorMayor(a, b) {
+  const t = (x) => { const q = String(x || "").match(/^\s*(\d+)\s*-\s*(\d+)\s*$/); return q ? Number(q[1]) + Number(q[2]) : -1; };
+  return t(b) > t(a) ? b : a;
 }
 
 // Partido de la lista de Futmondo → { state, label, minute, score } con el mismo formato que usa /jornada.
 // fresco: true si su ficha se actualizó hace menos de FRESCO_MS (solo cuenta para «en juego»/«descanso»).
-export function liveDeFm(m, fresco) {
+export function liveDeFm(m, fresco, now) {
   if (!m || !m.h || !m.a) return null;
   const e = estadoFm(m.st);
   const hs = m.h.score, as = m.a.score;
   if (!e || !Number.isFinite(Number(hs)) || !Number.isFinite(Number(as)) || hs === null || as === null) return null;
   const score = Number(hs) + " - " + Number(as);
-  if (e === "final") return { state: "final", label: "FINALIZADO", minute: "", score };
+  if (e === "final") return finCreible(m.info, now) ? { state: "final", label: "FINALIZADO", minute: "", score } : null;
   if (!fresco) return null;
   if (e === "descanso") return { state: "live", label: "Descanso", minute: "Descanso", score };
-  const mn = Number(m.info && m.info.min);
-  return { state: "live", label: "EN JUEGO", minute: mn > 0 ? mn + "'" : "EN JUEGO", score };
+  return { state: "live", label: "EN JUEGO", minute: periodoFm(m.st) || "EN JUEGO", score };
 }
 
 export function soloLaLiga(list) {
@@ -51,9 +77,11 @@ const STATS = [
 
 // Ficha de Futmondo (fetchmatch) + estadísticas (statistics) → el mismo formato «fm» que pinta la página del directo.
 // fotos: { idFutmondo: urlFoto } del mercado. fresco: la ficha se actualizó hace poco (si no, un «en juego» no se da por bueno).
-export function directoDeFm(match, statsMatch, fotos, fresco) {
+export function directoDeFm(match, statsMatch, fotos, fresco, now) {
   if (!match || !match.h || !match.a) return null;
   const e = estadoFm(match.st);
+  // Un «final» antes de tiempo no es creíble: mejor nada que decir que terminó un partido que sigue.
+  if (e === "final" && !finCreible(match.info, now)) return null;
   // Partido «en juego» con la ficha parada (no se actualiza desde hace rato): mejor nada que datos a medias.
   if ((e === "live" || e === "descanso") && !fresco) return null;
   const tl = (match.tl || []).slice().sort((x, y) => (x.t || 0) - (y.t || 0));
@@ -100,7 +128,7 @@ export function directoDeFm(match, statsMatch, fotos, fresco) {
     info: { date: (match.info && match.info.date) || "" }, form: null, h2h: null, next: [], potm: null, hl: null, table: null,
     lineup: { h: lado("h"), a: lado("a") },
     started: fin || vivo, finished: fin, halfs: null, lt: null, descanso: e === "descanso",
-    min: vivo && e === "live" ? Number(match.info && match.info.min) || 0 : 0,
+    min: 0, per: vivo && e === "live" ? periodoFm(match.st) : "",
     score: (fin || vivo) && Number.isFinite(H) && Number.isFinite(A) ? [H, A] : [null, null],
     events, stats, src: "Futmondo",
   };

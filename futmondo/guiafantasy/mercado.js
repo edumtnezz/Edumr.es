@@ -2011,7 +2011,9 @@
       let fmDone = false;
       try {
         if (fm && fm.started && Array.isArray(fm.score) && fm.score[0] != null && fm.score[1] != null && live.state !== "suspended") {
-          const se = mid.querySelector(".lv-score"); if (se) se.textContent = fm.score[0] + " - " + fm.score[1];
+          // Futmondo va con retraso: su marcador solo sustituye al de la cabecera si tiene los mismos goles o más.
+          const se = mid.querySelector(".lv-score");
+          if (se) { const q0 = String(se.textContent || "").match(/^\s*(\d+)\s*-\s*(\d+)\s*$/); if (!q0 || fm.score[0] + fm.score[1] >= Number(q0[1]) + Number(q0[2])) se.textContent = fm.score[0] + " - " + fm.score[1]; }
           const hf = fm.halfs || {};
           const tM = (v) => { const q = String(v || "").match(/^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2}):(\d{2})$/); if (!q) return 0; const u = Date.UTC(+q[3], +q[2] - 1, +q[1], +q[4], +q[5], +q[6]); const off = Date.parse(new Date(u).toLocaleString("en-US", { timeZone: "Europe/Madrid" })) - Date.parse(new Date(u).toLocaleString("en-US", { timeZone: "UTC" })); return u - off; };
           if (fm.finished) {
@@ -2030,7 +2032,8 @@
               else if (fh && !fe) { ml = mk(Math.floor((Date.now() - fh) / 60000) + 1, 45); per = "1ª parte"; }
               else if (fe && !sh) { ml = ""; per = "Descanso"; }
               else if (fm.descanso) { ml = ""; per = "Descanso"; }
-              else if (fm.min) { ml = fm.min + "'"; per = fm.min > 45 ? "2ª parte" : "1ª parte"; }
+              // Futmondo da la parte («1ª parte»), no el minuto (va parado): solo se pinta si la cabecera no trae ya el de Comuniate.
+              else if (fm.per && !lbx.querySelector(".lv-liveline")) { ml = ""; per = fm.per; }
               if (per) {
                 const old = lbx.querySelector(".lv-liveline"); if (old) old.remove();
                 const ln3 = el("div", "lv-liveline"); if (ml) ln3.appendChild(el("b", null, ml)); ln3.appendChild(el("span", null, per)); lbx.appendChild(ln3);

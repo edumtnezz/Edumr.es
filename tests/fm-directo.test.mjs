@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estadoFm, liveDeFm, directoDeFm, formacion } from "../functions/_lib/fm-directo.mjs";
+import { estadoFm, liveDeFm, directoDeFm, formacion, periodoFm, finCreible, marcadorMayor } from "../functions/_lib/fm-directo.mjs";
 
 const m = (st, hs, as, min) => ({ st, h: { name: "Villarreal", score: hs }, a: { name: "Real Sociedad", score: as }, info: { min } });
 
@@ -11,9 +11,56 @@ test("estados de Futmondo", () => {
   assert.equal(estadoFm(null), null);
 });
 
+// 06/12/2026: «First Half» empieza por F y se leía como «final»: el Athletic–Madrid salía FINALIZADO 0-0 «pendiente de puntos» en el minuto 40.
+test("«First Half» es en juego, nunca final", () => {
+  assert.equal(estadoFm("First Half"), "live");
+  assert.equal(estadoFm("Second Half"), "live");
+  assert.equal(estadoFm("Extra Time"), "live");
+  assert.equal(estadoFm("Half Time"), "descanso");
+  assert.equal(estadoFm("Full Time"), "final");
+  assert.equal(estadoFm("F"), "final");
+  assert.equal(estadoFm("suspended"), null);
+  assert.equal(estadoFm("Not Started"), null);
+  assert.equal(periodoFm("First Half"), "1ª parte");
+  assert.equal(periodoFm("Second Half"), "2ª parte");
+});
+
+const KO = Date.parse("2026-12-06T15:15:00.000Z");
+const mk = (st, hs, as, min) => ({ st, h: { name: "Athletic", score: hs }, a: { name: "Real Madrid", score: as }, info: { min, date: new Date(KO).toISOString() } });
+
+test("Athletic–Madrid en el 43' con Futmondo en «First Half» 28': en juego, sin su minuto atrasado", () => {
+  const now = KO + 43 * 60000;
+  assert.deepEqual(liveDeFm(mk("First Half", 0, 0, 28), true, now), { state: "live", label: "EN JUEGO", minute: "1ª parte", score: "0 - 0" });
+  assert.equal(liveDeFm(mk("First Half", 0, 0, 28), false, now), null);
+});
+
+test("un «final» antes de 100 min del saque no es creíble; después sí", () => {
+  assert.equal(liveDeFm(mk("F", 0, 0, 90), true, KO + 43 * 60000), null);
+  assert.deepEqual(liveDeFm(mk("F", 1, 0, 90), true, KO + 110 * 60000), { state: "final", label: "FINALIZADO", minute: "", score: "1 - 0" });
+  assert.equal(finCreible({ date: new Date(KO).toISOString() }, KO + 99 * 60000), false);
+  assert.equal(finCreible({ date: new Date(KO).toISOString() }, KO + 100 * 60000), true);
+  assert.equal(finCreible({}, KO), true);
+  const f = { st: "F", h: { score: 0, ps: [] }, a: { score: 0, ps: [] }, tl: [], info: { min: 90, date: new Date(KO).toISOString() } };
+  assert.equal(directoDeFm(f, null, {}, false, KO + 43 * 60000), null);
+  assert.equal(directoDeFm(f, null, {}, false, KO + 110 * 60000).finished, true);
+  const v = directoDeFm({ st: "First Half", h: { score: 0, ps: [] }, a: { score: 0, ps: [] }, tl: [], info: { min: 28, date: new Date(KO).toISOString() } }, null, {}, true, KO + 43 * 60000);
+  assert.equal(v.finished, false);
+  assert.equal(v.started, true);
+  assert.equal(v.min, 0);
+  assert.equal(v.per, "1ª parte");
+});
+
+test("marcador en directo: gana el que lleva más goles (el otro va atrasado)", () => {
+  assert.equal(marcadorMayor("0 - 0", "1 - 0"), "1 - 0");
+  assert.equal(marcadorMayor("1 - 0", "0 - 0"), "1 - 0");
+  assert.equal(marcadorMayor("1 - 1", "2 - 0"), "1 - 1");
+  assert.equal(marcadorMayor("", "1 - 0"), "1 - 0");
+  assert.equal(marcadorMayor("2 - 1", ""), "2 - 1");
+});
+
 test("un partido en juego parado (ficha sin actualizar) no se da por bueno", () => {
   assert.equal(liveDeFm(m("Second Half", 2, 1, 83), false), null);
-  assert.deepEqual(liveDeFm(m("Second Half", 2, 1, 83), true), { state: "live", label: "EN JUEGO", minute: "83'", score: "2 - 1" });
+  assert.deepEqual(liveDeFm(m("Second Half", 2, 1, 83), true), { state: "live", label: "EN JUEGO", minute: "2ª parte", score: "2 - 1" });
   assert.deepEqual(liveDeFm(m("F", 3, 1, 90), false), { state: "final", label: "FINALIZADO", minute: "", score: "3 - 1" });
 });
 

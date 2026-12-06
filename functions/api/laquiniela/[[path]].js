@@ -7,7 +7,7 @@ import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_li
 import { etiquetaDe } from "../../_lib/portada-svg.mjs";
 import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
-import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, directoDeFm } from "../../_lib/fm-directo.mjs";
+import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, FIN_MIN_MS, directoDeFm, marcadorMayor } from "../../_lib/fm-directo.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
 import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
@@ -4123,10 +4123,14 @@ async function getJornadaStrip(env, matchday) {
     // Marcador y estado: primero football-data (en directo de verdad);
     // si aún no lo tiene, se usa Comuniate como respaldo.
     let live = flLive(p.m);
+    // Ningún partido acaba antes de 100 min desde su saque: un «final» de cualquier fuente antes de eso no es creíble (06/12/2026).
+    const koP0 = new Date(p.m && p.m.utcDate).getTime();
+    const finCreible = !koP0 || Date.now() - koP0 >= FIN_MIN_MS || (p.m && p.m.status === "AWARDED");
+    if (live && live.state === "final" && !finCreible) live = null;
     const cmM = cmStrip.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4);
     if (!live && cmM && (cmM.score || cmM.statusCls)) {
       const state = cmLiveState(cmM.statusCls);
-      if (cmM.score && (state === "final" || state === "live")) {
+      if (cmM.score && ((state === "final" && finCreible) || state === "live")) {
         live = { state, label: cmM.statusText || "", minute: state === "live" ? (liveMinuteLabel([(cmMin.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4) || {}).text, cmM.sub]) || "EN JUEGO") : "", score: cmM.score };
       }
     }
@@ -4140,7 +4144,7 @@ async function getJornadaStrip(env, matchday) {
         const lab = lm ? liveMinuteLabel([lm.text]) : "";
         if (lab) live.minute = lab;
       }
-      if (cmState === "final" && cmM.score) live = { state: "final", label: "FINALIZADO", minute: "", score: cmM.score };
+      if (cmState === "final" && cmM.score && finCreible) live = { state: "final", label: "FINALIZADO", minute: "", score: cmM.score };
       else {
         const ko = new Date(p.m && p.m.utcDate).getTime();
         if (ko && Date.now() - ko > 3 * 3600 * 1000) live = null;
@@ -4150,8 +4154,9 @@ async function getJornadaStrip(env, matchday) {
       const koP = new Date(p.m && p.m.utcDate).getTime();
       const fmM = (koP && koP > Date.now() + 120000) ? null : fmList.find((x) => teamScore(x.h.name, p.home) + teamScore(x.a.name, p.away) >= 4);
       const fl = fmM ? liveDeFm(fmM, fmM._fresco) : null;
-      if (fl && fl.state === "final") { if (!live || live.state !== "final") live = fl; else live.score = fl.score; }
-      else if (fl && !(live && live.state === "final")) live = fl;
+      if (fl && fl.state === "final") { if (finCreible) { if (!live || live.state !== "final") live = fl; else live.score = fl.score; } }
+      // Futmondo en juego: no pisa el minuto de Comuniate ni el marcador más adelantado (Futmondo va con retraso).
+      else if (fl && !(live && live.state === "final")) { if (live && live.state === "live") live.score = marcadorMayor(live.score, fl.score); else live = fl; }
     } catch (e) {}
     const confirmed = !!(cmE && cmE.confirmed) || cfList.some((c) => teamScore(c.home.name, p.home) + teamScore(c.away.name, p.away) >= 4);
 
