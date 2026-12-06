@@ -275,8 +275,18 @@ export function entrenarModelo(ds, iter, opts) {
 // RELEVO (06/12/2026, idea de Edu): si un jugador no puede jugar (lesión/sanción), su % se reparte entre los
 // compañeros de su misma línea. Gana más quien está en duda (p·(1-p)): el fijo ya juega y el descartado no entra.
 // filas: [{ ro, p (0-1, el que tenía antes de quitarlo), fuera: bool }] → devuelve los p nuevos (fuera = 0)
-export function relevo(filas, tope) {
+export function relevo(filas, tope, modo) {
   const T = tope || 0.97, out = filas.map((x) => (x.fuera ? 0 : x.p));
+  if (modo === 2) {
+    // modo 2: el hueco va al siguiente de la cola de su línea (el que más % tiene sin ser seguro), luego al siguiente
+    for (const ro of new Set(filas.map((x) => x.ro))) {
+      const idx = filas.map((x, i) => i).filter((i) => filas[i].ro === ro);
+      let hueco = idx.reduce((t, i) => t + (filas[i].fuera ? filas[i].p : 0), 0);
+      const cola = idx.filter((i) => !filas[i].fuera && out[i] < T).sort((a, b) => out[b] - out[a]);
+      for (const i of cola) { if (hueco <= 0.01) break; const d = Math.min(hueco, T - out[i]); out[i] += d; hueco -= d; }
+    }
+    return out;
+  }
   const roles = new Set(filas.map((x) => x.ro));
   for (const ro of roles) {
     const idx = filas.map((x, i) => i).filter((i) => filas[i].ro === ro);
@@ -299,7 +309,7 @@ export function probarModelo(ds, hasta, variantes, ceroF) {
   const out = {};
   for (const [nom, v] of Object.entries(variantes)) {
     const m = entrenarModelo(ds, 3000, { part: v.part, hasta, bajas: v.entrenaBajas ? v.bajas : null }); if (!m) { out[nom] = null; continue; }
-    let br = 0, n = 0, ac = 0, part = 0;
+    let br = 0, n = 0, ac = 0, part = 0; const cB = { p: 0, ac: 0, br: 0, n: 0 };
     const cero = ceroF ? new Map([...porEquipo.values()].map((jug) => [jug, ceroF(jug)])) : null;
     for (const jug of porEquipo.values()) {
       const cnt = {};
@@ -309,13 +319,15 @@ export function probarModelo(ds, hasta, variantes, ceroF) {
         if (g <= hasta) continue;
         const f = filasModelo(jug, g, v.bajas ? v.bajas(jug) : null, v.part); if (!f) continue;
         const ce = cero ? cero.get(jug) : null; // lesionado/sancionado ese partido = 0 (como hace la web con el estado del día)
-        let pr = f.map((x) => ({ y: x.y, ro: x.ro, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
-        if (v.relevo) { const np = relevo(pr); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else pr = pr.map((r) => ({ ...r, p: r.fuera ? 0 : r.p }));
+        let pr0, pr = f.map((x) => ({ y: x.y, ro: x.ro, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
+        pr0 = pr;
+        if (v.relevo) { const np = relevo(pr, 0.97, v.relevo); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else pr = pr.map((r) => ({ ...r, p: r.fuera ? 0 : r.p }));
         for (const r of pr) { br += (r.p - r.y) ** 2; n++; }
-        const top = pr.slice().sort((a, b) => b.p - a.p).slice(0, 11); ac += top.filter((r) => r.y).length; part++;
+        const top = pr.slice().sort((a, b) => b.p - a.p).slice(0, 11), ok = top.filter((r) => r.y).length; ac += ok; part++;
+        if (pr0.some((r) => r.fuera && r.p >= 0.6)) { cB.p++; cB.ac += ok; for (const r of pr) { cB.br += (r.p - r.y) ** 2; cB.n++; } }
       }
     }
-    out[nom] = { brier: n ? +(br / n).toFixed(4) : null, once: part ? +(ac / part).toFixed(2) : null, partidos: part, filas: m.n };
+    out[nom] = { brier: n ? +(br / n).toFixed(4) : null, once: part ? +(ac / part).toFixed(2) : null, partidos: part, filas: m.n, conBaja: cB.p ? { partidos: cB.p, once: +(cB.ac / cB.p).toFixed(2), brier: +(cB.br / cB.n).toFixed(4) } : null };
   }
   return out;
 }
