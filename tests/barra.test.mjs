@@ -62,3 +62,12 @@ test("Pádel con su barra de cristal", () => {
   assert.match(s, /<nav class="gd gd-claro gd-3"/);
   for (const v of ["catalogo", "analizar", "comparar"]) assert.ok(s.includes(`data-go="${v}"`));
 });
+
+test("toda página con la barra común lleva el botón ☰ del móvil", () => {
+  for (const f of ["padel/index.html", "fantasy/index.html", "fantasy/quiniela/index.html", "fantasy/porra/index.html", "fantasy/lapuja/index.html", "fantasy/cuenta/index.html", "fantasy/admin/index.html", "ayudapadel/index.html", "ayudapadel/golpe/index.html"]) {
+    const s = fs.readFileSync(f, "utf8");
+    if (!s.includes('<header class="gb')) continue;
+    assert.ok(s.includes('class="gb-menu"'), f);
+    assert.match(s, /<script src="\/barra\.js\?v=/, f);
+  }
+});
