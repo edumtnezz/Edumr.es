@@ -523,6 +523,10 @@ async function doAutoSave() {
     showSaveMsg("Guardado ✔", "ok");
   } catch (e) {
     showSaveMsg(e.message + " · Vuelve a tocar para reintentar.", "err");
+    // Un guardado fallido no puede dejar la pantalla congelada: se suelta y se vuelve a leer del servidor
+    // (si el partido ya había empezado, se ve el resultado y se puede seguir con los demás).
+    picksDirty = false;
+    refresh();
   } finally {
     autoBusy = false;
     if (autoAgain) { autoAgain = false; autoSave(); }
@@ -1341,6 +1345,6 @@ setInterval(() => {
   if (document.hidden) return;
   const ae = document.activeElement;
   if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName)) return;
-  if (picksDirty) return;
+  if (autoBusy || autoTimer && picksDirty) return;
   refresh(true);
 }, 60000);

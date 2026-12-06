@@ -704,7 +704,9 @@ async function buildState(env, matchday, user) {
 
 async function buildGlobal(env) {
   const cur = (await getJornada(env, null)).matchday || 1;
-  const maxJ = Math.min(cur, 38);
+  // Hasta la jornada actual y, además, las posteriores que tengan pronósticos (partidos adelantados, p. ej. J23 el 2/12):
+  // si no, los aciertos de un adelantado ya jugado no entraban en la clasificación general.
+  const maxJ = 38;
   const players = {};
   const jornadas = [];
   for (let j = 1; j <= maxJ; j++) {
@@ -712,6 +714,8 @@ async function buildGlobal(env) {
     const keys = Object.keys(preds);
     if (!keys.length) continue;
     const jornada = await getJornada(env, j);
+    // Jornada futura: solo cuenta si ya tiene algún partido terminado
+    if (j > cur && !(jornada.matches || []).some((m) => m.status === "FINISHED")) continue;
     const results = {};
     for (const m of jornada.matches || []) {
       const r = resultFromScore(m);
@@ -5522,7 +5526,11 @@ async function fetchTeamFixtures(env, teamId) {
 // El partido que toca: el primero de liga cuyo "mostrar hasta" (lunes 23:59) aún no ha pasado.
 function pickPorraMatch(list, now) {
   if (!list || !list.length) return null;
-  return list.find((f) => porraShowUntil(f.utcDate) > now) || null;
+  // De los que aún están en plazo, el de la jornada MÁS BAJA: un partido adelantado de una jornada posterior
+  // (J23 el 2/12) ya jugado no debe tapar a la jornada normal (J15) durante el resto de la semana.
+  const vivos = list.filter((f) => porraShowUntil(f.utcDate) > now);
+  if (!vivos.length) return null;
+  return vivos.reduce((best, f) => ((f.matchday || 999) < (best.matchday || 999) ? f : best), vivos[0]);
 }
 
 async function getPorraFixtures(env) {
@@ -5541,8 +5549,11 @@ async function getPorraFixtures(env) {
   }
   lists = lists || { rm: [], barca: [] };
   // Partidos de liga ya terminados y fuera de plazo (pasado el lunes 23:59): van al historial.
-  const past = [].concat(lists.rm || [], lists.barca || []).filter((f) => f.result && porraShowUntil(f.utcDate) <= now);
-  return { rm: pickPorraMatch(lists.rm, now), barca: pickPorraMatch(lists.barca, now), past, lists };
+  const rmPick = pickPorraMatch(lists.rm, now), barcaPick = pickPorraMatch(lists.barca, now);
+  const mostrados = new Set([rmPick, barcaPick].filter(Boolean).map((f) => f.matchId));
+  // También van al historial los ya jugados que se saltan (adelantados): no se quedan colgados hasta el lunes.
+  const past = [].concat(lists.rm || [], lists.barca || []).filter((f) => f.result && (porraShowUntil(f.utcDate) <= now || !mostrados.has(f.matchId)));
+  return { rm: rmPick, barca: barcaPick, past, lists };
 }
 
 function porraBuildEntries(preds, f) {
