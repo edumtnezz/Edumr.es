@@ -6345,7 +6345,7 @@ async function handleGet({ request, env: env0, params }) {
         const match = fm && fm.answer && fm.answer.match;
         if (!match) return;
         const fotos = {};
-        try { ((await getMarketPlayers(env)) || []).forEach((p) => { if (p && p.id) fotos[p.id] = p.photo || p.photoFm || ""; }); } catch (e) {}
+        try { const mk = await getMarketPlayers(env); ((mk && mk.players) || []).forEach((p) => { if (p && p.id) fotos[p.id] = p.photo || p.photoFm || ""; }); } catch (e) {}
         const u = Date.parse(match.uAt);
         out.fm = directoDeFm(match, st && st.answer && st.answer.match, fotos, !!(u && Date.now() - u < FRESCO_MS));
       } catch (e) {}
