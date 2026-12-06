@@ -131,22 +131,22 @@ button { font: inherit; color: inherit; }
   width: min(calc(100% - 12px), 460px);
   display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
   padding: 5px; border-radius: 22px;
-  background: color-mix(in srgb, #0e1218 92%, transparent);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
-  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.5);
+  /* Cristal gris, como la barra de Pádel y Fantasy (barra.css, .gd) */
+  background: rgba(238, 239, 242, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%);
+  box-shadow: 0 12px 30px -12px rgba(15, 20, 30, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
+[data-theme="dark"] .dock { background: rgba(46, 49, 56, 0.66); border-color: rgba(255, 255, 255, 0.12); }
 .dock a {
-  --c: #ffffff; --ci: #0e1218;
   text-align: center; text-decoration: none; white-space: nowrap;
-  font-size: 14px; font-weight: 600; color: #e9edf2;
+  font-size: 14px; font-weight: 600; color: #3b4049;
   padding: 14px 2px; border-radius: 17px;
   transition: background 0.3s, color 0.3s;
 }
-.dock a[aria-current="page"] { background: var(--c); color: var(--ci); }
-.dock .k-pad { --c: var(--pad); --ci: var(--pad-i); }
-.dock .k-jas { --c: var(--jas); --ci: var(--jas-i); }
-.dock .k-fan { --c: var(--fan); --ci: var(--fan-i); }
+[data-theme="dark"] .dock a { color: #d5dae1; }
+.dock a[aria-current="page"] { background: #ffffff; color: #0e1218; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+[data-theme="dark"] .dock a[aria-current="page"] { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
 @media (max-width: 380px) { .dock a { font-size: 13.5px; } }
 @media (min-width: 860px) { .dock { display: none; } }
 

@@ -41,3 +41,24 @@ test("barra.css se publica", () => {
   assert.match(fs.readFileSync("build.sh", "utf8"), /barra\.css/);
   assert.match(fs.readFileSync("_headers", "utf8"), /\/barra\.css/);
 });
+
+test("barra de cristal: Fantasy en una sola barra", () => {
+  for (const f of ["fantasy/index.html", "fantasy/quiniela/index.html", "fantasy/porra/index.html", "fantasy/lapuja/index.html", "fantasy/cuenta/index.html"]) {
+    const s = fs.readFileSync(f, "utf8");
+    const m = s.match(/<nav class="gd"[\s\S]*?<\/nav>/);
+    assert.ok(m, `falta la barra en ${f}`);
+    for (const t of [">Inicio<", ">Noticias<", ">Mercado<", ">La Puja<", ">La Quiniela<", ">La Porra<", ">Juegos<", ">Más<"]) assert.ok(m[0].includes(t), `${f}: falta ${t}`);
+    assert.ok(!s.includes('class="cx-top"'), `${f}: sobra la barra verde`);
+    assert.match(s, /<script src="\/barra\.js\?v=/);
+  }
+  const g = fs.readFileSync("fantasy/index.html", "utf8");
+  assert.ok(!/Últimas actualizaciones<\/span><\/a>|>Clausulazo/.test(g.match(/<nav class="gd"[\s\S]*?<\/nav>/)[0]), "quitados del menú");
+  assert.equal((g.match(/class="mk-seg"/g) || []).length, 2, "Mercado / Jugadores rentables");
+  assert.match(g, /<header class="gb">[\s\S]*?id="userBox"[\s\S]*?<\/header>/, "usuario arriba");
+});
+
+test("Pádel con su barra de cristal", () => {
+  const s = fs.readFileSync("padel/index.html", "utf8");
+  assert.match(s, /<nav class="gd gd-claro gd-3"/);
+  for (const v of ["catalogo", "analizar", "comparar"]) assert.ok(s.includes(`data-go="${v}"`));
+});

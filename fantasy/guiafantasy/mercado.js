@@ -1921,7 +1921,7 @@
     if (!main) return;
     main.classList.add("mpage-open");
     document.querySelectorAll(".cx-sub").forEach((e) => e.classList.remove("hidden"));
-    document.querySelectorAll("#tabsNav .tab").forEach((e) => e.classList.remove("active"));
+    document.querySelectorAll("#tabsNav .tab, .gd .on, .mk-seg .on").forEach((e) => { e.classList.remove("active", "on"); e.removeAttribute("aria-current"); });
     document.querySelectorAll(".tab-panel").forEach((e) => e.classList.add("hidden"));
     const ch = $("cxChrome"); if (ch) ch.classList.add("hidden");
     const boxR = el("section", "panel mpage livepage");
@@ -2482,7 +2482,7 @@
     main.classList.add("mpage-open");
     // La barra Inicio / Noticias / Mercado se queda arriba también aquí (en toda la web).
     document.querySelectorAll(".cx-sub").forEach((e) => e.classList.remove("hidden"));
-    document.querySelectorAll("#tabsNav .tab").forEach((e) => e.classList.remove("active"));
+    document.querySelectorAll("#tabsNav .tab, .gd .on, .mk-seg .on").forEach((e) => { e.classList.remove("active", "on"); e.removeAttribute("aria-current"); });
     document.querySelectorAll(".tab-panel").forEach((e) => e.classList.add("hidden"));
     const ch = $("cxChrome"); if (ch) ch.classList.add("hidden");
     const box = el("section", "panel mpage");
@@ -2640,7 +2640,7 @@
     if (!main) return;
     // La barra Inicio / Noticias / Mercado se queda arriba también aquí (en toda la web).
     document.querySelectorAll(".cx-sub").forEach((e) => e.classList.remove("hidden"));
-    document.querySelectorAll("#tabsNav .tab").forEach((e) => e.classList.remove("active"));
+    document.querySelectorAll("#tabsNav .tab, .gd .on, .mk-seg .on").forEach((e) => { e.classList.remove("active", "on"); e.removeAttribute("aria-current"); });
     document.querySelectorAll(".tab-panel").forEach((e) => e.classList.add("hidden"));
     const ch = $("cxChrome"); if (ch) ch.classList.add("hidden");
     const box = el("section", "panel playerpage");
@@ -3908,6 +3908,15 @@
     closeNoticiaInline();
     currentTab = name;
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+    // Barra de cristal (Inicio, Noticias, Mercado…) y selector Mercado / Jugadores rentables
+    const dkTab = name === "rentables" ? "plantillas" : name;
+    document.querySelectorAll(".gd [data-tab], .mk-seg [data-tab]").forEach((a) => {
+      const on = a.closest(".mk-seg") ? a.dataset.tab === name : a.dataset.tab === dkTab;
+      a.classList.toggle("on", on);
+      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    const gdMas = $("gdMas");
+    if (gdMas) gdMas.classList.toggle("on", ["calendario", "comparador", "analiza", "actualizaciones", "clausulazos"].indexOf(name) >= 0);
     updateMoreBtn(name);
     closeMoreMenu();
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
@@ -5857,7 +5866,7 @@
     main.classList.add("mpage-open");
     // La barra Inicio / Noticias / Mercado… se queda arriba también en las páginas de clubes.
     document.querySelectorAll(".cx-sub").forEach((e) => e.classList.remove("hidden"));
-    document.querySelectorAll("#tabsNav .tab").forEach((e) => e.classList.remove("active"));
+    document.querySelectorAll("#tabsNav .tab, .gd .on, .mk-seg .on").forEach((e) => { e.classList.remove("active", "on"); e.removeAttribute("aria-current"); });
     document.querySelectorAll(".tab-panel").forEach((e) => e.classList.add("hidden"));
     const ch = $("cxChrome"); if (ch) ch.classList.add("hidden");
     const box = el("section", "panel mpage eq-page");
@@ -6340,6 +6349,16 @@
 
   document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => { if (document.querySelector(".eq-page, .mpage, .playerpage, .livepage")) { location.href = t.dataset.tab === "inicio" ? "/fantasy/" : "/fantasy/guiafantasy/" + (t.dataset.tab === "plantillas" ? "mercado" : t.dataset.tab); return; } switchTab(t.dataset.tab); }));
   setupMoreMenu();
+  // Barra de cristal: son enlaces normales; en la Guía se cambia de pestaña sin recargar.
+  // En las páginas de dentro (equipo, partido, jugador, directo) se navega como un enlace.
+  document.querySelectorAll(".gd [data-tab], .mk-seg [data-tab]").forEach((a) => a.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
+    if (document.querySelector(".eq-page, .mpage, .playerpage, .livepage")) return;
+    e.preventDefault();
+    const fuera = a.closest(".gd") && currentTab !== a.dataset.tab;
+    switchTab(a.dataset.tab);
+    if (fuera) { try { window.scrollTo(0, 0); } catch (er) {} }
+  }));
   // Enlace «Administrador» en el menú Más: solo lo ve el administrador (comprobado en el servidor)
   try { fetch(API + "/me", { cache: "no-store", credentials: "same-origin" }).then((r) => r.json()).then((d) => { if (d && d.admin) ["cxAdminLink"].forEach(function (x) { var a = $(x); if (a) a.classList.remove("hidden"); }); }).catch(() => {}); } catch (e) {}
   let pltInit = false, pltRetry = 0, pltClub = "", pltPos = "", pltSort = "points", pltPeriod = "chg7", pltDir = -1, pltShown = 40, pltPlayers = [], pltMin = "";
@@ -7886,7 +7905,14 @@
     w.classList.toggle("can-r", c.scrollLeft + c.clientWidth < c.scrollWidth - 4);
   }
   (function pltStickyTop() {
-    const set = () => { const hd = document.querySelector(".cx-header"); if (hd) document.documentElement.style.setProperty("--plt-top", hd.offsetHeight + "px"); };
+    const set = () => {
+      // Cabecera de la lista de Mercado: pegada bajo la barra de cristal en escritorio; en el móvil la barra va abajo
+      const gd = document.querySelector(".gd");
+      if (!gd) return;
+      const fija = getComputedStyle(gd).position === "fixed";
+      const top = fija ? (window.innerWidth <= 640 ? 68 : 0) : gd.offsetHeight + 16;
+      document.documentElement.style.setProperty("--plt-top", top + "px");
+    };
     set(); window.addEventListener("resize", set); window.addEventListener("load", set);
   })();
   (function pltBindArrows() {

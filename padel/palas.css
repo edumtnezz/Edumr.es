@@ -576,3 +576,5 @@ body.con-barra main{padding-bottom:100px}
 #listas.oculta{display:none}
 @media (max-width:440px){.top-in{gap:10px}.tab{padding:8px 10px;font-size:13.5px}}
 @media (max-width:400px){.marca-t{display:none}}
+/* Barra de cristal (barra.css): en el móvil va abajo, así que la barra de comparar sube por encima */
+@media (max-width:859px){.barra-cmp{bottom:calc(84px + env(safe-area-inset-bottom))}body.con-barra main{padding-bottom:170px}}

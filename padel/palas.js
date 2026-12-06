@@ -811,8 +811,10 @@
   function pegaCmp() {
     var cab = $(".cmp-cab"), peg = $(".cmp-pega");
     if (!cab || !peg || $("#v-comparar").hidden) return;
-    var alto = ($(".top") || {}).offsetHeight || 60;
-    peg.style.top = (alto - 1) + "px";
+    // La barra de cristal está arriba (pegada) en escritorio y abajo en el móvil
+    var gd = $(".gd"), alto = 0;
+    if (gd && getComputedStyle(gd).position !== "fixed") alto = gd.offsetHeight + 11;
+    peg.style.top = Math.max(0, alto - 1) + "px";
     peg.classList.toggle("ver", cab.getBoundingClientRect().bottom < alto);
   }
   window.addEventListener("scroll", pegaCmp, { passive: true });

@@ -4229,3 +4229,9 @@ html[data-theme="dark"] .art-pt-hi b { color: #4ade80; } html[data-theme="dark"]
 [data-theme="dark"] .once-c-pts b { color: #4ade80; }
 .once-c small { white-space: nowrap; }
 .fm-adel { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: .68rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; white-space: nowrap; background: rgba(245,158,11,.18); color: #b45309; }
+
+/* Mercado y Jugadores rentables: dos vistas de la misma pestaña (06/12/2026) */
+.mk-seg { display: flex; gap: 2px; width: max-content; max-width: 100%; margin: 4px 0 14px; padding: 4px; border-radius: 14px; background: rgba(120, 128, 140, 0.16); }
+.mk-seg a { padding: 9px 16px; border-radius: 11px; font-weight: 700; font-size: 0.95rem; color: var(--cx-muted, #6b7280); text-decoration: none; white-space: nowrap; }
+.mk-seg a.on { background: var(--cx-surface, #fff); color: var(--cx-text, #0f172a); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14); }
+@media (max-width: 480px) { .mk-seg { width: 100%; } .mk-seg a { flex: 1 1 0; text-align: center; padding: 9px 6px; font-size: 0.9rem; } }

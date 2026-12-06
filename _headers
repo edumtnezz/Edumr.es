@@ -20,6 +20,10 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
+/barra.js
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
 /barra.css
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
