@@ -24,14 +24,16 @@
     <div class="bars" id="bars"></div>
     <div class="fi-hd"><h1 class="h" id="nombre">Bandeja</h1><span class="chip" id="tipo">Ataque</span></div>
   </div>
-  <div class="stage" id="stage">
-    <div class="cargando" id="cargando">Cargando vídeo…</div>
-    <div class="yt" id="yt"></div>
+  <div class="modos" role="tablist" aria-label="Ver como"><button type="button" id="m3d" role="tab" aria-selected="true">3D</button><button type="button" id="mvid" role="tab" aria-selected="false">Vídeo real</button></div>
+  <div class="stage m3d" id="stage">
+    <div class="cargando" id="cargando">Cargando…</div>
+    <div class="v3d" id="v3d"></div>
+    <div class="yt" id="ytw"><div id="yt"></div></div>
     <div class="touch" id="touch" role="button" tabindex="0" aria-label="Pausar o seguir"></div>
     <div class="badge" id="badge"></div>
     <button class="spd" id="spd" type="button" aria-label="Velocidad">0,5×</button>
     <div class="pz" id="pz"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></div>
-    <div class="hint" id="hint">Desliza para cambiar · Toca para pausar</div>
+    <div class="hint" id="hint">Arrastra para girar · Toca para pausar</div>
   </div>
   <section class="cap" aria-live="polite">
     <div class="n" id="num"></div>
@@ -43,6 +45,6 @@
   <p class="pie"></p>
 </main>
 <script src="/ayudapadel/golpes.js?v=1"></script>
-<script src="/ayudapadel/golpe.js?v=1"></script>
+<script type="module" src="/ayudapadel/golpe.js?v=1"></script>
 </body>
 </html>

@@ -89,3 +89,16 @@ a { color: inherit; }
 
 a:focus-visible, button:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* Modo 3D / vídeo real */
+.modos { display: inline-flex; gap: 4px; background: var(--bg2); border: 1px solid var(--line); padding: 4px; border-radius: 999px; margin: 0 0 12px; }
+.modos button { border: 0; background: none; color: var(--mut); font: 700 14px/1 "Archivo", system-ui, sans-serif; padding: 9px 16px; border-radius: 999px; cursor: pointer; }
+.modos button[aria-selected="true"] { background: var(--acc); color: var(--acc-i); }
+.stage.m3d { aspect-ratio: 4 / 5; background: #e6e9ed; }
+@media (min-width: 600px) { .stage.m3d { aspect-ratio: 4 / 3; } }
+.v3d { position: absolute; inset: 0; }
+.v3d canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
+.stage.m3d .yt, .stage:not(.m3d) .v3d { display: none; }
+.stage.m3d .touch { display: none; }
+.stage.m3d .spd, .stage.m3d .badge { z-index: 2; }
+.stage.m3d .cargando { color: #545849; }
