@@ -261,6 +261,20 @@ export function previa(ps, jr, jn, porra, puja, dif) {
   ], sanc.map((p) => p.name));
 }
 
+// Recordatorio de Quiniela y Porra (06/12/2026, pedido de Edu): para que no se olvide hacerlas antes de que empiece la jornada.
+// Solo datos reales de la jornada: primer partido (la Quiniela se cierra partido a partido al empezar) y partidos de Madrid/Barça de la Porra.
+export function juegos(jr, jn, porra) {
+  const ms = (jr && jr.matches || []).filter((m) => m && !m.aplazado && m.date);
+  if (!ms.length) return null;
+  const primero = ms.slice().sort((a, b) => (inicioJornada([a]) || 0) - (inicioJornada([b]) || 0))[0];
+  const pm = (porra && porra.matches || []).filter((m) => m && !m.started && m.utcDate && Number(m.matchday) === jn).sort((a, b) => Date.parse(a.utcDate) - Date.parse(b.utcDate));
+  const nom = (m) => String(m.home || "").replace(/ (CF|FC|SAD)$/, "") + " – " + String(m.away || "").replace(/^(RC|FC) /, "");
+  return item("artjuegos" + jn, "Quiniela y Porra de la jornada " + jn + ": toca hacerlas", "Haz tus pronósticos antes de que empiece la jornada.", [
+    { titulo: "La Quiniela", nota: "Los " + ms.length + " partidos de la jornada. Cada partido se cierra cuando empieza.", filas: [chipL("EMPIEZA", primero.day + " " + primero.date + " " + (primero.tbc ? "hora por confirmar" : primero.time), "az", String(primero.home || "") + " – " + String(primero.away || ""))] },
+    { titulo: "La Porra", nota: "Resultado exacto de Madrid y Barça. Se puede cambiar hasta que empieza el partido.", filas: pm.map((m) => chipL(m.label || "PORRA", cuando(Date.parse(m.utcDate)), "mo", nom(m))) },
+  ], []);
+}
+
 // Riesgo de suplente: titulares a los que su entrenador cambia casi siempre (cambios reales de FotMob) y su recambio habitual.
 // subs = /sustituciones → jugadores; casar(nombre, club) → jugador de Futmondo o null (si hay duda, no se empareja).
 export function riesgoSuplente(ps, subs, jn, casar) {

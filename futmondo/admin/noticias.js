@@ -10,6 +10,7 @@
     artfichar: "Jugadores a fichar: disponibles de menos de 50 M con media de 7 o más que suben 1 M o más en 7 días, y la mejor relación puntos/precio entre 8 y 30 M (datos de Futmondo).",
     artvuelven: "Vuelven: altas reales de lesión o sanción de los últimos 7 días y lesionados con vuelta prevista para esta jornada (registro de estados).",
     artprevia: "Antes de la jornada: cuándo se cierran la Quiniela, la Porra y la Puja, partidos, rivales fáciles y difíciles (calendario de dificultad), sancionados y apercibidos.",
+    artjuegos: "Quiniela y Porra: recordatorio de la jornada con el primer partido y los partidos de la Porra. Telegram avisa (26 h y 3 h antes) solo si nadie ha puesto ningún pronóstico.",
     artsuplente: "Riesgo de suplente: titulares a los que cambian en el 70 % o más de sus partidos y su recambio habitual (cambios reales de FotMob).",
     artrachas: "Rachas: equipos (resultados de la temporada, FotMob) y jugadores por sus 3 últimos partidos con puntos de Futmondo.",
     artresumen: "Resumen de la jornada: once ideal, MVP, lo mejor por menos de 5 M, decepciones y puntos por equipo (puntos publicados por Futmondo).",

@@ -1,7 +1,7 @@
 // Artículos propios por jornada: a vender, rachas, a fichar, riesgo de suplente, antes de la jornada, vuelven, clausulazos, parón y resumen.
 // Una edición por jornada y tipo, repartidas por la semana (ver PLAN). La edición nueva sustituye a la anterior del mismo tipo.
 // Las reglas y los datos están en functions/_lib/articulos.mjs. Sin jugadores que cumplan, ese artículo no se publica.
-import { aVender, aFichar, clausulazos, paron, inicioJornada, esParon, subidasEntre, inicioParon, subidasBajadas, chollo, puntosPartido, vuelven, previa, riesgoSuplente, rachas, resumenJornada, hoyJuegan, loMejorDelDia, partidosDelDia } from "../../functions/_lib/articulos.mjs";
+import { aVender, aFichar, clausulazos, paron, inicioJornada, esParon, subidasEntre, inicioParon, subidasBajadas, chollo, puntosPartido, vuelven, previa, riesgoSuplente, rachas, resumenJornada, hoyJuegan, loMejorDelDia, partidosDelDia, juegos } from "../../functions/_lib/articulos.mjs";
 import { emparejar } from "../../functions/_lib/estados.mjs";
 import { oncesArticulo, cambiosOnce } from "../../functions/_lib/onces.mjs";
 
@@ -74,6 +74,73 @@ export function tocaDiario({ now, hora, jr, hechos }) {
   return null;
 }
 
+// Artículo «Quiniela y Porra» (06/12/2026, pedido de Edu): sale una vez por jornada, hasta 30 h antes del primer partido (desde las 09:00).
+// No cuenta para el tope ni el hueco de los artículos semanales. Su aviso de Telegram es el de abajo y solo sale si NADIE ha jugado.
+export function tocaJuegos({ now, hora, ini, jn, hechos }) {
+  return hora >= 9 && hora < 23 && ini != null && now < ini && ini - now <= 30 * 3600000 && !(hechos || {})["artjuegos" + jn];
+}
+
+// Recordatorio de Telegram: si NADIE ha puesto ningún pronóstico, un aviso 26 h antes y otro 3 h antes de que empiece
+// (Quiniela: el primer partido de la jornada; Porra: cada partido de Madrid o Barça). Imágenes fijas hechas por Edu.
+export const NIVELES = [26, 3];
+const IMG_QUINIELA = "https://edumr.es/img/aviso-quiniela.jpg?v=1", IMG_PORRA = "https://edumr.es/img/aviso-porra.jpg?v=1";
+const K_REC = "rec:juegos:v1";
+export function recordatorios({ now, ini, jn, porra, enviados }) {
+  const env = enviados || {}, out = [];
+  const nivel = (ko) => { const h = (ko - now) / 3600000; return h <= 0 || h > NIVELES[0] ? 0 : h <= NIVELES[1] ? NIVELES[1] : NIVELES[0]; };
+  const nq = ini != null ? nivel(ini) : 0;
+  if (nq && !env["q:" + jn + ":" + nq]) out.push({ tipo: "q", key: "q:" + jn + ":" + nq, nivel: nq, jn });
+  for (const m of (porra && porra.matches) || []) {
+    if (!m || m.started || !m.utcDate || Number(m.matchday) !== jn || (m.entries || []).length) continue; // con algún pronóstico, no hace falta
+    const ko = Date.parse(m.utcDate), n = nivel(ko), key = "p:" + m.matchId + ":" + n;
+    if (n && !env[key]) out.push({ tipo: "p", key, nivel: n, m });
+  }
+  return out;
+}
+// ¿Nadie ha puesto ni un pronóstico de la Quiniela de esa jornada? (se puede guardar a medias: basta con uno)
+async function quinielaVacia(env, jn) {
+  const hay = (e) => e && e.picks && Object.keys(e.picks).length > 0;
+  const agg = await env.PORRA.get("all:" + jn, "json");
+  if (agg && Object.values(agg).some(hay)) return false;
+  const l = await env.PORRA.list({ prefix: "pred:" + jn + ":" });
+  for (const k of (l.keys || []).slice(0, 60)) { const v = await env.PORRA.get(k.name, "json"); if (hay(v)) return false; }
+  return true;
+}
+const quienTg = async (env) => { let chat = String(env.TELEGRAM_CHAT_ID || ""); if (!chat) { try { chat = String(((await env.PORRA.get("tg:avisos:v1", "json")) || {}).chat || ""); } catch (e) {} } return chat; };
+async function recordarJuegos(env, f, { jr, jn, ini, now, hora, get }) {
+  if (!env.TELEGRAM_BOT_TOKEN) return;
+  const po = await get("porra");
+  const rs = (await env.PORRA.get(K_REC, "json")) || { sent: {} };
+  rs.sent = rs.sent || {};
+  const cand = recordatorios({ now, ini, jn, porra: po, enviados: rs.sent });
+  if (!cand.length) return;
+  const chat = await quienTg(env);
+  if (!chat) return;
+  let cambio = false;
+  for (const c of cand) {
+    let texto, img;
+    if (c.tipo === "q") {
+      if (!(await quinielaVacia(env, jn))) { rs.sent[c.key] = now; cambio = true; continue; } // ya hay pronósticos: nada que avisar
+      const pr = (jr.matches || []).filter((m) => m && !m.aplazado && m.date).sort((a, b) => (inicioJornada([a]) || 0) - (inicioJornada([b]) || 0))[0];
+      texto = "📝 <b>AHORA TOCA HACER LA QUINIELA</b>\n\nJornada " + jn + (pr ? " · empieza el " + pr.day + " " + pr.date + " a las " + pr.time : "") + "\nNadie ha puesto todavía ningún pronóstico.\n\n👉 https://edumr.es/futmondo/quiniela/";
+      img = IMG_QUINIELA;
+    } else {
+      const m = c.m;
+      texto = "🎯 <b>AHORA TOCA HACER LA PORRA</b>\n\n" + escT(String(m.home || "").replace(/ (CF|FC|SAD)$/, "")) + " – " + escT(String(m.away || "").replace(/^(RC|FC) /, "")) + " · " + ddDe(Date.parse(m.utcDate)) + " " + new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(m.utcDate)) + "\nNadie ha puesto todavía su resultado.\n\n👉 https://edumr.es/futmondo/porra/";
+      img = IMG_PORRA;
+    }
+    try {
+      const r = await f("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: texto, parse_mode: "HTML", disable_notification: hora < 8, link_preview_options: { is_disabled: false, url: img, prefer_large_media: true, show_above_text: true } }) });
+      const j = await r.json();
+      if (j && j.ok) { rs.sent[c.key] = now; cambio = true; }
+    } catch (e) {}
+  }
+  if (cambio) {
+    for (const k of Object.keys(rs.sent)) if (now - rs.sent[k] > 14 * 86400000) delete rs.sent[k];
+    await env.PORRA.put(K_REC, JSON.stringify(rs));
+  }
+}
+
 export async function publicarArticulos(env, f = fetch, now = Date.now()) {
   if (!env || !env.PORRA) return { skipped: "sin kv" };
   if (new Date(now).getUTCMinutes() % 10 !== 7) return { skipped: "no toca" };
@@ -88,6 +155,7 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
   const jn = jr && Number(jr.matchday);
   if (!jn || !Array.isArray(jr.matches)) return { error: "sin jornada" };
   const ini = inicioJornada(jr.matches, now);
+  try { await recordarJuegos(env, f, { jr, jn, ini, now, hora, get }); } catch (e) {} // recordatorio de Quiniela y Porra (solo si nadie ha jugado)
   let own = (await env.PORRA.get(OWN_KEY, "json")) || [];
   let tipos;
   let diario = null; // { t, dd } si toca un artículo de día de partido
@@ -113,7 +181,7 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
         listo = eqs.size >= ms.length * 2;
       }
     }
-    const t = tocaAhora({ now, dia, hora, ini, jn, own, hechos: st.done, paron: esParon(ini, now), resumenListo: listo });
+    const t = tocaJuegos({ now, hora, ini, jn, hechos: st.done }) ? "artjuegos" : tocaAhora({ now, dia, hora, ini, jn, own, hechos: st.done, paron: esParon(ini, now), resumenListo: listo });
     if (!t) {
       diario = tocaDiario({ now, hora, jr, hechos: st.done });
       if (!diario) return { esperando: true };
@@ -144,6 +212,7 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
     },
     artrachas: async () => { const li = await get("lideres"); return li && Array.isArray(li.rachas) ? rachas(ps, li.rachas, jn) : undefined; },
     artresumen: async () => { const pj = await get("puntos-jornada?jornada=" + (jn - 1)); return pj && pj.pts ? resumenJornada(ps, pj.pts, jn - 1) : undefined; },
+    artjuegos: async () => { const po = await get("porra"); if (!po && ((st.fallos || {})["artjuegos" + jn] || 0) < 5) return undefined; return juegos(jr, jn, po); },
     arthoy: async () => hoyJuegan(ps, jr, diario.dd),
     artdiares: async () => { const pj = await get("puntos-jornada?jornada=" + jn); return pj && pj.pts ? loMejorDelDia(ps, pj.pts, jr, diario.dd) : undefined; },
   };
@@ -174,7 +243,7 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
 }
 
 async function avisarArticulo(env, f, it, now) {
-  if (!env.TELEGRAM_BOT_TOKEN) return;
+  if (!env.TELEGRAM_BOT_TOKEN || it.art === "artjuegos") return; // el de «Quiniela y Porra» solo avisa si nadie ha jugado (recordarJuegos)
   let chat = String(env.TELEGRAM_CHAT_ID || "");
   if (!chat) { try { chat = String(((await env.PORRA.get("tg:avisos:v1", "json")) || {}).chat || ""); } catch (e) {} }
   if (!chat) return;
