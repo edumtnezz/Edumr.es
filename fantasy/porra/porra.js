@@ -319,59 +319,171 @@ function renderHistory() {
   });
 }
 
+/* ---------- Clasificación (07/12/2026): quién va ganando y aciertos/fallos de cada uno ---------- */
+
+let partsMode = "jornada";
+const isSusp = (m) => /POSTPONED|SUSPENDED|CANCELLED/.test(m.status || "");
+const ST_TXT = { ex: "★", ok: "✓", ko: "✗", pend: "", none: "–", susp: "" };
+
+// Reúne lo de cada participante. items = un elemento por partido: { m, e, st }.
+// st: ex (marcador exacto), ok (solo ganador/empate), ko (fallo), pend (sin jugar), none (sin pronóstico), susp (aplazado).
+function clCollect(matches, soloConPronostico) {
+  const tot = {};
+  matches.forEach((m) => {
+    const hay = (m.entries || []);
+    hay.forEach((e) => { if (!tot[e.name]) tot[e.name] = { name: e.name, prize: 0, ex: 0, sg: 0, ko: 0, items: [] }; });
+  });
+  matches.forEach((m) => {
+    Object.values(tot).forEach((r) => {
+      const e = (m.entries || []).find((x) => x.name === r.name) || null;
+      if (!e && soloConPronostico) return;
+      let st = "none";
+      if (isSusp(m)) st = "susp";
+      else if (e && m.result) {
+        if (e.tipo === "exacto") { st = "ex"; r.ex++; r.prize += e.prize || 0; }
+        else if (e.prize > 0) { st = "ok"; r.sg++; r.prize += e.prize || 0; }
+        else { st = "ko"; r.ko++; }
+      } else if (e) st = "pend";
+      r.items.push({ m, e, st });
+    });
+  });
+  return Object.values(tot).sort((x, y) => y.prize - x.prize || y.ex - x.ex || x.ko - y.ko || x.name.localeCompare(y.name, "es"));
+}
+
+function clPlaces(list) {
+  let place = 0, prev = null;
+  return list.map((r, i) => {
+    const k = r.prize + "|" + r.ex;
+    if (prev === null || k !== prev) { place = i + 1; prev = k; }
+    return place;
+  });
+}
+
+function clDetalle(r) {
+  const box = el("div", "cl-det");
+  r.items.forEach((it) => {
+    const m = it.m, e = it.e;
+    const row = el("div", "cl-dr " + it.st);
+    const jr = m.matchday ? "J" + m.matchday + " · " : "";
+    const score = m.result ? m.result.home + "-" + m.result.away : "–";
+    row.appendChild(el("span", "cl-dr-t", jr + shortName(m.home) + " " + score + " " + shortName(m.away)));
+    row.appendChild(el("span", "cl-dr-p", e ? "Puso " + e.home + "-" + e.away : "Sin pronóstico"));
+    let r2 = "";
+    if (it.st === "ex") r2 = "★ Exacto · +" + money(e.prize) + " €";
+    else if (it.st === "ok") r2 = "✓ Ganador/empate · +" + money(e.prize) + " €";
+    else if (it.st === "ko") r2 = "✗ Fallo";
+    else if (it.st === "pend") r2 = "Pendiente";
+    else if (it.st === "susp") r2 = "Aplazado: no cuenta";
+    if (r2) row.appendChild(el("span", "cl-dr-r", r2));
+    box.appendChild(row);
+  });
+  return box;
+}
+
 function renderParts() {
   const box = $("porraParts");
   const hint = $("porraPartsHint");
+  const lead = $("clLead");
+  const leg = $("porraLeg");
   if (!box) return;
   box.innerHTML = "";
-  const isSusp = (m) => /POSTPONED|SUSPENDED|CANCELLED/.test(m.status || "");
-  // El premio solo se enseña cuando TODOS los partidos de la jornada han terminado
-  // (o están suspendidos/aplazados, que no cuentan). Antes, solo los pronósticos.
-  const finished = state.matches.length > 0 && state.matches.every((m) => m.result || isSusp(m));
-  const tot = {};
-  state.matches.forEach((m) => (m.entries || []).forEach((e) => {
-    const t = tot[e.name] || (tot[e.name] = { name: e.name, prize: 0, ex: 0, byMatch: {} });
-    t.byMatch[m.matchId] = e;
-    if (!isSusp(m) && m.result && e.prize > 0) { t.prize += e.prize; if (e.tipo === "exacto") t.ex++; }
-  }));
-  const rank = Object.values(tot).sort((x, y) => (finished ? y.prize - x.prize || y.ex - x.ex : 0) || x.name.localeCompare(y.name, "es"));
-  const susp = state.matches.filter(isSusp);
-  if (hint) hint.textContent = rank.length
-    ? rank.length + " participante" + (rank.length === 1 ? "" : "s") + " con porra en esta jornada. " + (finished ? "Ordenados por lo que han ganado." : "Los premios se verán cuando termine la jornada.") + (susp.length ? " Los partidos suspendidos o aplazados no cuentan." : "")
-    : "";
-  if (!rank.length) { box.appendChild(el("p", "empty", "Todavía no hay participantes.")); return; }
-  const medal = ["1º", "2º", "3º"];
+  const nj = $("poSegN"); if (nj) nj.textContent = state.jornada || "–";
+
+  let ms, rank, nota = "";
+  if (partsMode === "general") {
+    const seen = new Set(); ms = [];
+    (state.history || []).forEach((h) => { if (h.matchId && seen.has(h.matchId)) return; seen.add(h.matchId); ms.push(h); });
+    state.matches.forEach((m) => { if (m.result && !seen.has(m.matchId)) { seen.add(m.matchId); ms.push(m); } });
+    ms = ms.filter((m) => m.result).sort((x, y) => new Date(x.utcDate || 0) - new Date(y.utcDate || 0));
+    rank = clCollect(ms, true);
+    nota = ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (ms.length === 1 ? "" : "s") + " en total.";
+  } else {
+    ms = state.matches.slice();
+    rank = clCollect(ms, false);
+    const jug = ms.filter((m) => m.result && !isSusp(m)).length;
+    nota = jug === ms.length && ms.length ? "Jornada terminada." : jug + " de " + ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (jug === 1 ? "" : "s") + ". Los premios son provisionales hasta el final.";
+    if (ms.some(isSusp)) nota += " Los aplazados no cuentan.";
+  }
+  if (hint) hint.textContent = rank.length ? nota : "";
+  if (leg) leg.textContent = rank.length ? "★ marcador exacto · ✓ solo ganador/empate · ✗ fallo · punto vacío: sin jugar" : "";
+
+  const hayResultados = rank.some((r) => r.ex + r.sg + r.ko > 0);
+  if (!rank.length) {
+    if (lead) lead.hidden = true;
+    box.appendChild(el("p", "empty", "Todavía no hay participantes."));
+    return;
+  }
+
+  const places = clPlaces(rank);
+  const top = rank[0];
+  if (lead) {
+    lead.innerHTML = "";
+    if (hayResultados && top.prize > 0) {
+      const lideres = rank.filter((r) => r.prize === top.prize && r.ex === top.ex);
+      const sig = rank.find((r) => r.prize < top.prize);
+      const nombres = lideres.length > 3 ? lideres.slice(0, 3).map((r) => r.name).join(", ") + " y " + (lideres.length - 3) + " más" : lideres.map((r) => r.name).join(", ");
+      lead.hidden = false;
+      lead.appendChild(el("small", null, lideres.length > 1 ? "Empatados en cabeza" : "Va ganando"));
+      lead.appendChild(el("b", null, nombres));
+      let d = money(top.prize) + " €";
+      if (lideres.length === 1 && sig) d += " · " + money(top.prize - sig.prize) + " € más que el siguiente";
+      lead.appendChild(el("span", "d", d));
+    } else lead.hidden = true;
+  }
+
+  const myName = state.user ? String(state.user.name).toLowerCase() : null;
   rank.forEach((r, i) => {
-    const card = el("div", "porra-card pp");
-    const head = el("div", "pp-head");
-    head.appendChild(el("span", "pp-av", initials(r.name)));
-    const hn = el("div", "pp-hn");
-    hn.appendChild(el("div", "pp-name", r.name));
-    if (finished) hn.appendChild(el("div", "pp-sub", (medal[i] || (i + 1) + "º") + " · " + money(r.prize) + " €"));
-    else hn.appendChild(el("div", "pp-sub", "Pronóstico de la jornada"));
-    head.appendChild(hn);
-    card.appendChild(head);
-    state.matches.forEach((m) => {
-      const e = r.byMatch[m.matchId];
-      const row = el("div", "pp-match");
-      if (isSusp(m)) row.classList.add("susp");
-      else if (finished && e && e.prize > 0) row.classList.add(e.tipo === "exacto" ? "exacto" : "signo");
-      row.appendChild(el("div", "pp-lbl", m.label));
-      const line = el("div", "pp-line");
-      const l = el("div", "pp-t"); l.appendChild(crestEl(m.homeCrest, m.home)); l.appendChild(el("span", null, shortName(m.home)));
-      const rr = el("div", "pp-t"); rr.appendChild(crestEl(m.awayCrest, m.away)); rr.appendChild(el("span", null, shortName(m.away)));
-      clubGo(l, m.home); clubGo(rr, m.away);
-      line.appendChild(l);
-      line.appendChild(el("div", "pp-score", e ? e.home + " - " + e.away : "—"));
-      line.appendChild(rr);
-      row.appendChild(line);
-      if (isSusp(m)) { const pn = el("div", "pp-note"); pn.innerHTML = ico("pause") + "<span>Suspendido o aplazado: no cuenta</span>"; row.appendChild(pn); }
-      else if (finished && e && e.prize != null && e.prize > 0) row.appendChild(el("div", "pp-note ok", "Ganó " + money(e.prize) + " €"));
-      card.appendChild(row);
+    const item = el("div", "rank-item cl-item");
+    const isLead = hayResultados && top.prize > 0 && r.prize === top.prize && r.ex === top.ex;
+    const me = !!(myName && r.name.toLowerCase() === myName);
+    const card = el("div", "cl-card" + (isLead ? " lead" : "") + (me ? " me" : ""));
+    card.appendChild(el("span", "cl-pos", String(places[i])));
+    const main = el("span", "cl-main");
+    const nm = el("span", "cl-name", r.name);
+    if (me) nm.appendChild(el("span", "cl-tu", "TÚ"));
+    main.appendChild(nm);
+    const dots = el("span", "cl-dots");
+    r.items.forEach((it) => {
+      const d = el("span", "cl-dot " + it.st, ST_TXT[it.st]);
+      const lbl = (it.m.matchday ? "J" + it.m.matchday + " " : "") + shortName(it.m.home) + " - " + shortName(it.m.away);
+      d.title = lbl + ": " + ({ ex: "marcador exacto", ok: "ganador/empate", ko: "fallo", pend: "sin jugar", none: "sin pronóstico", susp: "aplazado" })[it.st];
+      dots.appendChild(d);
     });
-    box.appendChild(card);
+    main.appendChild(dots);
+    const tally = el("span", "cl-tally");
+    if (r.ex + r.sg + r.ko > 0) {
+      tally.appendChild(el("span", "t ex", "★ " + r.ex + (r.ex === 1 ? " exacto" : " exactos")));
+      tally.appendChild(el("span", "t ok", "✓ " + r.sg + (r.sg === 1 ? " signo" : " signos")));
+      tally.appendChild(el("span", "t ko", "✗ " + r.ko + (r.ko === 1 ? " fallo" : " fallos")));
+    } else tally.appendChild(el("span", "t", "Aún sin resultados"));
+    main.appendChild(tally);
+    const bar = el("span", "cl-bar"); const bi = el("i"); bi.style.width = (top.prize > 0 ? Math.round((r.prize / top.prize) * 100) : 0) + "%"; bar.appendChild(bi);
+    main.appendChild(bar);
+    card.appendChild(main);
+    const sc = el("span", "cl-score");
+    sc.appendChild(el("b", null, hayResultados ? money(r.prize) : "–"));
+    sc.appendChild(el("small", null, hayResultados ? "€" : "sin jugar"));
+    card.appendChild(sc);
+    item.appendChild(card);
+    const det = el("div", "cl-det-wrap hidden");
+    item.appendChild(det);
+    card.title = "Ver sus pronósticos";
+    card.addEventListener("click", () => {
+      if (det.classList.contains("hidden") && !det.firstChild) det.appendChild(clDetalle(r));
+      det.classList.toggle("hidden");
+      card.classList.toggle("open", !det.classList.contains("hidden"));
+    });
+    box.appendChild(item);
   });
 }
+
+(function () {
+  const j = $("poSegJ"), g = $("poSegG");
+  if (!j || !g) return;
+  const set = (m) => { partsMode = m; j.classList.toggle("active", m === "jornada"); g.classList.toggle("active", m === "general"); if (state) renderParts(); };
+  j.addEventListener("click", () => set("jornada"));
+  g.addEventListener("click", () => set("general"));
+})();
 
 function switchTab(name, scroll) {
   if (scroll === undefined) scroll = true;

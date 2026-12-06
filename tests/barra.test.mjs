@@ -47,7 +47,8 @@ test("barra de cristal: Fantasy en una sola barra", () => {
     const s = fs.readFileSync(f, "utf8");
     const m = s.match(/<nav class="gd"[\s\S]*?<\/nav>/);
     assert.ok(m, `falta la barra en ${f}`);
-    for (const t of [">Inicio<", ">Noticias<", ">Mercado<", ">La Puja<", ">La Quiniela<", ">La Porra<", ">Juegos<", ">Más<"]) assert.ok(m[0].includes(t), `${f}: falta ${t}`);
+    for (const t of [">Inicio<", ">Noticias<", ">Mercado<", ">La Quiniela<", ">La Porra<", ">Juegos<", ">Más<"]) assert.ok(m[0].includes(t), `${f}: falta ${t}`);
+    assert.ok(!m[0].includes(">La Puja<"), `${f}: La Puja está oculta del menú (07/12/2026)`);
     assert.ok(!s.includes('class="cx-top"'), `${f}: sobra la barra verde`);
     assert.match(s, /<script src="\/barra\.js\?v=/);
   }

@@ -558,6 +558,88 @@ function selectPick(matchId, opt) {
   autoSave();
 }
 
+/* ---------- Clasificación (07/12/2026): quién va ganando y aciertos/fallos de un vistazo ---------- */
+
+// Puesto con empates: los que tienen el mismo valor comparten puesto.
+function clPlaces(list, valOf) {
+  let place = 0, prev = null;
+  return list.map((s, i) => {
+    const v = valOf(s);
+    if (prev === null || v !== prev) { place = i + 1; prev = v; }
+    return place;
+  });
+}
+
+// Recuadro «Va ganando» encima de la lista (se crea una vez y se vacía si no hace falta).
+function clLead(show, label, name, detail) {
+  let box = $("clLead");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "clLead";
+    box.className = "cl-lead";
+    const cards = $("rankCards");
+    cards.parentNode.insertBefore(box, cards);
+  }
+  box.hidden = !show;
+  box.innerHTML = "";
+  if (!show) return;
+  const l = document.createElement("small"); l.textContent = label;
+  const n = document.createElement("b"); n.textContent = name;
+  const d = document.createElement("span"); d.className = "d"; d.textContent = detail;
+  box.appendChild(l); box.appendChild(n); box.appendChild(d);
+}
+
+function clNames(names) {
+  return names.length > 3 ? names.slice(0, 3).join(", ") + " y " + (names.length - 3) + " más" : names.join(", ");
+}
+
+// Un punto por partido: verde = acierto, rojo = fallo, vacío = aún sin resultado, raya = sin pronóstico.
+function clDots(p, matches) {
+  const wrap = document.createElement("span");
+  wrap.className = "cl-dots";
+  matches.forEach((m) => {
+    const pick = p && p.picks ? p.picks[m.id] : null;
+    const d = document.createElement("span");
+    d.className = "cl-dot";
+    const tag = `${m.homeTla || ""} - ${m.awayTla || ""}`;
+    if (m.result && pick) {
+      const ok = pick === m.result;
+      d.classList.add(ok ? "ok" : "ko");
+      d.textContent = ok ? "✓" : "✗";
+      d.title = `${tag}: ${ok ? "acertó" : "falló"} (puso ${pick})`;
+    } else if (m.result) {
+      d.textContent = "–";
+      d.title = `${tag}: sin pronóstico`;
+    } else {
+      d.title = `${tag}: sin jugar` + (pick ? ` (puso ${pick})` : "");
+    }
+    wrap.appendChild(d);
+  });
+  return wrap;
+}
+
+function clCard({ place, lead, me, name, main, score, small, extra, bar }) {
+  const card = document.createElement("div");
+  card.className = "cl-card" + (lead ? " lead" : "") + (me ? " me" : "");
+  const pos = document.createElement("span"); pos.className = "cl-pos"; pos.textContent = place;
+  const mid = document.createElement("span"); mid.className = "cl-main";
+  const nm = document.createElement("span"); nm.className = "cl-name";
+  nm.appendChild(document.createTextNode(name));
+  if (me) { const bd = document.createElement("span"); bd.className = "cl-tu"; bd.textContent = "TÚ"; nm.appendChild(bd); }
+  mid.appendChild(nm);
+  if (main) mid.appendChild(main);
+  const br = document.createElement("span"); br.className = "cl-bar";
+  const bi = document.createElement("i"); bi.style.width = bar + "%"; br.appendChild(bi);
+  mid.appendChild(br);
+  const sc = document.createElement("span"); sc.className = "cl-score";
+  const b = document.createElement("b"); b.textContent = score;
+  const sm = document.createElement("small"); sm.textContent = small;
+  sc.appendChild(b); sc.appendChild(sm);
+  if (extra) { const ex = document.createElement("small"); ex.className = "cl-prize"; ex.textContent = extra; sc.appendChild(ex); }
+  card.appendChild(pos); card.appendChild(mid); card.appendChild(sc);
+  return card;
+}
+
 function renderRanking() {
   const podium = $("podium");
   const cards = $("rankCards");
@@ -566,53 +648,47 @@ function renderRanking() {
   cards.innerHTML = "";
 
   const list = state.standings || [];
+  const rh = $("rankingHint");
+  if (rh) rh.textContent = "Ordenada por aciertos. Toca a un jugador para ver sus pronósticos.";
   $("playersChip").textContent = `${list.length} jugador${list.length === 1 ? "" : "es"}`;
   if (!list.length) {
+    clLead(false);
     empty.classList.remove("hidden");
     return;
   }
   empty.classList.add("hidden");
 
   const myKey = apodo ? apodo.toLowerCase() : null;
-  const medals = ["🥇", "🥈", "🥉"];
-  const top = list.slice(0, 3);
-  (list.length >= 3 ? [1, 0, 2] : []).forEach((idx) => {
-    const s = top[idx];
-    if (!s) return;
-    const place = idx + 1;
-    const slot = document.createElement("div");
-    slot.className = `podium-slot podium-${place}`;
-    slot.innerHTML = `
-      <span class="podium-medal">${medals[idx]}</span>
-      <span class="podium-avatar">${escapeHtml(initials(s.name))}</span>
-      <span class="podium-name">${escapeHtml(s.name)}</span>
-      <span class="podium-prize">${money(s.prize)}</span>
-      <span class="podium-sub">${s.hits} acierto${s.hits === 1 ? "" : "s"}</span>`;
-    podium.appendChild(slot);
-  });
+  const matches = sortedMatches();
+  const played = matches.filter((m) => m.result).length;
+  const places = clPlaces(list, (s) => s.hits);
+  const topHits = list[0].hits;
 
-  const maxPrize = Math.max(1, list[0].prize || 0);
+  if (played > 0) {
+    const leaders = list.filter((s) => s.hits === topHits);
+    const next = list.find((s) => s.hits < topHits);
+    let det = `${topHits} de ${played} aciertos`;
+    if (leaders.length === 1 && next) { const gap = topHits - next.hits; det += ` · ${gap} más que el siguiente`; }
+    det += played < matches.length ? ` · faltan ${matches.length - played} partidos` : " · jornada terminada";
+    clLead(true, leaders.length > 1 ? "Empatados en cabeza" : "Va ganando", clNames(leaders.map((s) => s.name)), det);
+  } else {
+    clLead(false);
+  }
+
   list.forEach((s, i) => {
-    const place = i + 1;
-    const card = document.createElement("div");
-    card.className = "rank-card";
-    if (place <= 3) card.classList.add(`player-${place}`);
-    if (myKey && s.key === myKey) card.classList.add("me");
-    const detail =
-      s.played > 0
-        ? `${s.hits} acertados · ${s.missed} fallados`
-        : `Aún sin resultados (${s.total} pronósticos)`;
-    const badge = myKey && s.key === myKey ? '<span class="me-badge">TÚ</span>' : "";
-    card.innerHTML = `
-      <span class="rank-num">${medals[i] || place}</span>
-      <span class="rank-avatar">${escapeHtml(initials(s.name))}</span>
-      <span class="rank-info">
-        <span class="rank-name">${escapeHtml(s.name)}${badge}</span>
-        <span class="rank-detail">${detail}</span>
-      </span>
-      <span class="rank-score">
-        <span class="rank-prize">${money(s.prize)}<small>prima</small></span>
-      </span>`;
+    const part = (state.participants || []).find((p) => p.key === s.key);
+    const me = !!(myKey && s.key === myKey);
+    const card = clCard({
+      place: places[i],
+      lead: played > 0 && s.hits === topHits,
+      me,
+      name: s.name,
+      main: clDots(part, matches),
+      score: played > 0 ? s.hits : "–",
+      small: played > 0 ? `de ${played}` : "sin jugar",
+      extra: s.prize > 0 ? money(s.prize) + " €" : "",
+      bar: topHits > 0 ? Math.round((s.hits / topHits) * 100) : 0,
+    });
     const wrapC = document.createElement("div");
     wrapC.className = "rank-item";
     wrapC.dataset.pkey = s.key;
@@ -623,7 +699,7 @@ function renderRanking() {
     cards.appendChild(wrapC);
     card.title = "Ver sus pronósticos";
     card.addEventListener("click", () => {
-      if (det.classList.contains("hidden") && !det.firstChild) det.appendChild(picksGrid((state.participants || []).find((p) => p.key === s.key)));
+      if (det.classList.contains("hidden") && !det.firstChild) det.appendChild(picksGrid(part));
       det.classList.toggle("hidden");
       card.classList.toggle("open", !det.classList.contains("hidden"));
     });
@@ -669,57 +745,47 @@ function renderGlobalRanking(data) {
   cards.innerHTML = "";
   const list = data.standings || [];
   const hist = $("rankingHint");
-  if (hist) hist.textContent = `Clasificación general: suma de aciertos de ${data.jornadas.length} jornada(s).`;
+  if (hist) hist.textContent = `Suma de aciertos de ${data.jornadas.length} jornada${data.jornadas.length === 1 ? "" : "s"}.`;
   $("playersChip").textContent = `${list.length} jugador${list.length === 1 ? "" : "es"}`;
   if (!list.length) {
+    clLead(false);
     empty.classList.remove("hidden");
     return;
   }
   empty.classList.add("hidden");
 
   const myKey = apodo ? apodo.toLowerCase() : null;
-  const medals = ["🥇", "🥈", "🥉"];
-  const top = list.slice(0, 3);
-  [1, 0, 2].forEach((idx) => {
-    const s = top[idx];
-    if (!s) return;
-    const place = idx + 1;
-    const slot = document.createElement("div");
-    slot.className = `podium-slot podium-${place}`;
-    slot.innerHTML = `
-      <span class="podium-medal">${medals[idx]}</span>
-      <span class="podium-avatar">${escapeHtml(initials(s.name))}</span>
-      <span class="podium-name">${escapeHtml(s.name)}</span>
-      <span class="podium-prize">${s.total} pts</span>
-      <span class="podium-sub">${s.jornadas} jornada${s.jornadas === 1 ? "" : "s"}</span>`;
-    podium.appendChild(slot);
-  });
+  const places = clPlaces(list, (s) => s.total);
+  const topTotal = list[0].total;
+  const leaders = list.filter((s) => s.total === topTotal);
+  const next = list.find((s) => s.total < topTotal);
+  let det = `${topTotal} aciertos en total`;
+  if (leaders.length === 1 && next) det += ` · ${topTotal - next.total} más que el siguiente`;
+  clLead(topTotal > 0, leaders.length > 1 ? "Empatados en cabeza" : "Va ganando", clNames(leaders.map((s) => s.name)), det);
 
   list.forEach((s, i) => {
-    const place = i + 1;
-    const card = document.createElement("div");
-    card.className = "rank-card";
-    if (place <= 3) card.classList.add(`player-${place}`);
-    if (myKey && s.key === myKey) card.classList.add("me");
-    const badge = myKey && s.key === myKey ? '<span class="me-badge">TÚ</span>' : "";
-    const chips = (data.jornadas || [])
-      .map((j) => {
-        const h = s.byJornada[j];
-        if (h === undefined) return "";
-        return `<span class="jchip">J${j} <b>${h}</b></span>`;
-      })
-      .join("");
-    card.innerHTML = `
-      <span class="rank-num">${medals[i] || place}</span>
-      <span class="rank-avatar">${escapeHtml(initials(s.name))}</span>
-      <span class="rank-info">
-        <span class="rank-name">${escapeHtml(s.name)}${badge}</span>
-        <span class="jchips">${chips}</span>
-      </span>
-      <span class="rank-score"><span class="rank-prize">${s.total}<small>total</small></span></span>`;
+    const chips = document.createElement("span");
+    chips.className = "jchips";
+    (data.jornadas || []).forEach((j) => {
+      const h = s.byJornada[j];
+      if (h === undefined) return;
+      const c = document.createElement("span");
+      c.className = "jchip";
+      c.innerHTML = `J${j} <b>${h}</b>`;
+      chips.appendChild(c);
+    });
+    const card = clCard({
+      place: places[i],
+      lead: topTotal > 0 && s.total === topTotal,
+      me: !!(myKey && s.key === myKey),
+      name: s.name,
+      main: chips,
+      score: s.total,
+      small: "aciertos",
+      extra: "",
+      bar: topTotal > 0 ? Math.round((s.total / topTotal) * 100) : 0,
+    });
     cards.appendChild(card);
-    card.title = "Ver sus aciertos y fallos";
-    card.addEventListener("click", () => openParticipant(s.key));
   });
 }
 
@@ -1239,7 +1305,7 @@ function switchTab(name, scroll) {
 function openParticipant(key) {
   switchTab("clasificacion");
   setTimeout(() => {
-    const it = document.querySelector('.rank-item[data-pkey="' + key + '"] .rank-card');
+    const it = document.querySelector('.rank-item[data-pkey="' + key + '"] .cl-card');
     if (it && !it.classList.contains("open")) it.click();
   }, 160);
 }
@@ -1305,13 +1371,8 @@ function goToCreateAccount() {
     }
   }, 80);
 }
-$("goPlayBtn").addEventListener("click", goToCreateAccount);
+if ($("goPlayBtn")) $("goPlayBtn").addEventListener("click", goToCreateAccount);
 if ($("goPlayBtn2")) $("goPlayBtn2").addEventListener("click", goToCreateAccount);
-if ($("howToBtn")) $("howToBtn").addEventListener("click", () => {
-  markSeen();
-  switchTab("instrucciones");
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
 
 $("segJornada").addEventListener("click", () => {
   rankMode = "jornada";

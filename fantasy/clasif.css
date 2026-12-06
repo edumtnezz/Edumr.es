@@ -1,0 +1,100 @@
+/* ============================================================
+   Clasificación de La Quiniela y de La Porra (07/12/2026).
+   Quién va ganando, y aciertos / fallos de cada uno de un vistazo.
+   Se carga después de quiniela.css y edumr.css.
+   ============================================================ */
+
+/* Recuadro «Va ganando» */
+.cl-lead {
+  margin: 4px 0 14px; padding: 14px 16px; border-radius: 14px;
+  background: var(--cx-green-soft, rgba(22, 163, 74, .15));
+  border: 1px solid var(--cx-green, #22c55e);
+}
+.cl-lead[hidden] { display: none; }
+.cl-lead small {
+  display: block; font-size: .68rem; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--cx-green, #22c55e);
+}
+.cl-lead b { display: block; margin-top: 2px; font-size: 1.2rem; line-height: 1.25; color: var(--cx-text, var(--text)); overflow-wrap: anywhere; }
+.cl-lead .d { display: block; margin-top: 2px; font-size: .84rem; color: var(--cx-muted, var(--muted)); }
+
+.cl-list { display: grid; gap: 10px; }
+.cl-item { display: flex; flex-direction: column; }
+
+/* Tarjeta de cada jugador */
+.cl-card {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  width: 100%; padding: 13px 14px; border-radius: 14px; cursor: pointer; text-align: left;
+  background: var(--cx-surface, var(--card-solid)); border: 1px solid var(--cx-border, var(--border));
+  color: var(--cx-text, var(--text)); font: inherit;
+}
+.cl-card.lead { border-color: var(--cx-green, #22c55e); box-shadow: inset 4px 0 0 var(--cx-green, #22c55e); }
+.cl-card.me { background: var(--cx-green-soft, rgba(22, 163, 74, .15)); }
+.cl-card.open { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.cl-pos {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  font-weight: 800; font-size: .95rem; font-variant-numeric: tabular-nums;
+  background: var(--cx-surface-2, rgba(255, 255, 255, .06)); color: var(--cx-muted, var(--muted));
+}
+.cl-card.lead .cl-pos { background: var(--cx-green, #22c55e); color: #fff; }
+.cl-main { min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.cl-name { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 1rem; line-height: 1.2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cl-tu { flex: none; padding: 1px 6px; border-radius: 6px; font-size: .62rem; font-weight: 800; letter-spacing: .06em; background: var(--cx-green, #22c55e); color: #fff; }
+
+/* Un punto por partido */
+.cl-dots { display: flex; flex-wrap: wrap; gap: 4px; }
+.cl-dot {
+  width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: .72rem; font-weight: 800; line-height: 1;
+  background: transparent; color: var(--cx-muted, var(--muted));
+  border: 1.5px solid var(--cx-border-2, rgba(255, 255, 255, .22));
+}
+.cl-dot.ok { background: #16a34a; border-color: #16a34a; color: #fff; }
+.cl-dot.ex { background: #f59e0b; border-color: #f59e0b; color: #1a1204; }
+.cl-dot.ko { background: #dc2626; border-color: #dc2626; color: #fff; }
+.cl-dot.none, .cl-dot.susp { border-style: dashed; }
+
+/* Aciertos / fallos en texto (Porra) */
+.cl-tally { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .78rem; font-weight: 700; color: var(--cx-muted, var(--muted)); }
+.cl-tally .t.ex { color: #d97706; }
+.cl-tally .t.ok { color: #16a34a; }
+.cl-tally .t.ko { color: #dc2626; }
+
+/* Barra hasta el líder */
+.cl-bar { height: 5px; border-radius: 99px; overflow: hidden; background: var(--cx-surface-2, rgba(255, 255, 255, .08)); }
+.cl-bar i { display: block; height: 100%; border-radius: 99px; background: var(--cx-muted, #94a3b8); }
+.cl-card.lead .cl-bar i { background: var(--cx-green, #22c55e); }
+
+/* Cifra grande a la derecha */
+.cl-score { text-align: right; line-height: 1.05; min-width: 52px; }
+.cl-score b { display: block; font-size: 1.55rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.cl-score small { display: block; margin-top: 3px; font-size: .68rem; font-weight: 600; color: var(--cx-muted, var(--muted)); }
+.cl-score .cl-prize { margin-top: 5px; font-size: .78rem; font-weight: 800; color: #d97706; }
+
+/* La Quiniela: puntos por jornada en la general */
+.cl-card .jchips { margin-top: 0; }
+
+/* Detalle al tocar (Porra) */
+.cl-det-wrap.hidden { display: none; }
+.cl-det {
+  display: grid; gap: 1px; overflow: hidden; border: 1px solid var(--cx-border, var(--border)); border-top: 0;
+  border-radius: 0 0 14px 14px; background: var(--cx-border, var(--border));
+}
+.cl-dr { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 14px; font-size: .84rem; background: var(--cx-surface, var(--card-solid)); }
+.cl-dr-t { grid-column: 1 / -1; font-weight: 700; }
+.cl-dr-p { color: var(--cx-muted, var(--muted)); }
+.cl-dr-r { font-weight: 800; text-align: right; }
+.cl-dr.ex .cl-dr-r { color: #d97706; }
+.cl-dr.ok .cl-dr-r { color: #16a34a; }
+.cl-dr.ko .cl-dr-r { color: #dc2626; }
+.cl-dr.pend .cl-dr-r, .cl-dr.none .cl-dr-p, .cl-dr.susp .cl-dr-r { color: var(--cx-muted, var(--muted)); font-weight: 600; }
+
+.cl-leg { margin-top: 12px; font-size: .74rem; color: var(--cx-muted, var(--muted)); text-align: center; }
+.cl-leg:empty { display: none; }
+
+@media (max-width: 420px) {
+  .cl-card { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 10px; padding: 12px 11px; }
+  .cl-pos { width: 30px; height: 30px; font-size: .88rem; }
+  .cl-score b { font-size: 1.35rem; }
+  .cl-dot { width: 20px; height: 20px; font-size: .66rem; }
+}
