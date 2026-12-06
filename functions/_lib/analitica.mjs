@@ -273,13 +273,14 @@ export function entrenarModelo(ds, iter, opts) {
   return { w: w.map((v) => +v.toFixed(4)), n: X.length, ext: part ? 1 : undefined };
 }
 // Prueba hacia atrás: entrena con jornadas <= hasta y mide en las siguientes (sin estados: solo el modelo)
-export function probarModelo(ds, hasta, variantes) {
+export function probarModelo(ds, hasta, variantes, ceroF) {
   const porEquipo = new Map();
   for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
   const out = {};
   for (const [nom, v] of Object.entries(variantes)) {
     const m = entrenarModelo(ds, 3000, { part: v.part, hasta, bajas: v.entrenaBajas ? v.bajas : null }); if (!m) { out[nom] = null; continue; }
     let br = 0, n = 0, ac = 0, part = 0;
+    const cero = ceroF ? new Map([...porEquipo.values()].map((jug) => [jug, ceroF(jug)])) : null;
     for (const jug of porEquipo.values()) {
       const cnt = {};
       for (const p of jug) for (const x of p.m) if (STIT(x[4])) cnt[x[0]] = (cnt[x[0]] || 0) + 1;
@@ -287,7 +288,8 @@ export function probarModelo(ds, hasta, variantes) {
       for (const g of games) {
         if (g <= hasta) continue;
         const f = filasModelo(jug, g, v.bajas ? v.bajas(jug) : null, v.part); if (!f) continue;
-        const pr = f.map((x) => ({ y: x.y, p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
+        const ce = cero ? cero.get(jug) : null; // lesionado/sancionado ese partido = 0 (como hace la web con el estado del día)
+        const pr = f.map((x) => ({ y: x.y, p: ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g) ? 0 : sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
         for (const r of pr) { br += (r.p - r.y) ** 2; n++; }
         const top = pr.slice().sort((a, b) => b.p - a.p).slice(0, 11); ac += top.filter((r) => r.y).length; part++;
       }
