@@ -8,11 +8,12 @@ a { color: inherit; }
 .h { font-stretch: 75%; font-weight: 800; letter-spacing: -0.01em; line-height: 1; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-/* Menú propio de la sección, debajo de la barra común */
-.ap-menu { border-bottom: 1px solid var(--line); }
-.ap-menu nav { max-width: 760px; margin: 0 auto; padding: 0 18px; display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; }
-.ap-menu a { flex: none; text-decoration: none; font-weight: 600; font-size: 15px; color: var(--mut); padding: 11px 0; border-bottom: 2px solid transparent; }
-.ap-menu a[aria-current="page"] { color: var(--ink); border-color: var(--acc); }
+/* Menú propio de la sección, debajo de la barra común (claro como el resto de la web, igual que Pádel) */
+.ap-menu { position: sticky; top: 0; z-index: 20; background: #edeff2; border-bottom: 1px solid #d2d7de; }
+.ap-menu nav { max-width: 760px; margin: 0 auto; padding: 8px 18px; display: flex; }
+.ap-menu nav { gap: 4px; }
+.ap-menu a { flex: none; text-decoration: none; font-weight: 600; font-size: 14px; color: #545849; padding: 8px 14px; border-radius: 999px; min-height: 36px; display: flex; align-items: center; }
+.ap-menu a[aria-current="page"] { background: #0e1218; color: #fff; }
 
 .wrap { max-width: 760px; margin: 0 auto; padding: 0 18px; }
 
