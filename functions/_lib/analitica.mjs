@@ -290,7 +290,7 @@ export function relevo(filas, tope, modo) {
   const roles = new Set(filas.map((x) => x.ro));
   for (const ro of roles) {
     const idx = filas.map((x, i) => i).filter((i) => filas[i].ro === ro);
-    let hueco = idx.reduce((t, i) => t + (filas[i].fuera ? filas[i].p : 0), 0);
+    let hueco = idx.reduce((t, i) => t + (filas[i].fuera && (filas[i].nueva !== false) ? filas[i].p : 0), 0);
     for (let vuelta = 0; vuelta < 3 && hueco > 0.01; vuelta++) {
       const vivos = idx.filter((i) => !filas[i].fuera && out[i] < T);
       const peso = vivos.map((i) => out[i] * (1 - out[i])), tot = peso.reduce((a, b) => a + b, 0);
@@ -319,12 +319,12 @@ export function probarModelo(ds, hasta, variantes, ceroF) {
         if (g <= hasta) continue;
         const f = filasModelo(jug, g, v.bajas ? v.bajas(jug) : null, v.part); if (!f) continue;
         const ce = cero ? cero.get(jug) : null; // lesionado/sancionado ese partido = 0 (como hace la web con el estado del día)
-        let pr0, pr = f.map((x) => ({ y: x.y, ro: x.ro, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
+        let pr0, pr = f.map((x) => ({ y: x.y, ro: x.ro, nueva: v.soloNueva ? !!x.s[0] : undefined, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
         pr0 = pr;
         if (v.relevo) { const np = relevo(pr, 0.97, v.relevo); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else pr = pr.map((r) => ({ ...r, p: r.fuera ? 0 : r.p }));
         for (const r of pr) { br += (r.p - r.y) ** 2; n++; }
         const top = pr.slice().sort((a, b) => b.p - a.p).slice(0, 11), ok = top.filter((r) => r.y).length; ac += ok; part++;
-        if (pr0.some((r) => r.fuera && r.p >= 0.6)) { cB.p++; cB.ac += ok; for (const r of pr) { cB.br += (r.p - r.y) ** 2; cB.n++; } }
+        if (pr0.some((r) => r.fuera && r.p >= 0.6 && (!v.soloNueva || r.nueva))) { cB.p++; cB.ac += ok; for (const r of pr) { cB.br += (r.p - r.y) ** 2; cB.n++; } }
       }
     }
     out[nom] = { brier: n ? +(br / n).toFixed(4) : null, once: part ? +(ac / part).toFixed(2) : null, partidos: part, filas: m.n, conBaja: cB.p ? { partidos: cB.p, once: +(cB.ac / cB.p).toFixed(2), brier: +(cB.br / cB.n).toFixed(4) } : null };
