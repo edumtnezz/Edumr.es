@@ -2054,6 +2054,8 @@
               if (sh && !se2) { ml = mk(45 + Math.floor((Date.now() - sh) / 60000) + 1, 90); per = "2ª parte"; }
               else if (fh && !fe) { ml = mk(Math.floor((Date.now() - fh) / 60000) + 1, 45); per = "1ª parte"; }
               else if (fe && !sh) { ml = ""; per = "Descanso"; }
+              else if (fm.descanso) { ml = ""; per = "Descanso"; }
+              else if (fm.min) { ml = fm.min + "'"; per = fm.min > 45 ? "2ª parte" : "1ª parte"; }
               if (per) {
                 const old = lbx.querySelector(".lv-liveline"); if (old) old.remove();
                 const ln3 = el("div", "lv-liveline"); if (ml) ln3.appendChild(el("b", null, ml)); ln3.appendChild(el("span", null, per)); lbx.appendChild(ln3);
@@ -2114,12 +2116,12 @@
         });
         const place = (t, home) => (t.st || []).forEach((q) => {
           if (q.x == null || q.y == null) return;
-          const hrf = ourHrefG(q.n, t.name);
+          const hrf = q.fid ? "/jugador/" + encodeURIComponent(q.fid) + "/" + nameSlug(q.n) : ourHrefG(q.n, t.name);
           const pl = el(hrf ? "a" : "div", "pl lv-abs"); if (hrf) pl.href = hrf;
           pl.style.setProperty("left", ((home ? q.x : 1 - q.x) * 100) + "%");
           pl.style.setProperty("top", ((home ? 6 + q.y * 40 : 94 - q.y * 40)) + "%");
           const ph = el("div", "pl-ph");
-          const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = "https://images.fotmob.com/image_resources/playerimages/" + q.id + ".png";
+          const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = q.fid ? (q.img || "/img/avatar.svg") : "https://images.fotmob.com/image_resources/playerimages/" + q.id + ".png";
           im.addEventListener("error", () => { im.src = "/img/avatar.svg"; });
           ph.appendChild(im);
           if (q.r) ph.appendChild(el("span", "pl-pts" + (fm.potm && fm.potm.id === q.id ? " mvp" : rcls(q.r)), String(q.r.toFixed ? q.r.toFixed(1) : q.r).replace(".", ",") + (fm.potm && fm.potm.id === q.id ? " ★" : "")));
@@ -2137,10 +2139,10 @@
           const bh = el("div", "lv-bench-h"); if (cr) { const ci = el("img"); ci.alt = ""; ci.src = cr; bh.appendChild(ci); } const bt = el("div", "lv-bench-t"); bt.appendChild(el("small", null, "Banquillo")); bt.appendChild(el("b", null, nm)); bh.appendChild(bt); bn.appendChild(bh);
           const row = el("div", "al-bench-row");
           t.sb.forEach((q) => {
-            const hrf2 = ourHrefG(q.n, t.name);
+            const hrf2 = q.fid ? "/jugador/" + encodeURIComponent(q.fid) + "/" + nameSlug(q.n) : ourHrefG(q.n, t.name);
             const pl = el(hrf2 ? "a" : "div", "pl" + (q.si ? "" : " lv-unused")); if (hrf2) pl.href = hrf2;
             const ph = el("div", "pl-ph");
-            const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = "https://images.fotmob.com/image_resources/playerimages/" + q.id + ".png";
+            const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = q.fid ? (q.img || "/img/avatar.svg") : "https://images.fotmob.com/image_resources/playerimages/" + q.id + ".png";
             im.addEventListener("error", () => { im.src = "/img/avatar.svg"; });
             ph.appendChild(im);
             if (q.r) ph.appendChild(el("span", "pl-pts" + rcls(q.r), String(q.r.toFixed ? q.r.toFixed(1) : q.r).replace(".", ",")));
@@ -2152,7 +2154,7 @@
           });
           bn.appendChild(row); c.appendChild(bn);
         });
-        srcTag(c, "Alineaciones y notas: FotMob");
+        srcTag(c, "Alineaciones y notas: Futmondo");
       }
       // 2) Hechos: top estadísticas, jugador del partido, eventos (del minuto más reciente al más antiguo) y momentos destacados
       const potm = fm && fm.potm, hlv = fm && fm.hl;
@@ -2460,7 +2462,7 @@
         const ORD = (live.state === "live" ? ["Hechos", "Alineación", "Estadísticas"] : ["Alineación", "Hechos", "Estadísticas"]).concat(["Cara", "Clasificación"]);
         secs.sort((x, y) => ORD.indexOf(x[0]) - ORD.indexOf(y[0]));
         secs.forEach(([k, c]) => box.appendChild(c));
-        const srcTop = el("p", "lv-srctop", "Fuente de los datos: FotMob · se actualiza cada 10 s");
+        const srcTop = el("p", "lv-srctop", "Fuente de los datos: Futmondo");
         box.insertBefore(srcTop, secs[0][1]);
         let cur = lvTab; if (!secs.some((x) => x[0] === cur)) cur = secs[0][0];
         const bar = el("div", "lv-tabs");

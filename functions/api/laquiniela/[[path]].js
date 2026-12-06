@@ -7,6 +7,7 @@ import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_li
 import { etiquetaDe } from "../../_lib/portada-svg.mjs";
 import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
+import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, directoDeFm } from "../../_lib/fm-directo.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
 import { agregarSubs, riesgoCambio } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
@@ -3579,6 +3580,24 @@ function wkey(s) {
     .filter((w) => w && ["de", "del", "la", "cf", "fc", "club", "sad", "sd", "ud", "rcd", "rc", "balompie", "c", "f"].indexOf(w) < 0)
     .map((w) => TEAM_ALIASES[w] || w);
 }
+// Partidos de LaLiga de hoy en Futmondo, con «_fresco» en los que están en juego (ficha actualizada hace < 5 min). Caché 25 s.
+async function fmDirectoHoy(env) {
+  const memo = (globalThis.__fmdir = globalThis.__fmdir || {});
+  if (memo.at && Date.now() - memo.at < 25000) return memo.list;
+  const header = await futbolHeader(env);
+  const r = await futbolPost("/2/match/bydate", header, { championshipId: FUTMONDO_CHAMPIONSHIP });
+  const list = soloLaLiga(r && r.answer && r.answer.matches);
+  await Promise.all(list.filter((m) => { const e = estadoFm(m.st); return e === "live" || e === "descanso"; }).map(async (m) => {
+    try {
+      const f = await futbolPost("/2/match/fetchmatch", header, { matchId: m._id, championshipId: FUTMONDO_CHAMPIONSHIP });
+      const u = Date.parse(f && f.answer && f.answer.match && f.answer.match.uAt);
+      m._fresco = !!(u && Date.now() - u < FRESCO_MS);
+    } catch (e) { m._fresco = false; }
+  }));
+  memo.at = Date.now(); memo.list = list;
+  return list;
+}
+
 function teamScore(a, b) {
   const A = wkey(a), B = wkey(b);
   if (!A.length || !B.length) return 0;
@@ -4019,15 +4038,12 @@ async function getJornadaStrip(env, matchday) {
     try { cfList = cfList.concat(((await getAlineacionesConfirmadas(env, aj)) || {}).matches || []); } catch (e) {}
     try { ((await env.PORRA.get("cm:confset:v1:" + aj, "json")) || []).forEach((p) => cfList.push({ home: { name: p[0] }, away: { name: p[1] } })); } catch (e) {}
   }
-  // FotMob: lo más fresco para partidos que están jugándose ahora (la lista de Comuniate/football-data va con retraso)
+  // Futmondo: lo más fresco para partidos que están jugándose ahora (la lista de Comuniate/football-data va con retraso).
+  // Sustituye a FotMob (401 desde el 1/12/2026). Un «en juego» solo vale si su ficha se actualizó hace poco.
   let fmList = [];
   try {
-    const now0 = Date.now(), dset = new Set();
-    prep.forEach((p) => { const ko = new Date(p.m && p.m.utcDate).getTime(); if (ko && ko <= now0 + 120000 && now0 - ko < 14 * 3600 * 1000) { const pp = {}; new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ko)).forEach((x) => { pp[x.type] = x.value; }); dset.add(pp.year + pp.month + pp.day); } });
-    for (const dd of [...dset].slice(0, 2)) {
-      const lj = await (await fetch("https://www.fotmob.com/api/data/matches?date=" + dd + "&timezone=Europe%2FMadrid&ccode3=ESP", { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } })).json();
-      (lj.leagues || []).forEach((lg) => { if (!(lg.id === FM_LIGA || lg.primaryId === FM_LIGA)) return; (lg.matches || []).forEach((m) => { if (m && m.status && m.home && m.away) fmList.push(m); }); }); // solo LaLiga: otra competición con equipos parecidos daba «en juego» falso
-    }
+    const now0 = Date.now();
+    if (prep.some((p) => { const ko = new Date(p.m && p.m.utcDate).getTime(); return ko && ko <= now0 + 120000 && now0 - ko < 14 * 3600 * 1000; })) fmList = await fmDirectoHoy(env);
   } catch (e) {}
   const matches = prep.map((p) => {
     const key = wkey(p.home).join(" ") + "|" + wkey(p.away).join(" ") + "|" + wkey(p.away).join(" ");
@@ -4079,17 +4095,10 @@ async function getJornadaStrip(env, matchday) {
     }
     try {
       const koP = new Date(p.m && p.m.utcDate).getTime();
-      const fmM = (koP && koP > Date.now() + 120000) ? null : fmList.find((x) => teamScore(x.home.longName || x.home.name, p.home) + teamScore(x.away.longName || x.away.name, p.away) >= 4);
-      const fs = fmM && fmM.status;
-      if (fs && fs.started && /^\d+\s*-\s*\d+$/.test(String(fs.scoreStr || "").trim())) {
-        const sc = String(fs.scoreStr).replace(/\s*-\s*/, " - ");
-        if (fs.finished) { if (!live || live.state !== "final") live = { state: "final", label: "FINALIZADO", minute: "", score: sc }; else live.score = sc; }
-        else if (!(live && live.state === "final")) {
-          const htRe = /^(HT|half|desc)/i; const ht = !!((fs.reason && (htRe.test(String(fs.reason.short || "")) || htRe.test(String(fs.reason.long || "")))) || (fs.liveTime && (htRe.test(String(fs.liveTime.short || "")) || htRe.test(String(fs.liveTime.long || "")))));
-          const mn = String((fs.liveTime && (fs.liveTime.short || fs.liveTime.long)) || "").replace(/\s+/g, "");
-          live = { state: "live", label: ht ? "Descanso" : "EN JUEGO", minute: ht ? "Descanso" : (mn && /\d/.test(mn) ? mn : "EN JUEGO"), score: sc };
-        }
-      }
+      const fmM = (koP && koP > Date.now() + 120000) ? null : fmList.find((x) => teamScore(x.h.name, p.home) + teamScore(x.a.name, p.away) >= 4);
+      const fl = fmM ? liveDeFm(fmM, fmM._fresco) : null;
+      if (fl && fl.state === "final") { if (!live || live.state !== "final") live = fl; else live.score = fl.score; }
+      else if (fl && !(live && live.state === "final")) live = fl;
     } catch (e) {}
     const confirmed = !!(cmE && cmE.confirmed) || cfList.some((c) => teamScore(c.home.name, p.home) + teamScore(c.away.name, p.away) >= 4);
 
@@ -6301,7 +6310,7 @@ async function handleGet({ request, env: env0, params }) {
     } catch (e) { return json({ error: "No se pudo consultar la fuente." }); }
   }
   if (path === "directo") {
-    // Directo de un partido: crónica de Comuniate + eventos y estadísticas de FotMob. Sin KV: caché de borde de 30 s.
+    // Directo de un partido: crónica de Comuniate + eventos, alineaciones y estadísticas de Futmondo. Sin KV: caché de borde de 30 s.
     const hh = url.searchParams.get("home") || "", aa = url.searchParams.get("away") || "", jj = url.searchParams.get("jornada") || "";
     const dd = /^\d{8}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : "";
     const out = { entries: [], fm: null };
@@ -6320,96 +6329,25 @@ async function handleGet({ request, env: env0, params }) {
         out.entries.sort((a, b) => (a.min + a.x / 100) - (b.min + b.x / 100));
       } catch (e) {}
     })();
+    // Datos del partido de Futmondo (06/12/2026; antes FotMob, que nos bloquea desde el 1/12/2026).
     const fot = (async () => {
       try {
         if (!dd) return;
-        const STOP = new Set(["de", "la", "el", "club", "fc", "cf", "ud", "cd", "rcd", "sd", "rc", "real", "deportivo_"]);
-        const ALIAS = { atleti: "atletico madrid", barca: "barcelona", athletic: "athletic club" };
-        const toks = (n) => { let k = String(n || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); if (ALIAS[k]) k = ALIAS[k]; return k.split(" ").filter((w) => w && !STOP.has(w)); };
-        const same = (ours, theirs) => { const a = toks(ours), b = toks(theirs); if (!a.length || !b.length) return false; return a.some((w) => b.indexOf(w) >= 0); };
-        const lr = await fetch("https://www.fotmob.com/api/data/matches?date=" + dd + "&timezone=Europe%2FMadrid&ccode3=ESP", { headers: UA });
-        const lj = await lr.json();
-        let hit = null;
-        for (const lg of (lj.leagues || [])) {
-          for (const m of (lg.matches || [])) {
-            if (same(hh, m.home && (m.home.longName || m.home.name)) && same(aa, m.away && (m.away.longName || m.away.name))) { hit = m; break; }
-          }
-          if (hit) break;
-        }
+        const header = await futbolHeader(env);
+        const from = dd.slice(0, 4) + "-" + dd.slice(4, 6) + "-" + dd.slice(6, 8);
+        const r = await futbolPost("/2/match/bydate", header, { from, championshipId: FUTMONDO_CHAMPIONSHIP });
+        const hit = soloLaLiga(r && r.answer && r.answer.matches).find((x) => teamScore(x.h.name, hh) + teamScore(x.a.name, aa) >= 4);
         if (!hit) return;
-        const dr = await fetch("https://www.fotmob.com/api/data/matchDetails?matchId=" + hit.id, { headers: UA });
-        const j = await dr.json();
-        const st = (j.header && j.header.status) || {};
-        const content = j.content || {};
-        const evs = ((content.matchFacts || {}).events || {}).events || [];
-        const events = [];
-        evs.forEach((e) => {
-          const base = { t: Number(e.time) || 0, x: Number(e.overloadTime) || 0, h: !!e.isHome };
-          if (e.type === "Goal") events.push(Object.assign(base, { k: "goal", name: e.nameStr || (e.player && e.player.name) || "", own: !!e.ownGoal, pen: /pen/i.test(String(e.goalDescription || "") + String(e.goalDescriptionKey || "")), assist: e.assistStr || "", sc: e.newScore ? e.newScore.join(" - ") : "" }));
-          else if (e.type === "Card") events.push(Object.assign(base, { k: "card", card: e.card || "", name: e.nameStr || (e.player && e.player.name) || "" }));
-          else if (e.type === "Substitution" && e.swap && e.swap.length === 2) events.push(Object.assign(base, { k: "sub", inn: e.swap[0].name || "", out: e.swap[1].name || "" }));
-          else if (e.type === "VAR") events.push(Object.assign(base, { k: "var", name: e.nameStr || (e.player && e.player.name) || "", txt: (((e.VAR || {}).decision || {}).value || []).join(" · ") }));
-          else if (e.type === "Half") events.push(Object.assign(base, { k: "half", txt: e.halfStrShort || "" }));
-        });
-        const LBL = [["BallPossesion", "Posesión", "%", "Ataque"], ["expected_goals", "Goles esperados (xG)", "", "Ataque"], ["total_shots", "Tiros totales", "", "Ataque"], ["ShotsOnTarget", "Tiros a puerta", "", "Ataque"], ["big_chance", "Ocasiones claras", "", "Ataque"], ["corners", "Córners", "", "Ataque"], ["touches_opp_box", "Toques en el área rival", "", "Ataque"], ["accurate_passes", "Pases precisos", "", "Juego"], ["keeper_saves", "Paradas", "", "Defensa"], ["fouls", "Faltas", "", "Disciplina"], ["yellow_cards", "Amarillas", "", "Disciplina"], ["red_cards", "Rojas", "", "Disciplina"], ["Offsides", "Fueras de juego", "", "Disciplina"]];
-        const groups = ((((content.stats || {}).Periods || {}).All || {}).stats) || [];
-        const byKey = {};
-        groups.forEach((g) => (g.stats || []).forEach((x) => { if (x && x.stats && x.stats.length === 2 && x.stats[0] != null && !byKey[x.key]) byKey[x.key] = x.stats; }));
-        const stats = [];
-        LBL.forEach((l) => { const v = byKey[l[0]]; if (v) stats.push({ k: l[0], l: l[1], h: v[0], a: v[1], u: l[2] || "", g: l[3] || "" }); });
-        const mf = content.matchFacts || {};
-        const pm = mf.playerOfTheMatch || null;
-        let mvp = null;
-        if (pm) { const nm = typeof pm.name === "string" ? pm.name : (pm.name && (pm.name.fullName || ((pm.name.firstName || "") + " " + (pm.name.lastName || "")).trim())) || ""; const rt = pm.rating && typeof pm.rating === "object" ? (pm.rating.num || pm.rating.value) : pm.rating; mvp = { id: pm.id, n: nm, team: pm.teamName || "", r: rt ? Number(rt) : null, raw: Object.keys(pm).join(",") }; }
-        const hlr = mf.highlights || null;
-        const hl = hlr && hlr.url ? { url: hlr.url, img: hlr.image || "", src: hlr.source || "" } : null;
-        const lu = content.lineup || {};
-        const mkSide = (t) => {
-          if (!t || !t.starters) return null;
-          const pl = (x) => { const pf = x.performance || {}; return { id: x.id, n: x.name, no: x.shirtNumber, r: pf.rating || null, ev: (pf.events || []).map((e) => e.type), so: ((pf.substitutionEvents || []).find((e) => e.type === "subOut") || {}).time || 0, si: ((pf.substitutionEvents || []).find((e) => e.type === "subIn") || {}).time || 0, c: !!x.isCaptain, x: x.verticalLayout ? x.verticalLayout.x : null, y: x.verticalLayout ? x.verticalLayout.y : null }; };
-          return { name: t.name, f: t.formation || "", r: t.rating || null, st: t.starters.map(pl), sb: (t.subs || []).map(pl), co: t.coach && t.coach.name || "" };
-        };
-        const lineup = { h: mkSide(lu.homeTeam), a: mkSide(lu.awayTeam) };
-        let table = null;
-        try {
-          const tr = await fetch("https://www.fotmob.com/api/data/tltable?leagueId=87", { headers: UA });
-          const tj = await tr.json();
-          const all = tj[0].data.table.all || [];
-          table = all.map((x) => ({ i: x.idx, id: x.id, n: x.shortName || x.name, p: x.played, w: x.wins, d: x.draws, l: x.losses, gf: String(x.scoresStr || ""), dg: x.goalConDiff, pt: x.pts, q: x.qualColor || "" }));
-        } catch (e) {}
-        const mfx = (content.matchFacts) || {};
-        const po = mfx.playerOfTheMatch;
-        const potm = po && po.name ? { id: po.id, n: po.name.fullName || ((po.name.firstName || "") + " " + (po.name.lastName || "")).trim(), team: po.teamName || "", r: po.rating && po.rating.num ? po.rating.num : "", home: !!po.isHomeTeam } : null;
-        const hl0 = mfx.highlights;
-        const hlx = hl0 && /^https:\/\//.test(hl0.url || "") ? { url: hl0.url, image: /^https:\/\//.test(hl0.image || "") ? hl0.image : "" } : null;
-        const ib = mfx.infoBox || {};
-        const st0 = ib.Stadium || {}, rf = ib.Referee || {}, tr0 = ib.Tournament || {};
-        const rstat = {}; (rf.stats || []).forEach((x) => { if (x.valueType === "perMatch") rstat[x.type] = { v: x.value, avg: x.average, fill: x.fillPercentage, afill: x.averagePercentage }; });
-        const wx = content.weather || null;
-        const info = {
-          date: (ib["Match Date"] || {}).utcTime || "", round: tr0.round || tr0.roundName || "", league: tr0.leagueName || "",
-          stadium: st0.name ? { n: st0.name, city: st0.city || "", country: st0.country || "", cap: st0.capacity || 0, surface: st0.surface || "", lat: st0.lat || null, lng: st0.long || null } : null,
-          att: (() => { const a = ib.Attendance; const n = typeof a === "number" ? a : a && (a.attendance || a.value) || 0; return Number(n) || 0; })(),
-          ref: rf.text ? { n: rf.text, country: rf.country || "", img: rf.imgUrl || "", stats: rstat } : null,
-          wx: wx && wx.temperature != null ? { t: wx.temperature, d: wx.defaultTitle || "", c: wx.iconCode } : null,
-        };
-        const fr = (arr) => (arr || []).map((x) => ({ r: x.resultString || "", sc: x.score || "", logo: x.imageUrl || "", hn: (x.home || {}).name || "", an: (x.away || {}).name || "", ourHome: !!(x.home || {}).isOurTeam, d: (x.date || {}).utcTime || "" }));
-        const tf = mfx.teamForm || [];
-        const form = [fr(tf[0]), fr(tf[1])];
-        const h2o = content.h2h || null;
-        const h2h = h2o && h2o.matches ? { sum: h2o.summary || [], m: h2o.matches.slice(0, 10).map((x) => ({ d: (x.time || {}).utcTime || "", lg: (x.league || {}).name || "", hn: (x.home || {}).name || "", an: (x.away || {}).name || "", sc: (x.status || {}).finished ? (x.status.scoreStr || "") : "", hid: (x.home || {}).id, aid: (x.away || {}).id })) } : null;
-        const teams = (j.header && j.header.teams) || [];
-        const nextOf = async (tid) => {
-          try {
-            const r = await fetch("https://www.fotmob.com/api/data/teams?id=" + tid + "&ccode3=ESP", { headers: UA });
-            const tj = await r.json();
-            const nm = tj && tj.overview && tj.overview.nextMatch;
-            if (!nm) return null;
-            return { d: (nm.status || {}).utcTime || "", hn: (nm.home || {}).name || "", an: (nm.away || {}).name || "", hid: (nm.home || {}).id, aid: (nm.away || {}).id, lg: ((tj.overview.nextMatch.tournament || {}).name) || "" };
-          } catch (e) { return null; }
-        };
-        const nexts = await Promise.all([teams[0] ? nextOf(teams[0].id) : null, teams[1] ? nextOf(teams[1].id) : null]);
-        out.fm = { info, form, h2h, next: nexts, potm, hl: hlx, lineup, table, hid: teams[0] && teams[0].id, aid: teams[1] && teams[1].id, id: hit.id, started: !!st.started, finished: !!st.finished, halfs: st.halfs || null, lt: st.liveTime || null, score: [teams[0] && teams[0].score, teams[1] && teams[1].score], events, stats, src: "FotMob" };
+        const [fm, st] = await Promise.all([
+          futbolPost("/2/match/fetchmatch", header, { matchId: hit._id, championshipId: FUTMONDO_CHAMPIONSHIP }),
+          futbolPost("/2/match/statistics", header, { matchId: hit._id, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null),
+        ]);
+        const match = fm && fm.answer && fm.answer.match;
+        if (!match) return;
+        const fotos = {};
+        try { ((await getMarketPlayers(env)) || []).forEach((p) => { if (p && p.id) fotos[p.id] = p.photo || p.photoFm || ""; }); } catch (e) {}
+        const u = Date.parse(match.uAt);
+        out.fm = directoDeFm(match, st && st.answer && st.answer.match, fotos, !!(u && Date.now() - u < FRESCO_MS));
       } catch (e) {}
     })();
     await Promise.all([cron, fot]);

@@ -1,0 +1,105 @@
+// Directo de LaLiga desde Futmondo (06/12/2026): sustituye a FotMob (401 desde el 1/12/2026).
+// /2/match/bydate da marcador, estado (st) y minuto (info.min) de los partidos de hoy y alrededores.
+// Futmondo a veces deja un partido PARADO (Villarreal–Real Sociedad 5/12: «Second Half 83'» 2-1 cuando acabó 3-1),
+// así que un partido «en juego» solo vale si su ficha (fetchmatch) se actualizó hace poco (uAt).
+
+export const FRESCO_MS = 5 * 60 * 1000;
+
+// Estado de Futmondo → nuestro estado. null = no empezado o desconocido.
+export function estadoFm(st) {
+  const s = String(st || "").trim();
+  if (!s || /^(NS|Not Started|Postponed|Cancel)/i.test(s)) return null;
+  if (/^(F|FT|Finished|Full ?Time|AET|Pen)/i.test(s)) return "final";
+  if (/^(HT|Half ?Time|Break)/i.test(s)) return "descanso";
+  return "live";
+}
+
+// Partido de la lista de Futmondo → { state, label, minute, score } con el mismo formato que usa /jornada.
+// fresco: true si su ficha se actualizó hace menos de FRESCO_MS (solo cuenta para «en juego»/«descanso»).
+export function liveDeFm(m, fresco) {
+  if (!m || !m.h || !m.a) return null;
+  const e = estadoFm(m.st);
+  const hs = m.h.score, as = m.a.score;
+  if (!e || !Number.isFinite(Number(hs)) || !Number.isFinite(Number(as)) || hs === null || as === null) return null;
+  const score = Number(hs) + " - " + Number(as);
+  if (e === "final") return { state: "final", label: "FINALIZADO", minute: "", score };
+  if (!fresco) return null;
+  if (e === "descanso") return { state: "live", label: "Descanso", minute: "Descanso", score };
+  const mn = Number(m.info && m.info.min);
+  return { state: "live", label: "EN JUEGO", minute: mn > 0 ? mn + "'" : "EN JUEGO", score };
+}
+
+export function soloLaLiga(list) {
+  return (list || []).filter((m) => m && m.league && m.league.dsc === "espana" && m.h && m.a);
+}
+
+// «433» → «4-3-3»
+export function formacion(f) { const s = String(f || "").replace(/\D/g, ""); return s.length >= 2 ? s.split("").join("-") : ""; }
+
+// Filas del campo a partir de la formación: [1, 4, 3, 3]. Si no cuadra con 11, null.
+function filas(f) {
+  const r = String(f || "").replace(/\D/g, "").split("").map(Number).filter((n) => n > 0);
+  if (!r.length || r.reduce((a, b) => a + b, 0) !== 10) return null;
+  return [1].concat(r);
+}
+
+const STATS = [
+  ["possession_percentage", "Posesión", "%", "Ataque"], ["total_scoring_att", "Tiros totales", "", "Ataque"], ["ontarget_scoring_att", "Tiros a puerta", "", "Ataque"],
+  ["total_corners", "Córners", "", "Ataque"], ["accurate_pass", "Pases precisos", "", "Juego"], ["saves", "Paradas", "", "Defensa"],
+  ["total_fouls", "Faltas", "", "Disciplina"], ["total_yel_card", "Amarillas", "", "Disciplina"], ["redcard", "Rojas", "", "Disciplina"], ["total_offside", "Fueras de juego", "", "Disciplina"],
+];
+
+// Ficha de Futmondo (fetchmatch) + estadísticas (statistics) → el mismo formato «fm» que pinta la página del directo.
+// fotos: { idFutmondo: urlFoto } del mercado. fresco: la ficha se actualizó hace poco (si no, un «en juego» no se da por bueno).
+export function directoDeFm(match, statsMatch, fotos, fresco) {
+  if (!match || !match.h || !match.a) return null;
+  const e = estadoFm(match.st);
+  const tl = (match.tl || []).slice().sort((x, y) => (x.t || 0) - (y.t || 0));
+  const subIn = {}, subOut = {};
+  tl.forEach((x) => { if (x.typ === "subs" && x.p1 && x.p2) { subIn[x.p1._id] = x.t; subOut[x.p2._id] = x.t; } });
+  const lado = (s) => {
+    const T = match[s], f = filas(T.f);
+    const ps = (T.ps || []).filter((x) => x && x.p && x.s);
+    const pl = (x) => {
+      const d = x.s.data || {}, ev = [];
+      for (let i = 0; i < (Number(d.goals) || 0); i++) ev.push("goal");
+      for (let i = 0; i < (Number(d.goal_assist) || 0); i++) ev.push("assist");
+      if (Number(d.red_card) > 0) ev.push("redCard"); else if (Number(d.yellow_card) > 0) ev.push("yellowCard");
+      return { id: x.p._id, fid: x.p._id, n: String(x.p.name || "").trim(), img: (fotos && fotos[x.p._id]) || "", r: Number(d.rating) > 0 ? Number(d.rating) : null, ev, so: subOut[x.p._id] || 0, si: subIn[x.p._id] || 0, c: false, x: null, y: null, pos: Number(x.s.pos) || 0, min: Number(d.mins_played) || 0 };
+    };
+    const st = ps.filter((x) => x.s.st === "st").map(pl).sort((a, b) => a.pos - b.pos);
+    if (f && st.length === 11 && st.every((q, i) => q.pos === i + 1)) {
+      let k = 0;
+      f.forEach((n, row) => { for (let i = 0; i < n; i++, k++) { st[k].y = f.length > 1 ? row / (f.length - 1) : 0; st[k].x = (i + 1) / (n + 1); } });
+    }
+    const sb = ps.filter((x) => x.s.st === "bc" || x.s.st === "b").map(pl).sort((a, b) => (b.si ? 1 : 0) - (a.si ? 1 : 0) || a.si - b.si);
+    return { name: (T.t && T.t.n) || "", f: formacion(T.f), r: null, st, sb, co: "" };
+  };
+  const events = [];
+  let hg = 0, ag = 0, propia = false;
+  tl.forEach((x) => {
+    const base = { t: Number(x.t) || 0, x: 0, h: !!x.h };
+    if (x.typ === "goal") {
+      const own = /own|propia/i.test(String(x.styp || "") + String(x.r || ""));
+      if (own) propia = true;
+      if (x.h) hg++; else ag++;
+      events.push(Object.assign(base, { k: "goal", name: (x.p1 && x.p1.name) || "", own, pen: /pen/i.test(String(x.styp || "") + String(x.r || "")), assist: (x.p2 && x.p2.name) || "", sc: hg + " - " + ag }));
+    } else if (x.typ === "booking") events.push(Object.assign(base, { k: "card", card: /red/i.test(x.styp || "") ? "Red" : "Yellow", name: (x.p1 && x.p1.name) || "" }));
+    else if (x.typ === "subs" && x.p1 && x.p2) events.push(Object.assign(base, { k: "sub", inn: x.p1.name || "", out: x.p2.name || "" }));
+  });
+  // El marcador de cada gol solo se enseña si la suma cuadra con el marcador oficial y no hay goles en propia (no sabemos a qué lado los apunta Futmondo).
+  const H = Number(match.h.score), A = Number(match.a.score);
+  if (propia || hg !== H || ag !== A) events.forEach((ev) => { if (ev.k === "goal") ev.sc = ""; });
+  const stats = [];
+  const sh = statsMatch && statsMatch.h && statsMatch.h.ts, sa = statsMatch && statsMatch.a && statsMatch.a.ts;
+  if (sh && sa) STATS.forEach(([k, l, u, g]) => { const a = sh[k], b = sa[k]; if (a && b && a.total != null && b.total != null) stats.push({ k, l, h: Number(a.total), a: Number(b.total), u, g }); });
+  const fin = e === "final", vivo = (e === "live" || e === "descanso") && !!fresco;
+  return {
+    info: { date: (match.info && match.info.date) || "" }, form: null, h2h: null, next: [], potm: null, hl: null, table: null,
+    lineup: { h: lado("h"), a: lado("a") },
+    started: fin || vivo, finished: fin, halfs: null, lt: null, descanso: e === "descanso",
+    min: vivo && e === "live" ? Number(match.info && match.info.min) || 0 : 0,
+    score: (fin || vivo) && Number.isFinite(H) && Number.isFinite(A) ? [H, A] : [null, null],
+    events, stats, src: "Futmondo",
+  };
+}
