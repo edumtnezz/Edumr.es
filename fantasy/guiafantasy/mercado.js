@@ -8038,14 +8038,7 @@
   function renderRentControls() {
     const pos = $("rtbPos"), pr = $("rtbPrice");
     if (!pos || !pr) return;
-    let own = $("rtbOwn");
-    if (!own) { own = el("div", "rtb-own"); own.id = "rtbOwn"; pos.parentNode.insertBefore(own, pos); }
-    own.innerHTML = "";
-    [["libres", "Libres"], ["dueno", "Con dueño"]].forEach((x) => {
-      const b = rtbChip(x[1], rtbOwn === x[0], () => { rtbOwn = x[0]; rtbRerender(); }, "rtb-seg");
-      b.setAttribute("aria-pressed", rtbOwn === x[0] ? "true" : "false");
-      own.appendChild(b);
-    });
+    const own = $("rtbOwn"); if (own) own.remove(); // sin selector Libres / Con dueño (pedido de Edu 07/12/2026)
     pos.innerHTML = "";
     [["", "Todos"], ["portero", "Porteros"], ["defensa", "Defensas"], ["centrocampista", "Medios"], ["delantero", "Delanteros"]].forEach((x) => {
       pos.appendChild(rtbChip(x[1], rtbPos === x[0], () => { rtbPos = x[0]; rtbRerender(); }, "rtb-tab"));
@@ -8188,10 +8181,7 @@
     if (!box) return;
     const sub = $("rtbSub");
     if (sub) sub.textContent = "Puntos de media por cada millón" + (lastMarketAt ? " · " + horaTxt(lastMarketAt) : "");
-    const fr = rtbByOwner(bestValue(Infinity), rtbOwn);
-    const full = fr.list;
-    const ownBox = $("rtbOwn"); if (ownBox) ownBox.hidden = !fr.ok;
-    if (fr.ok && rtbOwn === "dueno") { renderRentablesDueno(box, sub, full); return; }
+    const full = bestValue(Infinity); // todos los rentables, libres y con dueño juntos
     const top = full.length ? full[0]._r : 1;
     const list = full.filter((p) => (!rtbPos || String(p.role || "").toLowerCase() === rtbPos) && Number(p.value) >= rtbMin && (rtbMax === Infinity || Number(p.value) <= rtbMax));
     if (sub) sub.textContent += " · " + list.length + (list.length === 1 ? " jugador" : " jugadores");

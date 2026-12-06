@@ -3653,6 +3653,7 @@ html:not([data-theme="light"]) .rtb-lock { color: #fbbf24; }
 .plt-row .plt-phw .plt-prob { font-size: .6rem; }
 .claus-grid .claus-stat small, .claus-grid .claus-stat.clause small { font-size: .6rem; }
 /* Mercado en modo oscuro: la lista ya no es una losa blanca */
+html:not([data-theme="light"]) .plt-panel { background: var(--card-solid, #111827); } /* sin el blanco que asomaba por los bordes y el fondo en modo oscuro (07/12/2026) */
 html:not([data-theme="light"]) .plt-list { background: var(--card-solid, #111827); }
 html:not([data-theme="light"]) .plt-row { background: var(--card-solid, #111827); color: var(--text); border-bottom-color: var(--border); }
 html:not([data-theme="light"]) .plt-name { color: var(--text); }

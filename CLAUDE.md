@@ -142,6 +142,10 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - «En juego» falso de la franja: la lectura de FotMob de la jornada cogía partidos de otras competiciones con equipos parecidos (Racing–Real Sociedad salió en juego el sábado). Ahora solo LaLiga y solo si el partido ya ha empezado.
 - Partido terminado sin puntos de Futmondo: «Pendiente de puntos» (Inicio, en gris, y ficha del partido). Nunca «Esperando…».
 
+## Mercado y rentables (07/12/2026, pedido de Edu)
+- **Jugadores rentables**: fuera el selector «Libres / Con dueño»; la lista junta a todos los rentables (`bestValue`, sin filtrar por `computer`): 27 el 07/12 en vez de 8. La vista «Con dueño» (cláusulas) ya no se enseña; su código queda sin llamarse.
+- **Mercado en modo oscuro**: el panel `.plt-panel` tenía `#fff` fijo y asomaba blanco por los bordes y el fondo; ahora usa `--card-solid` fuera del tema claro.
+
 ## Ideas pendientes
 - Avisos Telegram (noticias y alineación probable)
 - Jugadores rentables (SofaScore, calidad-precio)
