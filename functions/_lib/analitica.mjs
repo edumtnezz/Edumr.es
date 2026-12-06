@@ -332,17 +332,20 @@ export function probarModelo(ds, hasta, variantes, ceroF) {
   return out;
 }
 // % (0-100) de cada jugador del equipo para el próximo partido; lesionado/sancionado 0, duda ×0,6 (igual que E)
-export function probModelo(modelo, jug, estados, bajas, part) {
+export function probModelo(modelo, jug, estados, bajas, part, opts) {
   if (!modelo || !modelo.w) return null;
   if (modelo.ext && !part) return null;
   const f = filasModelo(jug, null, bajas, modelo.ext ? part : null); if (!f) return null;
-  const out = {};
+  const out = {}, filas = [];
   for (const x of f) {
     const e = estados ? (estados[x.id] || {}).e : "";
     let p = sigm(featX(x, !!modelo.ext).reduce((t, v, k) => t + v * modelo.w[k], 0));
+    filas.push({ id: x.id, ro: x.ro, p, fuera: e === "lesionado" || e === "sancionado", nueva: !!x.s[0] });
     if (e === "lesionado" || e === "sancionado") p = 0; else if (e === "duda") p *= 0.6;
     out[x.id] = Math.round(p * 100);
   }
+  // E11: el hueco de un titular que acaba de caer (lesión/sanción) pasa a los de su línea
+  if (opts && opts.relevo && filas.some((r) => r.fuera && r.nueva)) { const np = relevo(filas); filas.forEach((r, i) => { if (!r.fuera && np[i] > r.p) out[r.id] = Math.round(Math.min(97, out[r.id] + (np[i] - r.p) * 100)); }); }
   return out;
 }
 
@@ -454,7 +457,7 @@ export function normalizar11(pe) {
   return Object.fromEntries(ids.map((id) => [id, Math.round(v[id])]));
 }
 export function marcadorFormulas(resultados) {
-  const V = { E9: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E9W: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, FM: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E8: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E7: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E6: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E5: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E4: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, F: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E2: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E3: { n: 0, ok: 0, b: 0, once: 0, p: 0 } };
+  const V = { E11: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E11W: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E9: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E9W: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, FM: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E8: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E7: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E6: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E5: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E4: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, F: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E2: { n: 0, ok: 0, b: 0, once: 0, p: 0 }, E3: { n: 0, ok: 0, b: 0, once: 0, p: 0 } };
   const jornadas = new Set();
   for (const r of resultados || []) {
     if (!r.real || !r.real.length || !r.pe || !Object.keys(r.pe).length) continue;
@@ -468,6 +471,9 @@ export function marcadorFormulas(resultados) {
       E3: normalizar11(pe),
       // E9: nuestra sola con «no convocado» de Futmondo; E9W: la fórmula de la web (E7) con E9 como parte nuestra
       E9: r.pe9 && Object.keys(r.pe9).length ? r.pe9 : null,
+      // E11 (06/12/2026): E6 + relevo (el % del titular que cae pasa a su línea); E11W: la fórmula de la web con E11
+      E11: r.pe11 && Object.keys(r.pe11).length ? r.pe11 : null,
+      E11W: r.pe11 && Object.keys(r.pe11).length ? Object.fromEntries(ids.map((id) => { const e = r.pe11[id] != null ? Number(r.pe11[id]) : Number(pe[id]) || 0; const f = ff.has(id) ? Number((r.pf || {})[id] ?? 50) : 0; const v = (e + f) / 2; return [id, Math.round(ff.has(id) && f >= 50 ? Math.max(50, v) : v)]; })) : null,
       E9W: r.pe9 && Object.keys(r.pe9).length ? Object.fromEntries(ids.map((id) => { const e = r.pe9[id] != null ? Number(r.pe9[id]) : Number(pe[id]) || 0; const f = ff.has(id) ? Number((r.pf || {})[id] ?? 50) : 0; const v = (e + f) / 2; return [id, Math.round(ff.has(id) && f >= 50 ? Math.max(50, v) : v)]; })) : null,
       // FM: el once previsto de FotMob (dentro 80 %, fuera 5 %). E8: media de lo nuestro, FutbolFantasy y FotMob; suelo de 50 si FF y FotMob lo ponen
       FM: Array.isArray(r.pfm) && r.pfm.length >= 9 ? Object.fromEntries(ids.map((id) => [id, r.pfm.includes(id) ? 80 : 5])) : null,

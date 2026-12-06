@@ -252,3 +252,8 @@ Edu no sabe programar, escribe en español desde el móvil. Léete también AGEN
 - Probado con `/api/laquiniela/analitica?bt=<J>` (`probarModelo`: entrena con jornadas <= J y mide las siguientes; lesionado/sancionado ese partido = 0). Rasgos de `fm:part:v1` (`b`, `nc` en el último y en los 5 últimos; `entrenarModelo(ds, it, { part })`).
 - Resultado (bt=8 / bt=10): E2 0,1495 y 8,34/11 / 0,1351 y 8,65; con Futmondo (E10b) 0,1491 y 8,30 / 0,1345 y 8,64. Diferencia despreciable: no se aplica. E9 (nc como baja) sale peor.
 - Marcador real J13–J15 + J23 (60 equipos): E7 9,5/11, 89 % bien, error 0,097; F 9,5/11, 89 %, 0,105. Se sigue con E7.
+
+## E11: relevo de la baja (06/12/2026, idea de Edu: «si Tchouaméni ve roja, sube Camavinga»)
+- `relevo(filas)` en `analitica.mjs`: el % que tenía un titular que ACABA de caer (fue titular en su último partido y ahora está lesionado/sancionado) se reparte entre los de su línea, más al que está en duda (peso p·(1-p)), tope 97. `probModelo(..., { relevo: 1 })` → `onces[k].pm11`, `pe11` en el duelo, marcador `E11` y `E11W` (web E7 con E11). En sombra.
+- Prueba hacia atrás (`?bt=`), solo partidos con un titular de baja: bt=8 peor (7,76 → 7,59), bt=10 y bt=12 algo mejor (8,29 → 8,33; 8,23 → 8,31; error 0,148 → 0,143). Antes de la J12 el registro de bajas está incompleto. El modo «al siguiente de la cola» salió peor: descartado.
+- Regla: pasa a la web solo si E11W gana a E7 en el marcador con 3 jornadas medidas.

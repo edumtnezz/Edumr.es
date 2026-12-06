@@ -2911,9 +2911,9 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
     const o = oncePropio(jug, null, foto); if (!o) continue;
     // Probabilidad interna de cada jugador de la plantilla (frecuencia real de su tramo de peso). Solo los que tienen alguna opción.
     const prob = o.cand.map((c) => ({ id: c.id, name: c.name, role: c.role, p: probInterna(c.peso, c.est, cal, c.sit, out.acierto.calSit), est: c.est, sit: c.sit || undefined })).filter((c) => c.p != null && (c.p > 0 || c.est === "lesionado" || c.est === "sancionado")).sort((x, y) => y.p - x.p);
-    let pm6, pm9; try { const bj = bajasPorJornada(jug, evBajas, calBajas); pm6 = probModelo(modelo, jug, foto, bj) || undefined;
+    let pm6, pm9, pm11; try { const bj = bajasPorJornada(jug, evBajas, calBajas); pm6 = probModelo(modelo, jug, foto, bj) || undefined; pm11 = probModelo(modelo, jug, foto, bj, null, { relevo: 1 }) || undefined;
       if (fmPart && fmPart.r) { const b9 = new Map(bj); for (const [rn, mp] of Object.entries(fmPart.r)) for (const p of jug) if (mp[p.id] === "nc") { const k = String(p.id); if (!b9.has(k)) b9.set(k, new Set()); b9.get(k).add(Number(rn)); } pm9 = probModelo(modelo, jug, foto, b9) || undefined; } } catch (e) {}
-    out.onces[k] = { team: jug[0].t, forma: o.forma, jornadas: o.jornadas, xi: o.xi, prob, pm: probModelo(modelo, jug, foto) || undefined, pm6, pm9 };
+    out.onces[k] = { team: jug[0].t, forma: o.forma, jornadas: o.jornadas, xi: o.xi, prob, pm: probModelo(modelo, jug, foto) || undefined, pm6, pm9, pm11 };
   }
   // Comparación con el once probable que ya usamos (FutbolFantasy), partido a partido de la próxima jornada
   try {
@@ -2976,7 +2976,7 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
           const ant = duelo.previos[dk], hist = ((ant && ant.hist) || []).slice(-9);
           const pfm = (await prevFmDe(m, k)) || (ant && ant.pfm) || undefined;
           if (!hist.length || hist[hist.length - 1].f !== cmp.firma) hist.push({ at: now, f: cmp.firma });
-          duelo.previos[dk] = { j: Number(jor.matchday), k, team: mio.team, at: now, propio: mio.xi.map((x) => x.id), ff: cmp.firma ? cmp.firma.split(",") : [], pf: cmp.pf || {}, pe: Object.fromEntries((mio.prob || []).map((x) => [x.id, x.p])), pe2: mio.pm || {}, pe6: mio.pm6 || undefined, pe9: mio.pm9 || undefined, pfm, pe4: conConvocatoria(Object.fromEntries((mio.prob || []).map((x) => [x.id, x.p])), convClub, jor.matchday) || undefined, sit: Object.fromEntries((mio.prob || []).filter((x) => x.sit).map((x) => [x.id, x.sit])), hist };
+          duelo.previos[dk] = { j: Number(jor.matchday), k, team: mio.team, at: now, propio: mio.xi.map((x) => x.id), ff: cmp.firma ? cmp.firma.split(",") : [], pf: cmp.pf || {}, pe: Object.fromEntries((mio.prob || []).map((x) => [x.id, x.p])), pe2: mio.pm || {}, pe6: mio.pm6 || undefined, pe9: mio.pm9 || undefined, pe11: mio.pm11 || undefined, pfm, pe4: conConvocatoria(Object.fromEntries((mio.prob || []).map((x) => [x.id, x.p])), convClub, jor.matchday) || undefined, sit: Object.fromEntries((mio.prob || []).filter((x) => x.sit).map((x) => [x.id, x.sit])), hist };
         }
       }
     }
@@ -3038,7 +3038,7 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
       const delConf = realesConf.get(pv.j + ":" + pv.k) || null;
       const reales = delConf || new Set((porEquipo.get(pv.k) || []).filter((p) => p.m.some((x) => x[0] === pv.j && (x[4] === "c" || x[4] === "s"))).map((p) => p.id));
       const r = puntuarDuelo(pv, reales);
-      if (r) { duelo.resultados.push({ j: pv.j, team: pv.team, at: pv.at, src: delConf ? (confKV[pv.j + ":" + pv.k] || {}).src || "once-confirmado" : "futmondo", forma: (confKV[pv.j + ":" + pv.k] || {}).forma || "", real: [...reales], pe: pv.pe, pe2: pv.pe2, pe6: pv.pe6, pe9: pv.pe9, pfm: pv.pfm, pe4: pv.pe4, pf: pv.pf, sit: pv.sit, propioIds: pv.propio, ffIds: pv.ff, ...r }); duelo.hechos[dk] = 1; delete duelo.previos[dk]; }
+      if (r) { duelo.resultados.push({ j: pv.j, team: pv.team, at: pv.at, src: delConf ? (confKV[pv.j + ":" + pv.k] || {}).src || "once-confirmado" : "futmondo", forma: (confKV[pv.j + ":" + pv.k] || {}).forma || "", real: [...reales], pe: pv.pe, pe2: pv.pe2, pe6: pv.pe6, pe9: pv.pe9, pe11: pv.pe11, pfm: pv.pfm, pe4: pv.pe4, pf: pv.pf, sit: pv.sit, propioIds: pv.propio, ffIds: pv.ff, ...r }); duelo.hechos[dk] = 1; delete duelo.previos[dk]; }
       else if (pv.j < Number(jor.matchday) - 2) delete duelo.previos[dk]; // jornada vieja sin datos: se descarta
     }
     duelo.resultados = duelo.resultados.slice(-1000); // una temporada entera (20 equipos × 38 jornadas)
@@ -3049,7 +3049,7 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
         propio: conFf.reduce((t, x) => t + x.propio, 0), ff: conFf.reduce((t, x) => t + x.ff, 0), de: conFf.length * 11,
         jugadores: (() => { const a = duelo.resultados.filter((x) => x.jug), n = a.reduce((t, x) => t + x.jug.n, 0); return n ? { n, onces: a.length, brierE: +(a.reduce((t, x) => t + x.jug.be * x.jug.n, 0) / n).toFixed(4), brierF: +(a.reduce((t, x) => t + x.jug.bf * x.jug.n, 0) / n).toFixed(4), sumaE: +a.reduce((t, x) => t + x.jug.e, 0).toFixed(1), sumaF: +a.reduce((t, x) => t + x.jug.f, 0).toFixed(1), titularesReales: a.reduce((t, x) => t + x.jug.real, 0) } : null; })(),
         modelo2: (() => { const a = duelo.resultados.filter((x) => x.jug && x.jug.n2), n = a.reduce((t, x) => t + x.jug.n2, 0); return n ? { n, onces: a.length, brierE2: +(a.reduce((t, x) => t + x.jug.b2 * x.jug.n2, 0) / n).toFixed(4), brierE: +(a.reduce((t, x) => t + x.jug.be2 * x.jug.n2, 0) / n).toFixed(4), brierF: +(a.reduce((t, x) => t + x.jug.bf2 * x.jug.n2, 0) / n).toFixed(4) } : null; })(),
-        ultimos: duelo.resultados.slice(-20).reverse().map((x) => { const { pe, pe2, pe6, pe9, pfm, pe4, pf, real, sit, propioIds, ffIds, ...r } = x; return r; }) };
+        ultimos: duelo.resultados.slice(-20).reverse().map((x) => { const { pe, pe2, pe6, pe9, pe11, pfm, pe4, pf, real, sit, propioIds, ffIds, ...r } = x; return r; }) };
     }
     log.eventos = log.eventos.slice(-300);
     await env.PORRA.put(AN_LOG, JSON.stringify(log));
