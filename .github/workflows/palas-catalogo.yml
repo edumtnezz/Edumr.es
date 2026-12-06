@@ -1,0 +1,56 @@
+name: Catálogo de palas (releer)
+
+# Relee Padelful y las tiendas y monta padel/datos.js nuevo. NO publica: deja el resultado como artefacto
+# para revisarlo antes de subirlo (no inventar, no perder palas). Se lanza a mano.
+on:
+  workflow_dispatch:
+
+jobs:
+  releer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "20" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Lista de palas (catálogo + sitemap de Padelful)
+        run: mkdir -p crudo && python3 scripts/palas/slugs.py crudo/slugs.txt
+      - name: Fichas de Padelful (1 por segundo)
+        run: |
+          mkdir -p crudo/r2
+          python3 scripts/palas/padelful.py crudo/slugs.txt crudo/r2/pf.jsonl > crudo/pf.log 2>&1 || true
+          grep -c . crudo/r2/pf.jsonl; grep -c ERR crudo/pf.log || true
+      - name: Ofertas de Padelful
+        run: python3 scripts/palas/ofertas.py crudo/slugs.txt crudo/ofertas.jsonl 6 > crudo/of.log 2>&1 || true
+      - name: Tiendas (products.json)
+        run: |
+          mkdir -p crudo/pm crudo/pps
+          UA="edumr.es/palas (comparador personal; https://edumr.es)"
+          for t in "pm https://padelmarket.com/collections/palas/products.json" "pps https://padelproshop.com/collections/palas-padel/products.json"; do
+            set -- $t
+            for n in $(seq 1 12); do
+              curl -sf -A "$UA" "$2?limit=250&page=$n" -o crudo/$1/p$n.json || break
+              grep -q '"products":\[\]' crudo/$1/p$n.json && { rm crudo/$1/p$n.json; break; }
+              sleep 1
+            done
+            ls crudo/$1 | wc -l
+          done
+      - name: Montar catálogo
+        run: |
+          cp padel/datos.js crudo/datos-antes.js
+          python3 scripts/palas/construir.py --pf "crudo/r2/*.jsonl" --pm "crudo/pm/*.json" --pps "crudo/pps/*.json"
+          node scripts/palas/ofertas-filtra.mjs crudo/ofertas.jsonl crudo/of.json
+          python3 scripts/palas/construir.py --pf "crudo/r2/*.jsonl" --pm "crudo/pm/*.json" --pps "crudo/pps/*.json" --of crudo/of.json
+          node --test tests/palas.test.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogo
+          path: |
+            padel/datos.js
+            functions/_lib/palas-tiendas.mjs
+            crudo/
+          retention-days: 30
