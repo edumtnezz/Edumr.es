@@ -55,9 +55,8 @@ body {
   font: 400 16px/1.5 var(--f);
   font-stretch: 100%;
   -webkit-font-smoothing: antialiased;
-  padding-bottom: 92px; /* hueco para la barra inferior del móvil */
+  padding-bottom: 92px; /* hueco para la barra inferior (móvil y ordenador) */
 }
-@media (min-width: 860px) { body { padding-bottom: 0; } }
 ::selection { background: var(--pad); color: var(--pad-i); }
 a { color: inherit; }
 img { display: block; max-width: 100%; }
@@ -119,10 +118,6 @@ button { font: inherit; color: inherit; }
 .tema .luna { display: none; }
 [data-theme="dark"] .tema .sol { display: none; }
 [data-theme="dark"] .tema .luna { display: block; }
-@media (min-width: 860px) {
-  .links { display: flex; }
-  .tema { margin-left: 0; }
-}
 
 /* ---------- Barra inferior (móvil): las cinco secciones ---------- */
 .dock {
@@ -149,7 +144,6 @@ button { font: inherit; color: inherit; }
 .dock a[aria-current="page"] { background: #ffffff; color: #0e1218; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 [data-theme="dark"] .dock a[aria-current="page"] { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
 @media (max-width: 380px) { .dock a { font-size: 13.5px; } }
-@media (min-width: 860px) { .dock { display: none; } }
 
 /* ---------- Portada ---------- */
 .hero {

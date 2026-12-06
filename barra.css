@@ -81,7 +81,8 @@ html:not([data-theme="light"]) .gb:not(.gb-claro) {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .gb-links a:hover::after, .gb-links a[aria-current="page"]::after { transform: scaleX(1); }
-@media (max-width: 859px) { .gb-links a::after { display: none; } .gb-links a[aria-current="page"] { color: var(--gb-acc); } }
+.gb-links a::after { display: none; }
+.gb-links a[aria-current="page"] { color: var(--gb-acc); }
 
 .gb-tools { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .gb-tema, .gb-menu {
@@ -99,16 +100,9 @@ html:not([data-theme="light"]) .gb:not(.gb-claro) .gb-tema .luna { display: bloc
 
 .gb a:focus-visible, .gb button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; border-radius: 6px; }
 
-@media (min-width: 860px) {
-  .gb-in { flex-wrap: nowrap; gap: 24px; }
-  .gb-links {
-    order: 0; display: flex; flex-direction: row; flex: 0 1 auto; margin: 0 0 0 auto; padding: 0; gap: 38px;
-  }
-  .gb-links a { font-size: 18px; padding: 8px 0; border: 0; }
-  .gb-links a::after { bottom: 2px; }
-  /* Separador entre los enlaces de la web y lo tuyo (usuario, tema) */
-  .gb-tools { margin-left: 0; padding-left: 22px; border-left: 1px solid var(--gb-line); }
-  .gb-menu { display: none; }
+/* En el ordenador igual que en el móvil (pedido de Edu, 07/12): enlaces de la web en ☰ y barra de la sección abajo.
+   La lista del ☰ no se estira a todo lo ancho en pantallas grandes. */
+@media (min-width: 600px) { .gb.abierto .gb-links { max-width: 380px; margin-left: auto; } }
 }
 
 
@@ -136,7 +130,7 @@ html:not([data-theme="light"]) .gb:not(.gb-claro) .gb-tema .luna { display: bloc
   background: transparent; color: var(--gb-ink); font: 600 15px/1.3 "Archivo", system-ui, sans-serif; cursor: pointer; text-decoration: none;
 }
 .gb .user-menu button:hover, .gb .user-menu a:hover { background: color-mix(in srgb, var(--gb-ink) 8%, transparent); }
-@media (max-width: 859px) { .gb .user-name { display: none; } }
+.gb .user-name { display: none; }
 
 /* ==========================================================================
    Barra de la sección, de cristal gris (estilo iPhone).
@@ -201,7 +195,7 @@ html:not([data-theme="light"]) .gd:not(.gd-claro) {
 .gd .cnt { margin-left: 2px; }
 .gd a:focus-visible, .gd button:focus-visible { outline: 3px solid var(--gd-acc); outline-offset: 2px; }
 
-@media (max-width: 859px) {
+@media all {
   .gd {
     position: fixed; top: auto; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom));
     transform: translateX(-50%); margin: 0;
