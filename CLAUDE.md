@@ -268,6 +268,12 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - Prueba hacia atrás (`?bt=`), solo partidos con un titular de baja: bt=8 peor (7,76 → 7,59), bt=10 y bt=12 algo mejor (8,29 → 8,33; 8,23 → 8,31; error 0,148 → 0,143). Antes de la J12 el registro de bajas está incompleto. El modo «al siguiente de la cola» salió peor: descartado.
 - Regla: pasa a la web solo si E11W gana a E7 en el marcador con 3 jornadas medidas.
 
+## Clasificación, Instrucciones y La Puja (07/12/2026, pedido de Edu)
+- **Clasificación nueva** en La Quiniela y La Porra (`fantasy/clasif.css`, clases `.cl-*`; la Porra la tiene en la pestaña «Clasificación», antes «Participantes»): recuadro «Va ganando» (o «Empatados en cabeza»), un punto por partido (verde acierto, rojo fallo, vacío sin jugar, raya sin pronóstico; en la Porra ★ exacto), barra hasta el líder y empates con el mismo puesto. La Porra tiene además vista «General (todas)» hecha con `state.history` + los partidos terminados de la jornada. Todo sale de datos reales de la API; sin datos, nada inventado.
+- **Fuera las pestañas «Instrucciones»** de Quiniela, Porra y Puja (y su panel). No volver a ponerlas.
+- **La Puja oculta**: quitada de la barra de cristal y de «Juegos» en las 5 páginas con barra (`fantasy/index.html`, `quiniela`, `porra`, `lapuja`, `cuenta`) y del texto de la cuenta. La página `/fantasy/lapuja/` sigue existiendo (se entra por su dirección). Para volver a enseñarla, añadir otra vez su enlace a la barra (y a `tests/barra.test.mjs`).
+- La barra de cristal (`.gd`) lleva `z-index: 100` para quedar siempre por encima de la barra de pestañas de cada juego (`.cx-header`, 60).
+
 # PARTE B — PÁDEL (`/padel/`)
 
 ## Pádel (edumr.es/padel, 30/11/2026) — sección independiente

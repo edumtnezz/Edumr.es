@@ -669,7 +669,8 @@ function renderRanking() {
     const next = list.find((s) => s.hits < topHits);
     let det = `${topHits} de ${played} aciertos`;
     if (leaders.length === 1 && next) { const gap = topHits - next.hits; det += ` · ${gap} más que el siguiente`; }
-    det += played < matches.length ? ` · faltan ${matches.length - played} partidos` : " · jornada terminada";
+    const falta = matches.length - played;
+    det += falta > 0 ? (falta === 1 ? " · falta 1 partido" : ` · faltan ${falta} partidos`) : " · jornada terminada";
     clLead(true, leaders.length > 1 ? "Empatados en cabeza" : "Va ganando", clNames(leaders.map((s) => s.name)), det);
   } else {
     clLead(false);

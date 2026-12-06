@@ -428,6 +428,10 @@ function renderParts() {
       let d = money(top.prize) + " €";
       if (lideres.length === 1 && sig) d += " · " + money(top.prize - sig.prize) + " € más que el siguiente";
       lead.appendChild(el("span", "d", d));
+    } else if (hayResultados) {
+      lead.hidden = false;
+      lead.appendChild(el("small", null, "Sin premios por ahora"));
+      lead.appendChild(el("b", null, "Nadie ha acertado todavía"));
     } else lead.hidden = true;
   }
 

@@ -166,6 +166,12 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 
 - Hora en que Futmondo actualiza los valores: el Worker (`cron/src/avisos.js`) lo apunta en KV `mkchg:v2` cuando cambia el valor de algún jugador (con los movimientos de 500.000 o más) (hora real detectada, nunca inventada). Se lee en `/api/laquiniela/mercado-horas`. No dar una hora como fija hasta tener varios días de datos.
 
+## Clasificación, Instrucciones y La Puja (07/12/2026, pedido de Edu)
+- **Clasificación nueva** en La Quiniela y La Porra (`fantasy/clasif.css`, clases `.cl-*`; la Porra la tiene en la pestaña «Clasificación», antes «Participantes»): recuadro «Va ganando» (o «Empatados en cabeza»), un punto por partido (verde acierto, rojo fallo, vacío sin jugar, raya sin pronóstico; en la Porra ★ exacto), barra hasta el líder y empates con el mismo puesto. La Porra tiene además vista «General (todas)» hecha con `state.history` + los partidos terminados de la jornada. Todo sale de datos reales de la API; sin datos, nada inventado.
+- **Fuera las pestañas «Instrucciones»** de Quiniela, Porra y Puja (y su panel). No volver a ponerlas.
+- **La Puja oculta**: quitada de la barra de cristal y de «Juegos» en las 5 páginas con barra (`fantasy/index.html`, `quiniela`, `porra`, `lapuja`, `cuenta`) y del texto de la cuenta. La página `/fantasy/lapuja/` sigue existiendo (se entra por su dirección). Para volver a enseñarla, añadir otra vez su enlace a la barra (y a `tests/barra.test.mjs`).
+- La barra de cristal (`.gd`) lleva `z-index: 100` para quedar siempre por encima de la barra de pestañas de cada juego (`.cx-header`, 60).
+
 # PARTE B — PÁDEL (`/padel/`)
 
 ## Pádel (sección aparte, 30/11/2026)
