@@ -5,7 +5,7 @@ import path from "node:path";
 
 const root = path.resolve(new URL("..", import.meta.url).pathname);
 const leer = (f) => fs.readFileSync(path.join(root, f), "utf8");
-const paginas = ["index.html", "404.html", "proyectos/index.html", "jasstrack/index.html"];
+const paginas = ["index.html", "404.html", "proyectos/index.html", "jasstrack/index.html", "trackeredu/index.html", "edudownloader/index.html"];
 
 test("las páginas de la web principal no llevan estilos ni scripts en línea (la CSP no los deja)", () => {
   for (const p of paginas) {
@@ -51,6 +51,8 @@ test("la web principal ya no menciona /futmondo y /fantasy es la ruta", () => {
   assert.match(r, /^\/futmondo\/\* \/fantasy\/:splat 301$/m);
   assert.match(r, /^\/proyectos \/proyectos\/ 301$/m);
   assert.match(r, /^\/jasstrack \/jasstrack\/ 301$/m);
+  assert.match(r, /^\/trackeredu \/trackeredu\/ 301$/m);
+  assert.match(r, /^\/edudownloader \/edudownloader\/ 301$/m);
 });
 
 test("la tipografía propia se puede cargar (CSP) y el despliegue copia lo nuevo", () => {
@@ -60,7 +62,7 @@ test("la tipografía propia se puede cargar (CSP) y el despliegue copia lo nuevo
   assert.ok(fs.existsSync(path.join(root, "fonts/archivo-wdth.woff2")));
   const b = leer("build.sh");
   for (const f of ["site.css", "site.js", "theme-init.js"]) assert.ok(b.includes(f), "build.sh no copia " + f);
-  for (const d of ["fonts", "proyectos", "jasstrack", "padel", "fantasy", "img"]) assert.ok(b.includes("[ -d " + d + " ]"), "build.sh no copia " + d + "/");
+  for (const d of ["fonts", "proyectos", "jasstrack", "trackeredu", "edudownloader", "padel", "fantasy", "img"]) assert.ok(b.includes("[ -d " + d + " ]"), "build.sh no copia " + d + "/");
 });
 
 test("los textos de cada proyecto salen de la web anterior (no se inventa nada)", () => {

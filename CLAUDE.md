@@ -9,6 +9,8 @@ Edu no sabe programar, escribe en español desde el móvil. Léete también AGEN
 | Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (Guía: `/fantasy/guiafantasy/`) | `fantasy/`, `functions/fantasy/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
 | Pádel (comparador de palas) | `/padel/` | `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`, `.github/workflows/palas-catalogo.yml` | PARTE B |
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
+| TrackerEdu | `/trackeredu/` | `trackeredu/` | PARTE C |
+| EduDownloader | `/edudownloader/` | `edudownloader/` | PARTE C |
 
 Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wrangler.toml`, `build.sh`, `.github/workflows/deploy.yml`, `scripts/` (menos `scripts/palas/`).
 
@@ -284,7 +286,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - Archivos: `index.html` (Inicio), `proyectos/index.html`, `site.css`, `site.js`, `theme-init.js`, `fonts/archivo-wdth.woff2` (Archivo, ancho variable, alojada aquí: por eso `font-src 'self'` en `_headers`) y `404.html`. Los tres comparten `site.css` y `site.js`; JassTrack también.
 - **Rediseño (06/12/2026, pedido de Edu)**: una sola familia (Archivo; titulares estrechos y pesados), cada proyecto con su color a pantalla completa (`--fan`, `--pad`, `--jas`, `--trk`, `--dwn`), barra inferior de 5 secciones en el móvil y menú arriba en escritorio, tema claro/oscuro (clave `theme` en localStorage, por defecto claro). Navegación: Inicio `/`, Proyectos `/proyectos/`, Pádel `/padel/`, JassTrack `/jasstrack/`, Fantasy `/fantasy/` (`/futmondo/*` redirige a `/fantasy/*`; no volver a poner `/futmondo`).
 - **Regla de contenido**: nada inventado. Todos los textos de proyectos (frase, descripción, etiquetas, pantallas de las demos) son los de la web anterior; Pádel usa su descripción y los rótulos de su propia página. `tests/web-principal.test.mjs` comprueba que están, que los enlaces existen y que no hay `style`/`script` en línea (la CSP no los deja).
-- Un proyecto nuevo = una franja más en `index.html` (clase `b-xxx`, color `--xxx` en `site.css`) y su bloque en `proyectos/index.html`. Las demos usan `.demo` + `.marco` + `.paso` (el cambio de imagen está en `site.js`).
+- Un proyecto nuevo = una franja más en `index.html` (clase `b-xxx`, color `--xxx` en `site.css`), su bloque en `proyectos/index.html` (con botón «Entrar en …») y SU PROPIA PÁGINA (`<proyecto>/index.html`, como `jasstrack/`; más `_redirects`, `build.sh`, `deploy.ps1`, `scripts/smoke.mjs` y `tests/web-principal.test.mjs`). Edu (06/12/2026): entrar en un proyecto es como entrar en otra web, nunca un salto a `/proyectos/#ancla` con los demás debajo. `trackeredu/` y `edudownloader/` llevan los mismos textos y demos que su bloque de Proyectos; ninguna página de proyecto marca sección activa en el menú. Las demos usan `.demo` + `.marco` + `.paso` (el cambio de imagen está en `site.js`).
 - Pádel y Fantasy conservan su aspecto propio: la barra de cinco secciones solo está en la web principal y JassTrack.
 - Título de la página: «EduMR | Automatización y Desarrollo».
 
