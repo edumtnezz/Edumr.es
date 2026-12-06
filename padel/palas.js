@@ -131,6 +131,55 @@
     ["Decathlon", "https://www.decathlon.es/es/search?Ntt="]
   ];
 
+  /* ---------- Precio de hoy en las tiendas ----------
+     datos.js lleva el precio del día en que se montó el catálogo. Cada mañana el servidor lee Padel Market y
+     PadelPROShop (/api/palas/hoy): se pone ese precio, se añade la tienda si ahora la vende y se quita si se ha agotado.
+     Si falla, se usa la última copia buena guardada en el móvil y, si no hay, la del catálogo. */
+  var MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  var HOY_D = null, HOY_L = [];
+  function aplicaHoy(h) {
+    if (!h || !h.t || !h.d || h.d < (D.act || "")) return false;
+    var x = h.d.split("-"), fecha = +x[2] + " " + MESES[+x[1] - 1], leidas = h.leidas || [];
+    L.forEach(function (p) {
+      var hoy = h.t[p.i];
+      if (!hoy && !(p.ti && p.ti.length)) return;
+      var ti = (p.ti || []).filter(function (o) { return !(leidas.indexOf(o.t) >= 0 && !(hoy && hoy[o.t])); }); // ya no la tienen
+      Object.keys(hoy || {}).forEach(function (t) {
+        var v = hoy[t], o = ti.filter(function (y) { return y.t === t; })[0];
+        if (v[0] == null) { ti = ti.filter(function (y) { return y.t !== t; }); return; } // agotada
+        if (o) { o.p = v[0]; o.u = v[1] || o.u; } else ti.push({ t: t, p: v[0], u: v[1] });
+      });
+      ti.sort(function (a, b) { return (a.p == null ? 1e9 : a.p) - (b.p == null ? 1e9 : b.p); });
+      p.ti = ti;
+      var conp = ti.filter(function (o) { return o.p != null; });
+      if (conp.length) { p.h = conp[0].p; p.ht = conp[0].t; p.hn = conp.length; p.hf = fecha; }
+      else { p.h = null; p.ht = null; p.hn = 0; p.hf = null; }
+    });
+    HOY_D = h.d; HOY_L = leidas.map(function (t) { return t.toLowerCase(); });
+    return true;
+  }
+  aplicaHoy(store.get("palas:hoy", null));
+  function refrescaPrecios() {
+    document.querySelectorAll("#rejilla .pc a[data-ficha], .ranking a[data-ficha]").forEach(function (a) {
+      var p = BY[a.dataset.ficha], s = a.querySelector(".pc-p");
+      if (p && s) s.innerHTML = precioCorto(p);
+    });
+    var st = history.state || {};
+    if (st.p && !$("#v-ficha").hidden && BY[st.p]) {
+      var b = $(".precio-b"), s2 = $(".segunda"), tmp = document.createElement("div");
+      tmp.innerHTML = bloquePrecio(BY[st.p]);
+      if (b && tmp.children[0]) b.replaceWith(tmp.children[0]);
+      if (s2 && tmp.children[0]) s2.replaceWith(tmp.children[0]);
+    }
+    if (st.v === "comparar" && !$("#v-comparar").hidden) pintaComparar();
+  }
+  function cargaHoy() {
+    fetch("/api/palas/hoy").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
+      if (!h || !h.ok || h.d === HOY_D) return;
+      if (aplicaHoy(h)) { store.set("palas:hoy", { d: h.d, t: h.t, leidas: h.leidas }); refrescaPrecios(); }
+    }).catch(function () {});
+  }
+
   /* ---------- Estado ---------- */
   // Lo elegido para comparar dura 30 minutos (Edu no quiere encontrarse la comparación de ayer)
   var cmp = (function () {
@@ -143,6 +192,7 @@
   var Q = "", ORD = "destacadas", MOSTRAR = 24, scrollCat = 0;
   function guardaCmp() {
     store.set("palas:cmp2", { ids: cmp, t: Date.now() });
+    if (history.state && history.state.v === "comparar") history.replaceState(history.state, "", url(history.state)); // el enlace se puede compartir
     var c = $("#cmpCnt"); c.textContent = cmp.length; c.hidden = !cmp.length;
     pintaBarra();
   }
@@ -168,7 +218,7 @@
     if (st.p) return "/padel/?p=" + encodeURIComponent(st.p);
     if (st.l) return "/padel/?l=" + encodeURIComponent(st.l);
     if (st.v === "analizar") return "/padel/?v=analizar";
-    if (st.v === "comparar") return "/padel/?v=comparar";
+    if (st.v === "comparar") return "/padel/?v=comparar" + (cmp.length ? "&c=" + cmp.map(encodeURIComponent).join(",") : "");
     return "/padel/";
   }
   function leeUrl() {
@@ -282,6 +332,7 @@
   }
   function pintaRejilla() {
     var r = filtra();
+    $("#listas").classList.toggle("oculta", !!norm(Q)); // buscando: los resultados justo debajo del buscador
     $("#resN").textContent = r.length + (r.length === 1 ? " pala" : " palas");
     $("#rejilla").innerHTML = r.length ? r.slice(0, MOSTRAR).map(tarjeta).join("") : '<p class="vacio">Ninguna pala con esos filtros.</p>';
     $("#mas").hidden = r.length <= MOSTRAR;
@@ -508,7 +559,7 @@
     var ult = pts[pts.length - 1], kmin = v.indexOf(mn);
     return '<div class="hist"><div class="hist-c"><small>Precio nuevo · ' + h.length + ' días</small><span>' + (mx === mn ? "Sin cambios" : "Mínimo " + eur(mn) + " el " + fechaC(h[kmin][0])) + "</span></div>" +
       '<svg viewBox="0 0 ' + W + " " + H + '" preserveAspectRatio="none" aria-label="Precio de ' + eur(v[0]) + " a " + eur(v[v.length - 1]) + '"><polyline points="' + pts.map(function (c) { return c[0].toFixed(1) + "," + c[1].toFixed(1); }).join(" ") + '"/><circle cx="' + ult[0].toFixed(1) + '" cy="' + ult[1].toFixed(1) + '" r="3.5"/></svg>' +
-      '<div class="hist-e"><span>' + fechaC(h[0][0]) + " · " + eur(v[0]) + "</span><span>Hoy · " + eur(v[v.length - 1]) + "</span></div></div>";
+      '<div class="hist-e"><span>' + fechaC(h[0][0]) + " · " + eur(v[0]) + "</span><span>" + (h[h.length - 1][0] === new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }) ? "Hoy" : fechaC(h[h.length - 1][0])) + " · " + eur(v[v.length - 1]) + "</span></div></div>";
   }
 
   /* ---------- ¿Lo compro? (mismas reglas que /api/palas/veredicto) ---------- */
@@ -653,13 +704,14 @@
       if (d.ok && d.ofertas && d.ofertas.length) {
         p.ti = p.ti || [];
         d.ofertas.forEach(function (o) {
+          if (HOY_L.indexOf(o.t.toLowerCase()) >= 0) return; // esa tienda ya está leída hoy directamente: manda su precio
           var t = p.ti.filter(function (x) { return x.t.toLowerCase() === o.t.toLowerCase(); })[0];
           if (!t) p.ti.push({ t: o.t, p: o.p, u: o.u });
           else if (t.p == null || o.p < t.p) { t.p = o.p; t.u = o.u; }
         });
         p.ti.sort(function (a, b) { return (a.p == null ? 1e9 : a.p) - (b.p == null ? 1e9 : b.p); });
         var conp = p.ti.filter(function (x) { return x.p != null; });
-        if (conp.length) { p.h = conp[0].p; p.ht = conp[0].t; p.hn = conp.length; if (d.fecha) p.hf = d.fecha; }
+        if (conp.length) { var cambia = p.ht !== conp[0].t || p.h !== conp[0].p; p.h = conp[0].p; p.ht = conp[0].t; p.hn = conp.length; if (cambia && d.fecha) p.hf = d.fecha.replace(/^(\d+)\/(\d+)$/, function (_, a, b) { return a + " " + MESES[+b - 1]; }); }
       }
       if (d.pvp != null && p.p == null) p.p = d.pvp;
       if (!$("#v-ficha").hidden && history.state && history.state.p === p.i) {
@@ -898,4 +950,5 @@
   history.replaceState(st, "", url(st));
   guardaCmp();
   pinta(st);
+  cargaHoy();
 })();

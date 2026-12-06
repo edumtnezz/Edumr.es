@@ -3,8 +3,9 @@
 //   GET  /api/palas/precio?id=<id de Padelful>               → precio del día (copia de 12 h; si falla, la última buena) + lo que piden los anuncios analizados
 //   POST /api/palas/anuncio  {id, precio}                     → guarda el precio de un anuncio analizado (sin datos personales)
 //   GET  /api/palas/historial?run=1                           → (cron, una vez al día) apunta el precio de hoy de cada pala en las tiendas
+//   GET  /api/palas/hoy                                       → precio de hoy de cada pala en Padel Market y PadelPROShop (lo usa el catálogo)
 //   GET  /api/palas/veredicto?id=<id>|q=<título>&precio=<€>  → ¿Lo compro? (sí / espera / no) para el bot de Vinted
-import { leerAnuncio, parsePrecioPadelful, ofertasDeHtml, ofertasValidas, ID_VALIDO, K_TOKEN, cuboDe, preciosTienda, sumaPunto, veredicto, emparejaTitulo } from "../../_lib/palas.mjs";
+import { leerAnuncio, parsePrecioPadelful, ofertasDeHtml, ofertasValidas, ID_VALIDO, K_TOKEN, cuboDe, preciosTienda, estadoTiendas, sumaPunto, veredicto, emparejaTitulo } from "../../_lib/palas.mjs";
 import { TIENDAS } from "../../_lib/palas-tiendas.mjs";
 
 const UA = "edumr.es/palas (comparador personal; https://edumr.es)";
@@ -131,24 +132,32 @@ async function historial(url, env) {
   const dia = diaMadrid();
   if (url.searchParams.get("run") !== "1") return json({ dia: await env.PORRA.get("palas:hist:dia"), hoy: !!(await env.PORRA.get("palas:hoy:v1")) });
   if (horaMadrid() < 6) return json({ ok: true, pronto: true });
-  if ((await env.PORRA.get("palas:hist:dia")) === dia) return json({ ok: true, hecho: dia });
+  if ((await env.PORRA.get("palas:hist:dia")) === dia) {
+    const h = await env.PORRA.get("palas:hoy:v1", "json");
+    if (h && h.t) return json({ ok: true, hecho: dia }); // las copias antiguas no tenían el estado por tienda: se rehace una vez
+  }
   if (await env.PORRA.get("palas:hist:lock")) return json({ ok: true, ocupado: true });
   await env.PORRA.put("palas:hist:lock", "1", { expirationTtl: 300 });
   const precios = {};
-  const tiendas = [["pm", "Padel Market", "https://padelmarket.com/collections/palas/products.json"], ["pps", "PadelPROShop", "https://padelproshop.com/collections/palas-padel/products.json"]];
-  for (const [pre, nom, base] of tiendas) {
+  const estado = {}, leidas = [];
+  const tiendas = [["pm", "Padel Market", "padelmarket.com", "https://padelmarket.com/collections/palas/products.json"], ["pps", "PadelPROShop", "padelproshop.com", "https://padelproshop.com/collections/palas-padel/products.json"]];
+  for (const [pre, nom, dom, base] of tiendas) {
+    let fin = false;
     for (let pg = 1; pg <= 8; pg++) {
       const r = await fetch(base + "?limit=250&page=" + pg, { headers: { "user-agent": UA } }).catch(() => null);
       if (!r || !r.ok) break;
       const d = await r.json().catch(() => null);
-      const prods = (d && d.products) || [];
-      if (!prods.length) break;
+      const prods = d && d.products;
+      if (!prods) break;
+      if (!prods.length) { fin = true; break; }
       preciosTienda(prods, pre, TIENDAS, nom, precios);
+      estadoTiendas(prods, pre, TIENDAS, nom, dom, estado);
     }
+    if (fin) leidas.push(nom); // solo si se leyó entera: así «no está» quiere decir de verdad que ya no la vende
   }
   const ids = Object.keys(precios);
   if (ids.length < 50) { await env.PORRA.delete("palas:hist:lock"); return json({ ok: false, pocas: ids.length }); } // si una tienda falla, se queda lo de ayer
-  await env.PORRA.put("palas:hoy:v1", JSON.stringify({ d: dia, p: precios }));
+  await env.PORRA.put("palas:hoy:v1", JSON.stringify({ d: dia, p: precios, t: estado, ok: leidas }));
   const cubos = {};
   for (const id of ids) (cubos[cuboDe(id)] = cubos[cuboDe(id)] || []).push(id);
   for (const [n, lista] of Object.entries(cubos)) {
@@ -160,6 +169,13 @@ async function historial(url, env) {
   await env.PORRA.put("palas:hist:dia", dia);
   await env.PORRA.delete("palas:hist:lock");
   return json({ ok: true, dia, palas: ids.length });
+}
+
+// Precio de hoy en las tiendas para el catálogo (copia de 10 min en el navegador y en Cloudflare)
+async function hoyApi(env) {
+  const h = await env.PORRA.get("palas:hoy:v1", "json");
+  if (!h || !h.t) return json({ ok: false });
+  return json({ ok: true, d: h.d, leidas: h.ok || [], t: h.t }, 200, { "cache-control": "public, max-age=600" });
 }
 
 // ¿Lo compro? Para el bot de Vinted: ?id=<id> o ?q=<título del anuncio>, y &precio=
@@ -219,6 +235,7 @@ export async function onRequest(ctx) {
   if (ruta === "precio" && request.method === "GET") return precio(url, env, ctx.waitUntil);
   if (ruta === "anuncio" && request.method === "POST") return anuncio(request, env);
   if (ruta === "historial" && request.method === "GET") return historial(url, env);
+  if (ruta === "hoy" && request.method === "GET") return hoyApi(env);
   if (ruta === "veredicto" && request.method === "GET") return verdictoApi(request, url, env);
   return json({ error: "no encontrado" }, 404);
 }

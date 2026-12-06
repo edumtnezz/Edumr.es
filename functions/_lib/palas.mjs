@@ -85,6 +85,20 @@ export function preciosTienda(productos, prefijo, mapa, tienda, out = {}) {
   }
   return out;
 }
+// Estado de hoy de cada pala en una tienda: { id: { tienda: [precio o null si está agotada, enlace] } }.
+// Así la web enseña el precio REAL de hoy (no el del día en que se montó el catálogo) y quita las tiendas donde se ha agotado.
+export function estadoTiendas(productos, prefijo, mapa, tienda, dominio, out = {}) {
+  for (const pr of productos || []) {
+    const id = mapa[prefijo + ":" + pr.handle];
+    if (!id) continue;
+    const v = (pr.variants || []).filter((x) => x.available).map((x) => Number(x.price)).filter((x) => x >= 10 && x <= 1500);
+    const m = v.length ? Math.min(...v) : null;
+    const t = (out[id] = out[id] || {});
+    if (t[tienda] && t[tienda][0] != null && (m == null || t[tienda][0] <= m)) continue; // dos productos de la misma pala: el más barato disponible
+    t[tienda] = [m, "https://" + dominio + "/products/" + pr.handle];
+  }
+  return out;
+}
 // Añade el punto de hoy (día = "AAAA-MM-DD") al historial de una pala; un punto por día, máx. 400
 export function sumaPunto(hist, dia, precio) {
   const h = (hist || []).filter((x) => x[0] !== dia);

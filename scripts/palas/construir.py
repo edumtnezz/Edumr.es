@@ -272,6 +272,11 @@ def main():
     js = ("/* Catálogo de palas: Padelful, Padel Market y PadelPROShop (fichas, notas, balance, precios y fotos), leídos el " + hoy +
           ".\n   Generado con scripts/palas/construir.py. No editar a mano. */\nwindow.PALAS=" + json.dumps(datos, ensure_ascii=False, separators=(",", ":")) + ";\n")
     open(os.path.join(RAIZ, "padel/datos.js"), "w").write(js)
+    # También las tiendas que salen de las ofertas ya comprobadas (ofertas.py): así /api/palas/hoy las actualiza cada día
+    for p in out:
+        for o in p.get("ti") or []:
+            m = re.match(r"https://(padelmarket|padelproshop)\.com/products/([^/?#]+)", o.get("u") or "")
+            if m: mapa.setdefault(("pm" if m.group(1) == "padelmarket" else "pps") + ":" + m.group(2), p["i"])
     open(os.path.join(RAIZ, "functions/_lib/palas-tiendas.mjs"), "w").write(
         "// Generado con scripts/palas/construir.py: producto de tienda (pm = Padel Market, pps = PadelPROShop) -> id de la pala.\n"
         "// Lo usa /api/palas/historial para guardar cada día el precio de cada pala. No editar a mano.\n"

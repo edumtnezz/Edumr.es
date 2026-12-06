@@ -115,3 +115,15 @@ test("catálogo: cada tienda con enlace directo y el precio «desde» es el de u
     if (p.h != null) assert.ok((p.ti || []).some((t) => t.p === p.h), p.i);
   }
 });
+
+import { estadoTiendas } from "../functions/_lib/palas.mjs";
+test("precio de hoy por tienda: más barato disponible, agotada = null y enlace directo", () => {
+  const mapa = { "pm:x": "a", "pm:x2": "a", "pm:z": "b" };
+  const out = estadoTiendas([
+    { handle: "x", variants: [{ price: "150.00", available: true }, { price: "120.00", available: false }] },
+    { handle: "x2", variants: [{ price: "140.00", available: true }] },
+    { handle: "z", variants: [{ price: "99", available: false }] },
+    { handle: "y", variants: [{ price: "99", available: true }] },
+  ], "pm", mapa, "Padel Market", "padelmarket.com");
+  assert.deepEqual(out, { a: { "Padel Market": [140, "https://padelmarket.com/products/x2"] }, b: { "Padel Market": [null, "https://padelmarket.com/products/z"] } });
+});

@@ -570,3 +570,9 @@ body.con-barra main{padding-bottom:100px}
 .comprar{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--lime);color:var(--ink);font-weight:700;border-radius:12px;min-height:50px;padding:0 14px;text-decoration:none;font-size:16px}
 .comprar svg{width:18px;height:18px;stroke-width:2.2}
 .comprar:active{transform:scale(.985)}
+
+/* 06/12/2026: buscador arriba; al escribir, los resultados salen justo debajo. Cabecera que cabe en 360–440 px. */
+#v-catalogo>.buscar{margin-bottom:16px}
+#listas.oculta{display:none}
+@media (max-width:440px){.top-in{gap:10px}.tab{padding:8px 10px;font-size:13.5px}}
+@media (max-width:400px){.marca-t{display:none}}
