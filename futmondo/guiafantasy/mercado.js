@@ -1764,15 +1764,9 @@
         const dot = liveNow ? el("span", "mpa-live", "En juego") : null;
         const a1 = act("a", "mpa-data", svgS('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'), "En directo", "Alineación y datos", dot);
         a1.href = "/futmondo/guiafantasy/directo/" + matchSlug(m.home, m.away) + "?t=" + encodeURIComponent("Alineación") + (jn ? "&j=" + encodeURIComponent(jn) : "");
-        const a2 = act("button", "mpa-pts", svgS('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), "Puntos Futmondo", "Once con puntos");
-        a2.type = "button";
-        a2.addEventListener("click", () => { const t = box.querySelector(".mpage-xi"); if (t) { const y = t.getBoundingClientRect().top + window.scrollY - 70; window.scrollTo({ top: y, behavior: "smooth" }); } });
-        if (liveNow) wrap.appendChild(a1); wrap.appendChild(a2); // sin «Cara a cara» (era de FotMob, bloqueado desde el 1/12/2026)
-        box.appendChild(wrap);
+        if (liveNow) { wrap.appendChild(a1); box.appendChild(wrap); } // sin «Puntos Futmondo» ni «Cara a cara» (Edu 06/12/2026)
       }
     } catch (e) {}
-    // Últimos enfrentamientos: foto fija guardada el 5/12/2026 (futmondo/h2h.js), sin FotMob
-    try { if (window.EduH2H) box.appendChild(window.EduH2H.box(m.home, m.away)); } catch (e) {}
     if (d && d.__quick) return; // pintado instantáneo: solo cabecera, el resto llega después
     const evSlot = el("div"); box.appendChild(evSlot);
     if (finished) {
