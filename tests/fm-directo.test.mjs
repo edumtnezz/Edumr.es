@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { estadoFm, liveDeFm, directoDeFm, formacion, periodoFm, finCreible, marcadorMayor } from "../functions/_lib/fm-directo.mjs";
+import { estadoFm, liveDeFm, directoDeFm, formacion, periodoFm, finCreible, marcadorMayor, liveMinuteLabel } from "../functions/_lib/fm-directo.mjs";
 
 const m = (st, hs, as, min) => ({ st, h: { name: "Villarreal", score: hs }, a: { name: "Real Sociedad", score: as }, info: { min } });
 
@@ -107,4 +107,17 @@ test("amarillas sumadas una vez por partido", () => {
   r = sumarTarjetas(r, "2", m);
   assert.deepEqual(r.p.a, { n: "Gavi", y: 2, r: 0 });
   assert.equal(r.p.b.r, 2);
+});
+
+// 06/12/2026: en la prolongación de la 1ª parte Comuniate da «47'» y salía «2ª parte · Min. 47» (con el descanso aún por llegar).
+test("minuto de Comuniate: la prolongación de la 1ª parte no es la 2ª parte", () => {
+  const min = 60000;
+  assert.equal(liveMinuteLabel(["47'"], 50 * min), "1ª parte · Min. 45+2");
+  assert.equal(liveMinuteLabel(["47'"], 66 * min), "2ª parte · Min. 47");
+  assert.equal(liveMinuteLabel(["93'"], 112 * min), "2ª parte · Min. 93");
+  assert.equal(liveMinuteLabel(["23'"], 24 * min), "1ª parte · Min. 23");
+  assert.equal(liveMinuteLabel(["47'"], null), "2ª parte · Min. 47");
+  assert.equal(liveMinuteLabel(["45+2'"], 50 * min), "1ª parte · Min. 45+2");
+  assert.equal(liveMinuteLabel(["Descanso"], 55 * min), "Descanso");
+  assert.equal(liveMinuteLabel([], 55 * min), "");
 });

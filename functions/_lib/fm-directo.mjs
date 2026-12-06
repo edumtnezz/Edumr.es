@@ -34,6 +34,24 @@ export function finCreible(info, now) {
   return !Number.isFinite(ko) || (now == null ? Date.now() : now) - ko >= FIN_MIN_MS;
 }
 
+// Etiqueta «1ª parte · Min. 23» con el texto REAL que da Comuniate (nunca se calcula con el reloj).
+// Comuniate da el minuto corrido («47'») sin decir la parte. Con minuto > 45 y desde el saque sin tiempo para el descanso
+// (menos de minuto + 10 min), sigue la 1ª parte en su prolongación: «1ª parte · Min. 45+2». El reloj solo desempata la parte.
+// elapsedMs = ms desde el saque (null si no se conoce).
+export function liveMinuteLabel(texts, elapsedMs) {
+  const t = (texts || []).filter(Boolean).join(" ").trim();
+  if (!t) return "";
+  if (/descanso|half/i.test(t)) return "Descanso";
+  const mm = t.match(/(\d{1,3})\s*(?:\+\s*(\d{1,2}))?\s*['’′]?/);
+  const half = /1\s*[ªa]|primera/i.test(t) ? 1 : /2\s*[ªa]|segunda/i.test(t) ? 2 : 0;
+  if (!mm && !half) return "";
+  const base = mm ? Number(mm[1]) : 0;
+  let h = half || (base > 45 ? 2 : 1);
+  let mtxt = mm ? mm[1] + (mm[2] ? "+" + mm[2] : "") : "";
+  if (!half && mm && !mm[2] && base > 45 && Number.isFinite(elapsedMs) && elapsedMs < (base + 10) * 60000) { h = 1; mtxt = "45+" + (base - 45); }
+  return h + "ª parte" + (mm ? " · Min. " + mtxt : "");
+}
+
 // Dos marcadores «a - b» en directo: los goles solo suben, así que el que va más atrasado es el que no se ha actualizado.
 // Gana el de más goles en total; si empatan o uno no se entiende, el primero.
 export function marcadorMayor(a, b) {

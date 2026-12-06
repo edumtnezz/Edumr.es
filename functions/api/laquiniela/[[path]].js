@@ -7,7 +7,7 @@ import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_li
 import { etiquetaDe } from "../../_lib/portada-svg.mjs";
 import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
-import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, FIN_MIN_MS, directoDeFm, marcadorMayor } from "../../_lib/fm-directo.mjs";
+import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, FIN_MIN_MS, directoDeFm, marcadorMayor, liveMinuteLabel } from "../../_lib/fm-directo.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
 import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
@@ -3885,19 +3885,7 @@ function cmLiveState(cls) {
   if (/label-danger/.test(cls)) return "suspended";
   return "previa";
 }
-// Etiqueta "1ª parte · Min. 23" a partir del texto REAL que da Comuniate (nunca se calcula con el reloj).
-function liveMinuteLabel(texts) {
-  const t = (texts || []).filter(Boolean).join(" ").trim();
-  if (!t) return "";
-  if (/descanso|half/i.test(t)) return "Descanso";
-  const mm = t.match(/(\d{1,3})\s*(?:\+\s*(\d{1,2}))?\s*['’′]?/);
-  const half = /1\s*[ªa]|primera/i.test(t) ? 1 : /2\s*[ªa]|segunda/i.test(t) ? 2 : 0;
-  if (!mm && !half) return "";
-  const base = mm ? Number(mm[1]) : 0;
-  const h = half || (base > 45 ? 2 : 1);
-  const minTxt = mm ? " · Min. " + mm[1] + (mm[2] ? "+" + mm[2] : "") : "";
-  return h + "ª parte" + minTxt;
-}
+// liveMinuteLabel (etiqueta «1ª parte · Min. 23» con el texto REAL de Comuniate) vive en _lib/fm-directo.mjs.
 // Marcador/estado en directo desde football-data (ya viene dentro de la
 // jornada, es el mismo equipo que el resto de datos, y se actualiza al
 // minuto). Se usa como fuente principal y Comuniate queda de respaldo, así
@@ -4131,7 +4119,7 @@ async function getJornadaStrip(env, matchday) {
     if (!live && cmM && (cmM.score || cmM.statusCls)) {
       const state = cmLiveState(cmM.statusCls);
       if (cmM.score && ((state === "final" && finCreible) || state === "live")) {
-        live = { state, label: cmM.statusText || "", minute: state === "live" ? (liveMinuteLabel([(cmMin.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4) || {}).text, cmM.sub]) || "EN JUEGO") : "", score: cmM.score };
+        live = { state, label: cmM.statusText || "", minute: state === "live" ? (liveMinuteLabel([(cmMin.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4) || {}).text, cmM.sub], koP0 ? Date.now() - koP0 : null) || "EN JUEGO") : "", score: cmM.score };
       }
     }
     // football-data a veces se queda con el partido "en juego" mucho después de acabar:
@@ -4141,7 +4129,7 @@ async function getJornadaStrip(env, matchday) {
       const cmState = cmM ? cmLiveState(cmM.statusCls) : "";
       if (cmState !== "final" && live.label !== "Descanso") {
         const lm = cmMin.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4);
-        const lab = lm ? liveMinuteLabel([lm.text]) : "";
+        const lab = lm ? liveMinuteLabel([lm.text], koP0 ? Date.now() - koP0 : null) : "";
         if (lab) live.minute = lab;
       }
       if (cmState === "final" && cmM.score && finCreible) live = { state: "final", label: "FINALIZADO", minute: "", score: cmM.score };
