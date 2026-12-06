@@ -28,6 +28,13 @@ export const FOTMOB_PUBLICA = true;
 // 22/11/2026: Biwenger a veces quita la sanción 24 min y la vuelve a poner (Fermín y Pau Navarro, tras ver la roja). Un ALTA que viene de
 // una baja/duda/sanción solo se publica si el estado «disponible» lleva 45 min o más sin cambiar.
 export const ESPERA_ALTA = 45 * 60000;
+// 06/12/2026: una sanción puesta hace menos de 24 h no puede haberse cumplido; si Biwenger la quita antes es un vaivén (Zubeldia: sanción 22:00, «alta» 00:24, sanción 11:00).
+export function altaFalsa(eventos, e) {
+  if (e.de !== "sancionado") return false;
+  let t = 0;
+  for (const x of eventos || []) if (x.src === "bw" && x.id === e.id && x.a === "sancionado" && x.at <= e.at && x.at > t) t = x.at;
+  return t > 0 && e.at - t < 24 * 3600e3;
+}
 export function candidatos(foto, eventos, now, eventosFo, usarFo = FOTMOB_PUBLICA, fotoFo) {
   const out = new Map();
   // Estados que ya estaban al empezar: valen los de los últimos 5 días (con la hora real en que cambió)
@@ -38,7 +45,7 @@ export function candidatos(foto, eventos, now, eventosFo, usarFo = FOTMOB_PUBLIC
   for (const e of eventos || []) {
     if (e.src !== "bw" || now - e.at > 2 * 86400000) continue;
     if (MALO.has(e.a)) out.set(e.id, { id: e.id, de: e.de, a: e.a, info: e.info, at: e.fuenteAt && e.fuenteAt <= e.at ? e.fuenteAt : e.at });
-    else if (e.a === "ok" && MALO.has(e.de)) { if (now - e.at >= ESPERA_ALTA) out.set(e.id, { id: e.id, de: e.de, a: "ok", info: "", at: e.at }); }
+    else if (e.a === "ok" && MALO.has(e.de)) { if (now - e.at >= ESPERA_ALTA && !altaFalsa(eventos, e)) out.set(e.id, { id: e.id, de: e.de, a: "ok", info: "", at: e.at }); }
     else if (MALO.has(e.de)) out.delete(e.id);
   }
   // FotMob (20/11/2026): solo cuenta cuando Biwenger aún lo tiene como disponible. Si Biwenger ya lo apunta, la noticia es la suya.

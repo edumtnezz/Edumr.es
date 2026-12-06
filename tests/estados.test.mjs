@@ -106,9 +106,17 @@ test("22/11: un ALTA que dura menos de 45 min (Biwenger quita y pone la sanción
   const san = { src: "bw", id: "f", de: "ok", a: "sancionado", info: "Roja directa.", at: now - 90 * min };
   const reciente = candidatos({ bw: {} }, [san, { src: "bw", id: "f", de: "sancionado", a: "ok", info: "", at: now - 24 * min }], now);
   assert.deepEqual(reciente.map((x) => x.id + ":" + x.a), ["f:sancionado"]);
-  const estable = candidatos({ bw: {} }, [san, { src: "bw", id: "f", de: "sancionado", a: "ok", info: "", at: now - 50 * min }], now);
+  const sanVieja = { ...san, at: now - 30 * 60 * min };
+  const estable = candidatos({ bw: {} }, [sanVieja, { src: "bw", id: "f", de: "sancionado", a: "ok", info: "", at: now - 50 * min }], now);
   assert.deepEqual(estable.map((x) => x.id + ":" + x.a), ["f:ok"]);
   // y si vuelve a salir sancionado, el estado actual es sancionado
   const otra = candidatos({ bw: {} }, [san, { src: "bw", id: "f", de: "sancionado", a: "ok", info: "", at: now - 60 * min }, { src: "bw", id: "f", de: "ok", a: "sancionado", info: "Roja directa.", at: now - 30 * min }], now);
   assert.deepEqual(otra.map((x) => x.id + ":" + x.a), ["f:sancionado"]);
+});
+
+test("06/12: un «ok» a menos de 24 h de ponerle la sanción no es alta (Zubeldia: sanción 22:00, ok 00:24)", () => {
+  const now = 10 * 86400000, h = 3600000;
+  const san = { src: "bw", id: "z", de: "ok", a: "sancionado", info: "Acumulación de tarjetas amarillas.", at: now - 14 * h };
+  const ok = { src: "bw", id: "z", de: "sancionado", a: "ok", info: "", at: now - 11.5 * h };
+  assert.deepEqual(candidatos({ bw: {} }, [san, ok], now).map((x) => x.id + ":" + x.a), ["z:sancionado"]);
 });

@@ -3065,8 +3065,15 @@ async function getCambiosPropios(env) {
     const det = [NOMBRE_ESTADO[a] || a, parte, retorno ? "vuelta: " + retorno : ""].filter(Boolean).join(" · ");
     items.push({ at, cat: catCambio(a), title: tituloCambio(p.name, de, a), href: "", photo: p.photo || p.logo || "", logo: p.logo || "", pid: p.id, players: [{ name: p.name, photo: p.photo || "", from: de && de !== "ok" && de !== a ? NOMBRE_ESTADO[de] : "", to: det }] });
   };
+  // Una sanción recién puesta no se puede haber cumplido: un «ok» a menos de 24 h de ella es un vaivén de Biwenger, no una alta (Zubeldia, 06/12/2026)
+  const sancionDesde = new Map(), falsaAlta = new Set();
+  for (const e of [...(ev || [])].filter((x) => x && x.src === "bw").sort((x, y) => x.at - y.at)) {
+    if (e.a === "sancionado") sancionDesde.set(e.id, e.at);
+    else if (e.a === "ok" && e.de === "sancionado" && sancionDesde.has(e.id) && e.at - sancionDesde.get(e.id) < 24 * 3600e3) falsaAlta.add(e.id + "|" + e.at);
+  }
   for (const e of (ev || [])) {
     if (e.src !== "bw" || now - e.at > 8 * 86400000) continue;
+    if (falsaAlta.has(e.id + "|" + e.at)) continue;
     const p = porId.get(e.id); if (!p) continue;
     conEvento.add(e.id);
     add(p, e.de, e.a, e.info, e.fuenteAt && e.fuenteAt <= e.at && e.at - e.fuenteAt < 6 * 3600000 ? e.fuenteAt : e.at);
@@ -3090,8 +3097,11 @@ async function getCambiosPropios(env) {
     }
     // Del chollo solo se enseña el más reciente de cada día (si se corrige uno, el anterior desaparece)
     const cholloUlt = new Map(); for (const e of (diario || [])) { if (e && e.cat === "chollo") { const dk = new Date(e.at).toISOString().slice(0, 10); if (!cholloUlt.has(dk) || cholloUlt.get(dk) < e.at) cholloUlt.set(dk, e.at); } }
+    // Goleador que marca dos goles (o más) en el mismo partido: UNA fila, la última (Raphinha 20 y 21, 06/12/2026)
+    const golMismo = new Set((diario || []).filter((x) => x && x.cat === "goleadores" && x.k === "gol" && (diario || []).some((y) => y !== x && y && y.cat === "goleadores" && y.k === "gol" && String(y.pid) === String(x.pid) && y.at > x.at && y.at - x.at < 4 * 3600e3)));
     for (const e of (diario || [])) {
       if (!e || !e.at || now - e.at > 8 * 86400000) continue;
+      if (golMismo.has(e)) continue;
       if (e.cat === "chollo" && cholloUlt.get(new Date(e.at).toISOString().slice(0, 10)) !== e.at) continue;
       // Goleador: solo se enlaza con su ficha si en el mercado hay UN jugador con ese nombre exacto; si no, escudo y sin enlace.
       // El chollo trae el id del mercado (lo elige el Worker de nuestros propios datos): foto y ficha directas.
