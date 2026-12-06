@@ -460,7 +460,7 @@ async function getJornadaRaw(env, matchday, hold) {
 }
 
 async function getFormMap(env) {
-  const cacheKey = "form:PD";
+  const cacheKey = "form:PD2";
   const cached = await env.PORRA.get(cacheKey, "json");
   const hasGood = cached && cached.data && Object.keys(cached.data).length > 0;
   // Datos buenos recientes: se sirven. Si el último intento falló hace poco (football-data
@@ -486,6 +486,7 @@ async function getFormMap(env) {
           if (hid) {
             (acc[hid] = acc[hid] || []).push({
               d,
+              j: m.matchday || null,
               r: w === "HOME_TEAM" ? "V" : w === "AWAY_TEAM" ? "D" : "E",
               home: true,
             });
@@ -493,6 +494,7 @@ async function getFormMap(env) {
           if (aid) {
             (acc[aid] = acc[aid] || []).push({
               d,
+              j: m.matchday || null,
               r: w === "AWAY_TEAM" ? "V" : w === "HOME_TEAM" ? "D" : "E",
               home: false,
             });
@@ -501,7 +503,7 @@ async function getFormMap(env) {
         const out = {};
         for (const [id, arr] of Object.entries(acc)) {
           arr.sort((x, y) => y.d - x.d);
-          out[id] = arr.slice(0, 5).map((x) => ({ r: x.r, home: x.home }));
+          out[id] = arr.slice(0, 5).map((x) => ({ r: x.r, home: x.home, j: x.j }));
         }
         if (Object.keys(out).length) data = out;
       }

@@ -14,11 +14,19 @@
   }
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function fecha(iso) { var p = iso.split("-"); return +p[2] + "/" + +p[1] + "/" + p[0]; }
-  function box(home, away) {
+  function box(home, away, homeCrest, awayCrest) {
     var b = mk("section", "h2hx");
     b.appendChild(mk("h3", "h2hx-t", "Últimos enfrentamientos"));
     var T = window.EduTeams; if (!T) return b;
-    var h = T.canon(home), a = T.canon(away);
+    var h = T.canon(home), a = T.canon(away), CR = {};
+    if (homeCrest) CR[h] = homeCrest;
+    if (awayCrest) CR[a] = awayCrest;
+    function crest(k) {
+      if (!CR[k]) return null;
+      var im = mk("img", "h2hx-cr"); im.alt = ""; im.loading = "lazy"; im.src = CR[k];
+      im.addEventListener("error", function () { im.remove(); });
+      return im;
+    }
     load().then(function (d) {
       if (!d || !d.p) { b.appendChild(mk("p", "h2hx-n", "Sin datos ahora mismo.")); return; }
       var k = [h, a].sort().join("|"), L = d.p[k];
@@ -28,9 +36,12 @@
         if (x[5]) dd.appendChild(mk("i", null, "Segunda"));
         r.appendChild(dd);
         var w = x[3] > x[4] ? "h" : x[3] < x[4] ? "a" : "";
-        r.appendChild(mk("span", "h2hx-h" + (w === "h" ? " win" : w ? " lost" : ""), NOM[x[1]] || x[1]));
+        var hs = mk("span", "h2hx-h" + (w === "h" ? " win" : w ? " lost" : "")), as = mk("span", "h2hx-a" + (w === "a" ? " win" : w ? " lost" : ""));
+        hs.appendChild(mk("span", "h2hx-n2", NOM[x[1]] || x[1])); var c1 = crest(x[1]); if (c1) hs.appendChild(c1);
+        var c2 = crest(x[2]); if (c2) as.appendChild(c2); as.appendChild(mk("span", "h2hx-n2", NOM[x[2]] || x[2]));
+        r.appendChild(hs);
         r.appendChild(mk("b", "h2hx-s", x[3] + " - " + x[4]));
-        r.appendChild(mk("span", "h2hx-a" + (w === "a" ? " win" : w ? " lost" : ""), NOM[x[2]] || x[2]));
+        r.appendChild(as);
         b.appendChild(r);
       });
       b.appendChild(mk("p", "h2hx-f", "Datos guardados hasta el " + fecha(d.hasta)));

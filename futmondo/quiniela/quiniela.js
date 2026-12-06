@@ -145,7 +145,7 @@ function crestEl(crest, fallback) {
   return img;
 }
 
-function formEl(list) {
+function formEl(list, withJ) {
   const wrap = document.createElement("div");
   wrap.className = "form";
   if (!list || !list.length) {
@@ -169,7 +169,16 @@ function formEl(list) {
       el.title = `${f.r === "V" ? "Victoria" : f.r === "E" ? "Empate" : "Derrota"}${
         f.home ? " en casa" : " fuera"
       }`;
-      wrap.appendChild(el);
+      if (withJ && f.j) {
+        const col = document.createElement("span");
+        col.className = "fw";
+        col.appendChild(el);
+        const jl = document.createElement("em");
+        jl.className = "fj";
+        jl.textContent = "J" + f.j;
+        col.appendChild(jl);
+        wrap.appendChild(col);
+      } else wrap.appendChild(el);
     });
   const arrow = document.createElement("span");
   arrow.className = "form-arrow";
@@ -426,12 +435,12 @@ function renderRows(list, matches0, parts) {
     const more = mk("div", "bq-more");
     const fr = mk("div", "bq-forms");
     [[m.homeTla || m.home, m.homeForm], [m.awayTla || m.away, m.awayForm]].forEach(([nm, fm]) => {
-      const c = mk("div", "bq-form"); c.appendChild(mk("span", "bq-form-n", nm)); c.appendChild(formEl(fm)); fr.appendChild(c);
+      const c = mk("div", "bq-form"); c.appendChild(mk("span", "bq-form-n", nm)); c.appendChild(formEl(fm, true)); fr.appendChild(c);
     });
     more.appendChild(fr);
     more.appendChild(mk("p", "bq-form-note", "Últimos 5 partidos, el más reciente a la derecha."));
     // Últimos enfrentamientos: foto fija guardada el 5/12/2026 (futmondo/h2h.js), sin FotMob
-    if (window.EduH2H) more.appendChild(window.EduH2H.box(m.home, m.away));
+    if (window.EduH2H) more.appendChild(window.EduH2H.box(m.home, m.away, m.homeCrest, m.awayCrest));
     const others = (parts || state.participants || []).filter((p) => p.picks && p.picks[m.id]);
     if (others.length) {
       const ow = mk("div", "bq-others");

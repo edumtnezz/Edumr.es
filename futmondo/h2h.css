@@ -5,8 +5,10 @@
 .h2hx-r+.h2hx-r{border-top:1px solid rgba(127,127,127,.18)}
 .h2hx-d{font-size:.7rem;line-height:1.15;opacity:.7;font-variant-numeric:tabular-nums}
 .h2hx-d i{display:block;font-style:normal;font-weight:700}
-.h2hx-h,.h2hx-a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.h2hx-h{text-align:right}
+.h2hx-h,.h2hx-a{display:flex;align-items:center;gap:6px;min-width:0}
+.h2hx-h{justify-content:flex-end}
+.h2hx-n2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.h2hx-cr{width:20px;height:20px;object-fit:contain;flex:none}
 .h2hx-s{text-align:center;font-weight:800;font-variant-numeric:tabular-nums}
 .h2hx .win{font-weight:800}
 .h2hx .lost{opacity:.6}
