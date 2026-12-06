@@ -2807,18 +2807,18 @@ async function analiticaRellenar(env, ds) {
 }
 // PARTICIPACIÓN REAL DE FUTMONDO (06/12/2026): por cada partido terminado de LaLiga, qué fue cada jugador:
 // st = titular, bc = entró desde el banquillo, b = banquillo sin jugar, nc = no convocado (fetchmatch → h/a.ps[].s.st).
-// KV `fm:part:v1` = { r: { jornada: { idJugador: código } }, hechos: { idPartido: 1 }, cur: "aaaa-mm-dd" }. Como mucho 12 partidos por pasada.
+// KV `fm:part:v1` = { r: { jornada: { idJugador: código } }, hechos: { idPartido: 1 }, cur: "aaaa-mm-dd" }. Como mucho 30 partidos por pasada.
 const FM_PART = "fm:part:v1";
 async function fmPartRellenar(env) {
   const st = (await env.PORRA.get(FM_PART, "json")) || { r: {}, hechos: {}, cur: "2026-08-08" };
   const header = await futbolHeader(env);
   let leidos = 0, cambio = false;
   const hoy = new Date().toISOString().slice(0, 10);
-  for (let vueltas = 0; vueltas < 6 && leidos < 12; vueltas++) {
+  for (let vueltas = 0; vueltas < 6 && leidos < 30; vueltas++) {
     const r = await futbolPost("/2/match/bydate", header, { from: st.cur, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null);
     const ms = soloLaLiga(r && r.answer && r.answer.matches);
     const pend = ms.filter((m) => m && m.st === "F" && !st.hechos[m._id]);
-    for (const m of pend.slice(0, 12 - leidos)) {
+    for (const m of pend.slice(0, 30 - leidos)) {
       const f = await futbolPost("/2/match/fetchmatch", header, { matchId: m._id, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null);
       const mt = f && f.answer && f.answer.match;
       if (!mt) continue;
