@@ -7,7 +7,7 @@ import { formacionesDe, sumar, publico, formOk, terminados } from "../functions/
 
 const ctx = { window: {} };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join("futmondo", "formaciones.js"), "utf8"), ctx);
+vm.runInContext(fs.readFileSync(path.join("fantasy", "formaciones.js"), "utf8"), ctx);
 const EF = ctx.window.EduFormaciones;
 
 const once = (n) => Array.from({ length: 11 }, (_, i) => ({ id: i, name: n + i }));

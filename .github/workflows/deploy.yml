@@ -20,8 +20,8 @@ jobs:
       - name: Pruebas (si fallan, NO se publica nada)
         run: |
           node --test tests/*.test.mjs
-          node --check futmondo/alineacion.js
-          node --check futmondo/guiafantasy/mercado.js
+          node --check fantasy/alineacion.js
+          node --check fantasy/guiafantasy/mercado.js
           node --check padel/palas.js
           cp "functions/api/palas/[[path]].js" /tmp/palas.mjs && node --check /tmp/palas.mjs
           cp "functions/api/laquiniela/[[path]].js" /tmp/backend.mjs && node --check /tmp/backend.mjs

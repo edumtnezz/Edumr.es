@@ -36,7 +36,7 @@ Edu no sabe programar y escribe desde el móvil, en español. Respuestas cortas 
 - 07/11: **noticias del Inicio rediseñadas** (clases `nw-*`): texto primero, la foto pasa a miniatura (104 px la principal, 52 px las demás), lista sin recuadros y "Últimos cambios" en su propio panel con línea de tiempo (punto de color + tipo + hora + titular). Se mantienen el enlace al editorial (`nw-*`, `renderInicioFeatured`) y el "partido en directo" si lo hay.
 - 01/11: **portada reordenada**: Futmondo va primero (es lo que más se usa) y se quita la tarjeta "Web Oficial & VPS" (eso es la casa, no un proyecto). El contador dice 4 proyectos.
 - 01/11: **prueba de humo tras publicar** (`scripts/smoke.mjs`, último paso del GitHub Action): 8 páginas + 4 APIs. Si algo se queda en blanco o sin datos, el despliegue sale en rojo.
-- 01/11: **contador de visitas propio** (sin cookies, sin datos personales): `futmondo/vista.js` avisa una vez por página y sesión; el backend lo suma en KV (`st:v1:<día>`) y `/futmondo/stats/` enseña los últimos 14 días. Se puede ver en https://edumr.es/futmondo/stats/ (noindex, sin enlaces).
+- 01/11: **contador de visitas propio** (sin cookies, sin datos personales): `futmondo/vista.js` avisa una vez por página y sesión; el backend lo suma en KV (`st:v1:<día>`) y `/fantasy/stats/` enseña los últimos 14 días. Se puede ver en https://edumr.es/fantasy/stats/ (noindex, sin enlaces).
 
 ## 11/11/2026 (noche) — Velocidad y diseño tipo app (hecho y publicado)
 - Medido antes: en frío la API tardaba 0,3–6,5 s (mercado 6,2 s, jornada 6,5 s, noticias 3 s) porque la Cache API es por centro de datos y se vacía con poco tráfico. Después: 0,2–0,8 s (mercado sale de KV, cabecera `x-edge: kv`).
@@ -85,7 +85,7 @@ Edu no sabe programar y escribe desde el móvil, en español. Respuestas cortas 
 - Mercado: botones planos e iguales (CSS al final de `mercado.css`). Fichajes y Equipos con el estilo de la web; Equipos sin buscador.
 - FotMob en directo: nota verde desde 7, naranja por debajo. Noticia principal "Sigue el partido en directo" (`paintLiveHero`): foto real de un jugador del equipo que gana (al azar si empatan). Sin probar con un partido en vivo real todavía.
 - Alerta de fallos del menú: resumen "Fallos de fuentes (N)"; se marca leída al abrir el menú (`seen_fail_sig`).
-- Visitas: `vista.js` cuenta páginas y toques por hora (KV `st:v2:<día>:<hora>`, API `vistas-horas`); página `/futmondo/stats/` con barras por hora y detalle al tocar una hora. El histórico por hora empieza el 01/11.
+- Visitas: `vista.js` cuenta páginas y toques por hora (KV `st:v2:<día>:<hora>`, API `vistas-horas`); página `/fantasy/stats/` con barras por hora y detalle al tocar una hora. El histórico por hora empieza el 01/11.
 
 ## 08/11/2026 — Puntos de Futmondo ya guardados al abrir un partido terminado
 - Problema (Edu): al abrir un partido finalizado salían rayas "–" en cada jugador y los puntos tardaban segundos (se pedían jugador a jugador a Futmondo).

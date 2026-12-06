@@ -21,7 +21,7 @@ test("el lunes no sale nada; el martes antes de las 12 tampoco; a su hora sale A
   tg.length = 0;
   const r = await publicarArticulos({ PORRA, TELEGRAM_BOT_TOKEN: "x" }, fetchFalso(), at(24, 12));
   assert.deepEqual(r.nuevas, ["artvender14"]);
-  assert.match(tg[0], /^<b>🔻 A VENDER<\/b>\n\nJugadores a vender antes de la jornada 14\nhttps:\/\/edumr\.es\/futmondo\/guiafantasy\/noticias\/ed-artvender14$/);
+  assert.match(tg[0], /^<b>🔻 A VENDER<\/b>\n\nJugadores a vender antes de la jornada 14\nhttps:\/\/edumr\.es\/fantasy\/guiafantasy\/noticias\/ed-artvender14$/);
 });
 
 test("3 horas entre artículos y, sin noticia de jugador entre medias, 5", async () => {

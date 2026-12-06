@@ -548,7 +548,7 @@ test("comparar con otras webs: coincidencias por jugador y lo que no cubrimos", 
 });
 
 test("el aviso usa la página larga y no queda como enviado si Telegram no acepta", async () => {
-  assert.match(_r.noticiaTelegram({ id: "b22eb497ee", title: "T", body: "c" }), /https:\/\/edumr\.es\/futmondo\/guiafantasy\/noticias\/ed-b22eb497ee/);
+  assert.match(_r.noticiaTelegram({ id: "b22eb497ee", title: "T", body: "c" }), /https:\/\/edumr\.es\/fantasy\/guiafantasy\/noticias\/ed-b22eb497ee/);
   assert.doesNotMatch(_r.noticiaTelegram({ id: "b22eb497ee", title: "T", body: "c" }), /edumr\.es\/n\//);
   const kv = new Map();
   const env = {

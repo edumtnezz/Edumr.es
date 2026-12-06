@@ -33,7 +33,7 @@ with sync_playwright() as p:
         data=json.dumps({"nombre": "QA bot " + str(int(time.time())), "pin": "0000"}),
         headers={"content-type": "application/json"})
     print("registro", r.status, r.text()[:200])
-    pg.goto("https://edumr.es/futmondo/mercado/", wait_until="networkidle")
+    pg.goto("https://edumr.es/fantasy/mercado/", wait_until="networkidle")
     # ... capturar / clicar pestañas ...
     pg.screenshot(path="/tmp/qa.png")
     b.close()

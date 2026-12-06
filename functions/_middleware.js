@@ -2,7 +2,7 @@ import { onRequestGet as apiGet } from "./api/laquiniela/[[path]].js";
 
 // Inicio de Guía Fantasy: la página sale ya con los partidos recién leídos dentro (window.__ini),
 // para que al abrirla no se vea nunca un marcador viejo ni haya que esperar a otra petición.
-const INICIO = /^\/futmondo\/guiafantasy\/(index\.html|inicio\/?)?$/;
+const INICIO = /^\/fantasy\/guiafantasy\/(index\.html|inicio\/?)?$/;
 function apiJson(context, route, ms) {
   const u = new URL("/api/laquiniela/" + route, context.request.url);
   const path = u.pathname.replace("/api/laquiniela/", "").split("/");
@@ -41,7 +41,7 @@ async function conInicio(context, res) {
   const headers = new Headers(res.headers);
   headers.set("cache-control", "no-store");
   headers.delete("content-length"); headers.delete("etag");
-  const i = html.indexOf('<script src="/futmondo/guiafantasy/inicio.js');
+  const i = html.indexOf('<script src="/fantasy/guiafantasy/inicio.js');
   if (i < 0) return new Response(html, { status: 200, headers });
   const ts = new TransformStream(), w = ts.writable.getWriter(), enc = new TextEncoder();
   context.waitUntil((async () => {

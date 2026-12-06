@@ -502,12 +502,12 @@ export function noticiaTelegram(item) {
   let resto = lineas.find((l) => /nuestra lectura/i.test(l)) || lineas[0] || "";
   if (resto.length > 260) { const c = resto.slice(0, 260), i = Math.max(c.lastIndexOf(". "), c.lastIndexOf("; ")); resto = i > 120 ? c.slice(0, i + 1) : c.replace(/\s+\S*$/, "") + "…"; }
   let t = "📰 <b>" + esc(item.title) + "</b>\n\n" + (item.lead ? esc(item.lead) + "\n\n" : "") + negrita(resto);
-  return t + "\n\n🔗 https://edumr.es/futmondo/guiafantasy/noticias/ed-" + item.id;
+  return t + "\n\n🔗 https://edumr.es/fantasy/guiafantasy/noticias/ed-" + item.id;
 }
 // Aviso en forma de tarjeta (como los canales de noticias): el enlace con vista previa grande (título, resumen e imagen de la propia noticia)
 // y, encima, una sola frase útil si la hay («Nuestra lectura»).
 export function noticiaTarjeta(item) {
-  const link = "https://edumr.es/futmondo/guiafantasy/noticias/ed-" + item.id;
+  const link = "https://edumr.es/fantasy/guiafantasy/noticias/ed-" + item.id;
   const lectura = String(item.body || "").split(/\n+/).map((l) => l.trim()).find((l) => /nuestra lectura/i.test(l)) || "";
   const t = lectura ? esc(lectura).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/\*\*/g, "").slice(0, 300) : "";
   // El titular va primero y en negrita: es lo que se ve en la notificación y en la lista de chats (y lleva el nombre del jugador)
@@ -579,7 +579,7 @@ export function resumenTelegram(club, titulo, id, items) {
   let t = "📰 <b>" + esc(club) + "</b>\n" + esc(String(titulo || "").slice(0, 90)) + "\n";
   t += "\n" + ok.length + " publicados · " + dud.length + " sin publicar\n";
   if (dud.length) t += "\n" + dud.map((x) => "· " + esc(x.jugador) + (x.motivo ? " — " + esc(x.motivo) : "")).join("\n");
-  return t + "\n\nhttps://edumr.es/futmondo/guiafantasy/";
+  return t + "\n\nhttps://edumr.es/fantasy/guiafantasy/";
 }
 
 

@@ -4,10 +4,10 @@ import fs from "node:fs";
 import vm from "node:vm";
 import path from "node:path";
 
-// Carga /futmondo/teams.js tal y como lo carga el navegador (script clásico en window).
+// Carga /fantasy/teams.js tal y como lo carga el navegador (script clásico en window).
 const ctx = { window: {} };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join("futmondo", "teams.js"), "utf8"), ctx);
+vm.runInContext(fs.readFileSync(path.join("fantasy", "teams.js"), "utf8"), ctx);
 const T = ctx.window.EduTeams;
 
 test("Alavés y Deportivo no se confunden (el fallo del 01/11/2026)", () => {

@@ -32,7 +32,7 @@ Simular el tipo de noticia de FutbolFantasy (título, entradilla, cuerpo, miniat
 | Avisos de alineaciones, mercado y puntos | `cron/src/avisos.js` |
 | Cron | `cron/src/index.js`, cada minuto. El redactor actúa en los minutos impares |
 | API y panel | `functions/api/laquiniela/[[path]].js`, ruta `admin-noticias` |
-| Panel | `/futmondo/admin-noticias/` |
+| Panel | `/fantasy/admin-noticias/` |
 | Estilo de las noticias | `docs/estilo-noticias.md` |
 | Worker | `edumr-cron`. Binding KV: `PORRA` |
 | Despliegue | push a `main` → `.github/workflows/deploy.yml` (tests, Pages, Worker del cron). No hace falta el PC |
@@ -91,7 +91,7 @@ Tabla completa en ESTADO.md (9 de noviembre de 2026). Resumen: hay listado de no
 
 No crees otra y no borres la vieja: un id nuevo es otra URL y puede salir otro Telegram.
 
-En `/futmondo/admin-noticias/`, pestaña Publicadas, abre la noticia, cambia título, entradilla y cuerpo, y pulsa **Guardar**. Es el mismo id. Guardar no llama a Telegram. No vacíes `tgHecho`.
+En `/fantasy/admin-noticias/`, pestaña Publicadas, abre la noticia, cambia título, entradilla y cuerpo, y pulsa **Guardar**. Es el mismo id. Guardar no llama a Telegram. No vacíes `tgHecho`.
 
 ### Pistas: quién las escribe
 
@@ -129,7 +129,7 @@ Añadir una pista a mano:
 2. No leas ni imprimas secretos. No llames a Gemini, Telegram ni a la API de YouTube desde aquí salvo que Edu lo pida: gastan cupo.
 3. Tests: `node --check cron/src/redactor.js` y `node --test tests/*.test.mjs`.
 4. Rama nueva desde `main`, con el prefijo que pida el entorno. PR nuevo. No fusiones si no te lo piden.
-5. Para ver producción: la web es https://edumr.es . Una noticia propia es `https://edumr.es/n/<id>`. El panel es https://edumr.es/futmondo/admin-noticias/ (hace falta la sesión de Edu). Desde esta máquina la web a veces responde 403 por el reto de Cloudflare: no lo tomes como «no existe».
+5. Para ver producción: la web es https://edumr.es . Una noticia propia es `https://edumr.es/n/<id>`. El panel es https://edumr.es/fantasy/admin-noticias/ (hace falta la sesión de Edu). Desde esta máquina la web a veces responde 403 por el reto de Cloudflare: no lo tomes como «no existe».
 6. Después de un cambio gordo, añade una línea en ESTADO.md.
 
 

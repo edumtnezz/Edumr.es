@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 // estar protegido: `lagN` (ficha/comparador, con fitLag del servidor), `fitIndex` (backend) o `jLab(`
 // (pone la J con los partidos publicados). Si añades código nuevo con ese patrón y falla este test,
 // léete functions/_lib/fitness.mjs y usa una de esas protecciones.
-const FILES = ["futmondo/guiafantasy/mercado.js", "functions/api/laquiniela/[[path]].js"];
+const FILES = ["fantasy/guiafantasy/mercado.js", "functions/api/laquiniela/[[path]].js"];
 const PATRON = /\b(fit|fitness|fa|f)\.length - 1 - /;
 const PROTEGIDO = /lagN|fitIndex|jLab\(/;
 

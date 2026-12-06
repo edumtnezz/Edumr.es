@@ -12,19 +12,19 @@
   ! Cache-Control
   Cache-Control: public, max-age=604800
 
-/futmondo/*.js
+/fantasy/*.js
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-/futmondo/*/*.js
+/fantasy/*/*.js
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-/futmondo/*.css
+/fantasy/*.css
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-/futmondo/*/*.css
+/fantasy/*/*.css
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 

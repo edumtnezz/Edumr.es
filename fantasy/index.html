@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es" class="auth-loading">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Futmondo</title>
+  <meta name="description" content="Los juegos de LaLiga entre compañeros: La Quiniela, La Porra y La Puja.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#07090e">
+  <link rel="icon" type="image/svg+xml" href="/img/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/img/favicon-32.png">
+  <link rel="shortcut icon" href="/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="theme.js?v=65"></script>
+  <link rel="stylesheet" href="futmondo.css?v=139">
+</head>
+<body class="hub-page">
+  <div class="hub-top">
+    <div class="hub-top-inner">
+      <a class="hub-home" href="/">Inicio web</a>
+      <div class="hub-top-right">
+        <button class="theme-toggle" id="themeToggle" aria-label="Cambiar tema" title="Modo claro / oscuro"><svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg><svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg></button>
+        <div class="user-wrap" id="userBox" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <header class="hub-header">
+    <h1 class="hub-title"><img src="/img/balonmundial.webp" alt=""><span>Futmondo</span></h1>
+    <p class="hub-sub">Los juegos de LaLiga entre compañeros</p>
+  </header>
+
+  <p class="hub-welcome" id="hubGreeting"></p>
+  <div class="hub-cta" id="hubCta" hidden>
+    <a class="top-btn" href="cuenta/">Crear cuenta o entrar</a>
+    <p class="hub-warn">La Guía Fantasy se ve sin cuenta. Cuenta solo para jugar a La Puja, La Quiniela y La Porra.</p>
+  </div>
+
+  <main class="hub-main">
+    <a class="hub-feature" href="guiafantasy/inicio">
+      <span class="hf-icon" aria-hidden="true"><svg class="ic ic-big" viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="b1" x="8" y="26" width="8" height="14" rx="2.4"/><rect class="b2" x="20" y="18" width="8" height="22" rx="2.4"/><rect class="b3" x="32" y="9" width="8" height="31" rx="2.4"/><path class="trend" d="M7 20 19 12l9 4 13-9" pathLength="1"/></svg></span>
+      <span class="hf-tx"><b>Guía Fantasy</b><span>Mercado, noticias y alineaciones.</span></span>
+      <span class="hf-go">Abrir la guía <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span>
+    </a>
+
+    <h2 class="hub-grp">Juegos</h2>
+    <nav class="hub-list" aria-label="Juegos">
+      <a class="hub-row t-amber" href="lapuja/">
+        <span class="hub-tile" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-gavel"><rect x="9.5" y="3" width="9" height="5" rx="1.5" transform="rotate(45 14 5.5)" fill="currentColor" fill-opacity=".3"/><path d="m11 9-6.5 6.5"/></g><path class="ic-base" d="M3.5 20.5h9"/></svg></span>
+        <span class="hub-tx"><b>La Puja</b><span>Subastas de los martes. Cierra a las 22:00.</span></span>
+        <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+      <a class="hub-row t-rose" href="quiniela/">
+        <span class="hub-tile" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ic-ticket"><path d="M3 9a2 2 0 0 0 0 6v2a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-2a2 2 0 0 0 0-6V7a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1z" fill="currentColor" fill-opacity=".25"/><path class="ic-dash" d="M14.5 6.5v11" stroke-dasharray="1.6 2.6"/></g></svg></span>
+        <span class="hub-tx"><b>La Quiniela</b><span>Los 10 partidos de la jornada, 1X2.</span></span>
+        <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+      <a class="hub-row t-sky" href="porra/">
+        <span class="hub-tile" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ic-ripple" cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".18"/><circle class="ic-mid" cx="12" cy="12" r="5"/><circle class="ic-dot" cx="12" cy="12" r="1.6" fill="currentColor"/></svg></span>
+        <span class="hub-tx"><b>La Porra</b><span>Marcador exacto de Madrid y Barça. Hasta 1.000.000 €.</span></span>
+        <svg class="hub-chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </a>
+    </nav>
+  </main>
+
+  <script src="hub.js?v=7"></script>
+  <script src="/fantasy/totop.js?v=3" defer></script>
+  <script src="/fantasy/fresh.js?v=2" defer></script>
+  <script src="/fantasy/vista.js?v=1" defer></script>
+</body>
+</html>

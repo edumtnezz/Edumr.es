@@ -6,7 +6,7 @@ Edu no sabe programar, escribe en español desde el móvil. Léete también AGEN
 | Sección | Dirección | Código | Reglas |
 |---|---|---|---|
 | Web principal | `/` | `index.html`, `styles.css`, `script.js`, `theme-init.js`, `theme.css` | PARTE C |
-| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/futmondo/` (Guía: `/futmondo/guiafantasy/`) | `futmondo/`, `functions/futmondo/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
+| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (Guía: `/fantasy/guiafantasy/`) | `futmondo/`, `functions/futmondo/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
 | Pádel (comparador de palas) | `/padel/` | `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`, `.github/workflows/palas-catalogo.yml` | PARTE B |
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
 
@@ -20,9 +20,9 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - Sin recargas automáticas visibles ni saltos de pantalla.
 - Antes de subir: `node --check` de los JS y `node --test tests/*.test.mjs`. El `?v=` lo pone solo el despliegue (`scripts/version-assets.mjs`).
 - Si una fuente falla, mostrar el último dato bueno, nunca pantalla vacía.
-- Una sola web, un solo repo: cada cambio se queda dentro de su sección y no toca las demás (Pádel no toca `/futmondo`; la Guía Fantasy no toca `/padel`). Las reglas de cada sección están en su PARTE más abajo.
+- Una sola web, un solo repo: cada cambio se queda dentro de su sección y no toca las demás (Pádel no toca `/fantasy`; la Guía Fantasy no toca `/padel`). Las reglas de cada sección están en su PARTE más abajo.
 
-# PARTE A — GUÍA FANTASY / FUTMONDO (`/futmondo/`)
+# PARTE A — GUÍA FANTASY / FUTMONDO (`/fantasy/`)
 
 ## Reglas de la Guía Fantasy
 - Solo valores de mercado de Futmondo (nada de Liga Fantasy Oficial, Mister, Comunio, Biwenger, Fantasy Marca).
@@ -99,7 +99,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - **Modelo E2** (`filasModelo`, `entrenarModelo`, `probModelo` en `functions/_lib/analitica.mjs`; pesos en KV `an:modelo:v1`, se reentrena cada 12 h): regresión logística con titularidad de los 5 últimos partidos, suplente, minutos, tasa de temporada, racha sin jugar, peso y hueco frente al último titular de su línea. Probado en jornadas 6–12 (entrena 6–9, mide 10–12): Brier 0,1576 → 0,1440 y 8,22 → 8,52 aciertos de 11. **En sombra**: no se enseña; `/analitica` → `duelo.modelo2` compara Brier de E2, E y F con los mismos jugadores. Regla: pasa a ser la E de la web solo si gana a E en el duelo real con 3 jornadas medidas.
 
 ## Alineación comparativa (20/11/2026, privada)
-- Página `/futmondo/comparativa/` (enlace «Alineación comparativa» en el menú Más, solo si `/me` dice admin) + ruta `comparativa` (403 si no es admin). Pestañas: Jugados (cada equipo: nuestro once X/11 contra FF Y/11; cada jugador con foto, E y F en verde/rojo según acertó, sus últimos 5 partidos T/S/– y el porqué de nuestra E: `situacion` → `SIT_TXT`), Próximos (lo que marca cada uno ahora) y Qué aprendemos (`aprendizaje`: por situación, E media, F media y % real de titulares).
+- Página `/fantasy/comparativa/` (enlace «Alineación comparativa» en el menú Más, solo si `/me` dice admin) + ruta `comparativa` (403 si no es admin). Pestañas: Jugados (cada equipo: nuestro once X/11 contra FF Y/11; cada jugador con foto, E y F en verde/rojo según acertó, sus últimos 5 partidos T/S/– y el porqué de nuestra E: `situacion` → `SIT_TXT`), Próximos (lo que marca cada uno ahora) y Qué aprendemos (`aprendizaje`: por situación, E media, F media y % real de titulares).
 - **Once oficial guardado** (KV `an:conf:v1`, clave `jornada:club`): Comuniate lo quita al acabar el partido (por eso el Athletic–Espanyol no se puntuó). Se apunta en cuanto se ve y, si no se vio, se lee de FotMob (`titularesFotmob`, `matchDetails` → `content.lineup.*.starters`, solo partidos ya empezados). Clave de club FotMob: `fmKey` («Deportivo Alavés» → alave).
 - Comprobación desde fuera sin sesión: `/api/laquiniela/analitica?detalle=1` (lo mismo sin fotos).
 
@@ -143,7 +143,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - Rayo–Athletic (J8) aplazado: aparece solo cuando tenga fecha
 
 ## Hecho
-- Comparador de jugadores (31/10/2026): pestaña "Comparador" en el menú Más (`/futmondo/guiafantasy/comparador`). Comparaciones guardadas en el dispositivo (localStorage).
+- Comparador de jugadores (31/10/2026): pestaña "Comparador" en el menú Más (`/fantasy/guiafantasy/comparador`). Comparaciones guardadas en el dispositivo (localStorage).
 
 - **16/11 (mañana) · chollo del día**: Edu vio a Turrientes (40 % de jugar, ceros entre medias). Ahora `cholloValido`: ≥ 70 % de jugar, 8 partidos o más, media ≥ 6, puntos en 4 de los últimos 5 y sin lesión/duda/sanción. Un chollo que ya no cumple se oculta y el Worker elige otro. Tarjeta nueva (`.chol`): barras de los últimos 5 puntos + valor, % de jugar y media.
 
@@ -205,7 +205,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - **Once del partido equivocado**: FutbolFantasy enseña siempre el once del PRÓXIMO partido del equipo. `proximosPorEquipo` + `partidoAntes` (calendario): si un equipo juega antes otro partido, `/once` vacía ese lado y pone `antes` (jornada, rival, día), y `alineaciones-estado` no marca ese partido. La web dice «X juega antes la J23 contra Y (…): su once para este partido sale después». Sirve igual para aplazados (Rayo–Athletic J8).
 
 ## Inicio siempre al día (30/11/2026, pedido de Edu: «ni un minuto de datos viejos»)
-- Edu veía al entrar el 0-1 del Athletic de la mañana durante el partido de las 20:00: el Inicio pintaba la copia guardada en el móvil. Ahora `functions/_middleware.js` mete en la página del Inicio (`/futmondo/guiafantasy/`, `/inicio`) la jornada, los onces y los puntos recién leídos (`window.__ini`, llamando a la API dentro del mismo Worker; máx. 1 s, si no llega la página sale sin ellos).
+- Edu veía al entrar el 0-1 del Athletic de la mañana durante el partido de las 20:00: el Inicio pintaba la copia guardada en el móvil. Ahora `functions/_middleware.js` mete en la página del Inicio (`/fantasy/guiafantasy/`, `/inicio`) la jornada, los onces y los puntos recién leídos (`window.__ini`, llamando a la API dentro del mismo Worker; máx. 1 s, si no llega la página sale sin ellos).
 - `inicio.js` NO pinta copias guardadas de la jornada, onces ni puntos (solo `get()` las usa si la API falla). Sin dato: huecos del mismo tamaño. Con partido en juego o a punto: se pide cada 30 s y solo se repinta si cambia. Al volver a la app tras 15 s fuera: los marcadores en juego se quitan al momento (`sinVivo`) y se piden de nuevo. No volver a pintar `cached("jornada")` al arrancar.
 
 ## Pronósticos por adelantado (30/11/2026, pedido de Edu)
@@ -258,7 +258,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 # PARTE B — PÁDEL (`/padel/`)
 
 ## Pádel (edumr.es/padel, 30/11/2026) — sección independiente
-- Comparador de palas de pádel. NO toca /futmondo ni la Guía Fantasy. Archivos: `padel/` (index.html, palas.css, palas.js, datos.js), `functions/api/palas/[[path]].js`, `functions/_lib/palas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`. Dirección única: `/padel/` (Edu quitó `/palas` y `/paddle` el 30/11/2026: no volver a ponerlas).
+- Comparador de palas de pádel. NO toca /fantasy ni la Guía Fantasy. Archivos: `padel/` (index.html, palas.css, palas.js, datos.js), `functions/api/palas/[[path]].js`, `functions/_lib/palas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`. Dirección única: `/padel/` (Edu quitó `/palas` y `/paddle` el 30/11/2026: no volver a ponerlas).
 - Reglas de Edu: nunca inventar (sin fuente = «sin dato»; lo deducido con una regla se dice); comprobar yo la web y las fuentes; poco texto y mucho visual, nada de aspecto «IA»; móvil primero, sin saltos; botón de vuelta = flecha en círculo + nombre del sitio («Catálogo»); si una fuente falla, el último dato bueno; conclusiones en el chat, sin documentos. Nada de «según la guía de X» en la ficha ni números sueltos sin explicar (Edu no entendía el 87).
 - Vistas (una página, sin recargas): Catálogo (listas arriba, buscador, filtros, orden), Lista (`?l=<id>`: mejores-2026, mas-vendidas, control, ataque, menos-100, calidad-precio; `?l=elegir` = cómo elegir), Ficha (`?p=<id>`), Analizar (`?v=analizar`), Comparar (`?v=comparar&c=id1,id2`, con barra fija abajo cuando hay palas elegidas y «Comparaciones rápidas»).
 - **Fuentes** (`scripts/palas/`): `padelful.py` lee cada ficha de Padelful (robots permite `/es/palas/`; especificaciones, notas, balance del texto del análisis con `bal.py`, precio de cada tienda). Tiendas por su `products.json` (robots lo permite): Padel Market (`/collections/palas/`) y PadelPROShop (`/collections/palas-padel/`): precio, PVP, fotos de varios ángulos, balance de su descripción y «Bestsellers». `construir.py --pf … --pm … --pps …` junta todo en `padel/datos.js` (no editar a mano). Emparejar tienda ↔ pala: misma marca, mismo año y mismas palabras salvo el jugador; si una dice Junior/Attack/Light/edición y la otra no, NO es la misma. Wallapop (robots cierra todo) y Vinted (403 y `/items` cerrado): no se leen; solo enlaces de búsqueda. Decathlon da 403: fuera.

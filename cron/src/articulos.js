@@ -122,11 +122,11 @@ async function recordarJuegos(env, f, { jr, jn, ini, now, hora, get }) {
     if (c.tipo === "q") {
       if (!(await quinielaVacia(env, jn))) { rs.sent[c.key] = now; cambio = true; continue; } // ya hay pronósticos: nada que avisar
       const pr = (jr.matches || []).filter((m) => m && !m.aplazado && m.date).sort((a, b) => (inicioJornada([a]) || 0) - (inicioJornada([b]) || 0))[0];
-      texto = "📝 <b>AHORA TOCA HACER LA QUINIELA</b>\n\nJornada " + jn + (pr ? " · empieza el " + pr.day + " " + pr.date + " a las " + pr.time : "") + "\nNadie ha puesto todavía ningún pronóstico.\n\n👉 https://edumr.es/futmondo/quiniela/";
+      texto = "📝 <b>AHORA TOCA HACER LA QUINIELA</b>\n\nJornada " + jn + (pr ? " · empieza el " + pr.day + " " + pr.date + " a las " + pr.time : "") + "\nNadie ha puesto todavía ningún pronóstico.\n\n👉 https://edumr.es/fantasy/quiniela/";
       img = IMG_QUINIELA;
     } else {
       const m = c.m;
-      texto = "🎯 <b>AHORA TOCA HACER LA PORRA</b>\n\n" + escT(String(m.home || "").replace(/ (CF|FC|SAD)$/, "")) + " – " + escT(String(m.away || "").replace(/^(RC|FC) /, "")) + " · " + ddDe(Date.parse(m.utcDate)) + " " + new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(m.utcDate)) + "\nNadie ha puesto todavía su resultado.\n\n👉 https://edumr.es/futmondo/porra/";
+      texto = "🎯 <b>AHORA TOCA HACER LA PORRA</b>\n\n" + escT(String(m.home || "").replace(/ (CF|FC|SAD)$/, "")) + " – " + escT(String(m.away || "").replace(/^(RC|FC) /, "")) + " · " + ddDe(Date.parse(m.utcDate)) + " " + new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(m.utcDate)) + "\nNadie ha puesto todavía su resultado.\n\n👉 https://edumr.es/fantasy/porra/";
       img = IMG_PORRA;
     }
     try {
@@ -248,7 +248,7 @@ async function avisarArticulo(env, f, it, now) {
   if (!chat) { try { chat = String(((await env.PORRA.get("tg:avisos:v1", "json")) || {}).chat || ""); } catch (e) {} }
   if (!chat) return;
   const hora = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hour12: false }).format(new Date(now))) % 24;
-  const text = "<b>" + (AVISO[it.art] || "📰 ARTÍCULO NUEVO") + "</b>\n\n" + escT(it.title) + "\nhttps://edumr.es/futmondo/guiafantasy/noticias/ed-" + it.id;
+  const text = "<b>" + (AVISO[it.art] || "📰 ARTÍCULO NUEVO") + "</b>\n\n" + escT(it.title) + "\nhttps://edumr.es/fantasy/guiafantasy/noticias/ed-" + it.id;
   try { await f("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text, parse_mode: "HTML", disable_notification: hora < 8, link_preview_options: { is_disabled: false, prefer_large_media: true, show_above_text: true } }) }); } catch (e) {}
 }
 
@@ -273,7 +273,7 @@ export async function publicarMercado(env, ps, now = Date.now()) {
       if (!chat) { try { chat = String(((await env.PORRA.get("tg:avisos:v1", "json")) || {}).chat || ""); } catch (e) {} }
       const hora = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Madrid", hour: "2-digit", hour12: false }).format(new Date(now)));
       if (chat) {
-        const r = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: "🏷️ <b>CHOLLO DEL DÍA</b>\n\n" + escT(a.title) + "\nhttps://edumr.es/futmondo/guiafantasy/noticias/ed-" + a.id, parse_mode: "HTML", disable_notification: hora < 8, link_preview_options: { is_disabled: false, prefer_large_media: true, show_above_text: true } }) });
+        const r = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: "🏷️ <b>CHOLLO DEL DÍA</b>\n\n" + escT(a.title) + "\nhttps://edumr.es/fantasy/guiafantasy/noticias/ed-" + a.id, parse_mode: "HTML", disable_notification: hora < 8, link_preview_options: { is_disabled: false, prefer_large_media: true, show_above_text: true } }) });
         if (r && r.ok) await env.PORRA.put("art:chollo:tg:v1", JSON.stringify({ k: clave, at: now }));
       }
     }
@@ -335,7 +335,7 @@ export async function publicarOnces(env, f = fetch, now = Date.now()) {
   if ((nueva || ed2) && env.TELEGRAM_BOT_TOKEN) {
     let chat = String(env.TELEGRAM_CHAT_ID || "");
     if (!chat) { try { chat = String(((await env.PORRA.get("tg:avisos:v1", "json")) || {}).chat || ""); } catch (e) {} }
-    if (chat) { try { await f("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: "🏆 <b>ONCES RECOMENDADOS" + (ed2 ? " · ACTUALIZADOS" : "") + "</b>\n\n" + escT(fin.title) + "\nhttps://edumr.es/futmondo/guiafantasy/noticias/ed-" + fin.id, parse_mode: "HTML", link_preview_options: { is_disabled: false, prefer_large_media: true, show_above_text: true } }) }); } catch (e) {} } // la vista previa es la portada del artículo (art-once.jpg)
+    if (chat) { try { await f("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ chat_id: chat, text: "🏆 <b>ONCES RECOMENDADOS" + (ed2 ? " · ACTUALIZADOS" : "") + "</b>\n\n" + escT(fin.title) + "\nhttps://edumr.es/fantasy/guiafantasy/noticias/ed-" + fin.id, parse_mode: "HTML", link_preview_options: { is_disabled: false, prefer_large_media: true, show_above_text: true } }) }); } catch (e) {} } // la vista previa es la portada del artículo (art-once.jpg)
   }
   return { publicado: fin.id, nueva, ed2, cambios };
 }

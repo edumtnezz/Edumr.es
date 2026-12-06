@@ -4,7 +4,7 @@
 | Sección | Dirección | Código | Reglas |
 |---|---|---|---|
 | Web principal | `/` | `index.html`, `styles.css`, `script.js`, `theme-init.js`, `theme.css` | PARTE C |
-| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/futmondo/` (Guía: `/futmondo/guiafantasy/`) | `futmondo/`, `functions/futmondo/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
+| Guía Fantasy / Futmondo (con Quiniela, Porra y La Puja) | `/fantasy/` (Guía: `/fantasy/guiafantasy/`) | `futmondo/`, `functions/futmondo/`, `functions/api/laquiniela/`, `functions/_lib/` (menos `palas*.mjs`), `cron/`, `puja-do/`, `tests/` (menos `palas.test.mjs`) | PARTE A |
 | Pádel (comparador de palas) | `/padel/` | `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`, `.github/workflows/palas-catalogo.yml` | PARTE B |
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
 
@@ -46,7 +46,7 @@ Para ver estilos/posiciones calculadas (depurar huecos, etc.) usar el CDP:
 - Comprueba y revisa las cosas tú mismo (entrar en la web, usar las APIs, comparar datos) en vez de pedirme datos que ya puedes consultar.
 
 ## Mapa rápido
-- Pádel (sección aparte, 30/11/2026, en /padel/): `padel/` + `functions/api/palas/` + `functions/_lib/palas.mjs`. Reglas y datos en CLAUDE.md → PARTE B «Pádel». No toca /futmondo.
+- Pádel (sección aparte, 30/11/2026, en /padel/): `padel/` + `functions/api/palas/` + `functions/_lib/palas.mjs`. Reglas y datos en CLAUDE.md → PARTE B «Pádel». No toca /fantasy.
 - Web principal: `index.html`, `styles.css`, `script.js`, `theme-init.js`.
 - Juegos (hub): `futmondo/` (hub), `futmondo/quiniela/`, `futmondo/porra/`, `futmondo/lapuja/`.
 - CSS compartido de los juegos: `futmondo/quiniela/quiniela.css`.
@@ -62,9 +62,9 @@ Para ver estilos/posiciones calculadas (depurar huecos, etc.) usar el CDP:
 - Secretos del repo: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`.
 - Ya NO hace falta `deploy.ps1` (ni el PC). Cualquier push despliega.
 - **Después de publicar**, el Action corre `scripts/smoke.mjs` (8 páginas + 4 APIs). Si la web se queda en blanco, sin datos o una API cae, el despliegue sale en rojo. Antes de dar algo por bueno, mira además con captura real a 390 px.
-- **Visitas**: `futmondo/vista.js` (sin cookies) → `/api/laquiniela/vista` → KV `st:v1:<día>` → `/futmondo/stats/` (noindex). Una visita por página y sesión.
+- **Visitas**: `futmondo/vista.js` (sin cookies) → `/api/laquiniela/vista` → KV `st:v1:<día>` → `/fantasy/stats/` (noindex). Una visita por página y sesión.
 
-# PARTE A — GUÍA FANTASY / FUTMONDO (`/futmondo/`)
+# PARTE A — GUÍA FANTASY / FUTMONDO (`/fantasy/`)
 
 ## 🔔 Avisos de Telegram (31/10/2026) — `cron/src/avisos.js`
 - Cron propio **cada minuto** (`* * * * *` en `cron/wrangler.toml`, rama en `cron/src/index.js`; posible porque Edu contrató el plan de pago de Cloudflare el 01/11/2026). Bot de Telegram solo para avisos.
@@ -102,7 +102,7 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - **Jornadas falsas (mock)**: football-data.org (plan gratis) limita a ~10 peticiones/min. Antes, si fallaba, `getJornadaRaw` devolvía una jornada INVENTADA (Real Madrid–Barcelona "mañana") y se veía como real (J9, J10 y J11 con el mismo partido). Ahora nunca se inventa: se sirve la última copia buena o una jornada vacía. Las jornadas terminadas se cachean 6 h. No abrir muchas jornadas de golpe desde el cliente sin pensar en este límite; si cambia el formato de la caché de `jornada`, subir también el prefijo de `swr.js` (`swr2:`…).
 
 - **Los clubes están en UN solo sitio: `futmondo/teams.js`** (`window.EduTeams`: `canon`, `href`, `alias`). Antes había tres listas con los mismos 20 equipos (teamCanon, CLUB_SLUG y ALI) y de ahí salió el fallo del Alavés (quedaba como `dep` porque la regla del Deportivo iba antes que la suya). Para añadir/cambiar un club, se toca SOLO esa tabla y se pasan los tests (`tests/teams.test.mjs`). Regla: las reglas más concretas van primero (`/alaves/` antes de `/coruna|depor/`).
-- **Páginas de partido rotas (13/10/2026)**: un trozo de código suelto (`formOf(p)` sin `p`) metido en `buildOtherMatches` hizo que NINGÚN partido cargara («No se pudo cargar el partido»). Tras CUALQUIER cambio en `mercado.js`, abrir una página de partido real (`/futmondo/guiafantasy/partido/<local>-<visitante>?j=N`, jornada abierta y jornada terminada) y mirar la consola; el error se escribe como `partido: …`. Pasar también `eslint no-undef` antes de subir.
+- **Páginas de partido rotas (13/10/2026)**: un trozo de código suelto (`formOf(p)` sin `p`) metido en `buildOtherMatches` hizo que NINGÚN partido cargara («No se pudo cargar el partido»). Tras CUALQUIER cambio en `mercado.js`, abrir una página de partido real (`/fantasy/guiafantasy/partido/<local>-<visitante>?j=N`, jornada abierta y jornada terminada) y mirar la consola; el error se escribe como `partido: …`. Pasar también `eslint no-undef` antes de subir.
 
 - **Jugadores repetidos en el campo (01/11/2026)**: FutbolFantasy metió una 2ª tanda de 11 (sin posición ni %) en el bloque de titulares y salían 22 por equipo. Defensa en 3 capas: `cleanStarters` (`functions/_lib/starters.mjs`: solo con posición, sin repetidos, máx. 11) en `getFFTeam` y de nuevo en `/once`; `alineacion.js` también quita repetidos y corta en 11; tests en `tests/` que corre el GitHub Action ANTES de publicar (si fallan, no se despliega). Si se toca el lector de FutbolFantasy, añadir/ajustar el test.
 
@@ -119,7 +119,7 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - **Modelo E2** (`filasModelo`, `entrenarModelo`, `probModelo` en `functions/_lib/analitica.mjs`; pesos en KV `an:modelo:v1`, se reentrena cada 12 h): regresión logística con titularidad de los 5 últimos partidos, suplente, minutos, tasa de temporada, racha sin jugar, peso y hueco frente al último titular de su línea. Probado en jornadas 6–12 (entrena 6–9, mide 10–12): Brier 0,1576 → 0,1440 y 8,22 → 8,52 aciertos de 11. **En sombra**: no se enseña; `/analitica` → `duelo.modelo2` compara Brier de E2, E y F con los mismos jugadores. Regla: pasa a ser la E de la web solo si gana a E en el duelo real con 3 jornadas medidas.
 
 ## Alineación comparativa (20/11/2026, privada)
-- Página `/futmondo/comparativa/` (enlace «Alineación comparativa» en el menú Más, solo si `/me` dice admin) + ruta `comparativa` (403 si no es admin). Pestañas: Jugados (cada equipo: nuestro once X/11 contra FF Y/11; cada jugador con foto, E y F en verde/rojo según acertó, sus últimos 5 partidos T/S/– y el porqué de nuestra E: `situacion` → `SIT_TXT`), Próximos (lo que marca cada uno ahora) y Qué aprendemos (`aprendizaje`: por situación, E media, F media y % real de titulares).
+- Página `/fantasy/comparativa/` (enlace «Alineación comparativa» en el menú Más, solo si `/me` dice admin) + ruta `comparativa` (403 si no es admin). Pestañas: Jugados (cada equipo: nuestro once X/11 contra FF Y/11; cada jugador con foto, E y F en verde/rojo según acertó, sus últimos 5 partidos T/S/– y el porqué de nuestra E: `situacion` → `SIT_TXT`), Próximos (lo que marca cada uno ahora) y Qué aprendemos (`aprendizaje`: por situación, E media, F media y % real de titulares).
 - **Once oficial guardado** (KV `an:conf:v1`, clave `jornada:club`): Comuniate lo quita al acabar el partido (por eso el Athletic–Espanyol no se puntuó). Se apunta en cuanto se ve y, si no se vio, se lee de FotMob (`titularesFotmob`, `matchDetails` → `content.lineup.*.starters`, solo partidos ya empezados). Clave de club FotMob: `fmKey` («Deportivo Alavés» → alave).
 - Comprobación desde fuera sin sesión: `/api/laquiniela/analitica?detalle=1` (lo mismo sin fotos).
 
@@ -154,7 +154,7 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 ## 📰 Noticias propias y administrador de noticias (07/11/2026)
 - Web pública `/noticias`: SOLO noticias propias publicadas (KV `own:news:v1`, enlace `https://edumr.es/n/<id>`, slug web `ed-<id>`) + cajón de Futmondo. Nada copiado de otras webs.
 - `noticia?u=` de una web externa: solo administrador; para el resto devuelve `{removed:true}`. `noticias-rapido`: solo administrador.
-- Panel privado `/futmondo/admin-noticias/` (noindex): lo ya guardado (borradores antiguos y publicadas), Redactor (vídeos leídos, con el motivo si no se publicó), Comparar (FutbolFantasy/Comuniate/Jornada Perfecta solo para ver) y Estado. El redactor ya no crea borradores. API `admin-noticias` (GET/POST) solo con `isAdmin`.
+- Panel privado `/fantasy/admin-noticias/` (noindex): lo ya guardado (borradores antiguos y publicadas), Redactor (vídeos leídos, con el motivo si no se publicó), Comparar (FutbolFantasy/Comuniate/Jornada Perfecta solo para ver) y Estado. El redactor ya no crea borradores. API `admin-noticias` (GET/POST) solo con `isAdmin`.
 - Telegram no avisa de noticias de otras webs. Esas piezas solo se comparan en el panel (`ff:news:cron:v1`, `rd:cmp:v1`, `rd:ext:v1`).
 - Fuentes del redactor: las de `FUENTES` en `cron/src/redactor.js` y la tabla de ESTADO.md (09/11). Athletic y Alavés no se añaden. El resto de la guía del redactor está en `docs/redactor.md`.
 - 07/11: publica una noticia por jugador (clave `videoId:jugador`), miniatura del vídeo si `robots.txt` de i.ytimg.com lo permite, Telegram con foto y enlace a la web.
@@ -166,7 +166,7 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 # PARTE B — PÁDEL (`/padel/`)
 
 ## Pádel (sección aparte, 30/11/2026)
-- Código: `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`. No toca `/futmondo` ni la Guía Fantasy. Dirección única: `/padel/` (no usar `/palas` ni `/paddle`).
+- Código: `padel/`, `functions/api/palas/`, `functions/_lib/palas.mjs` y `palas-tiendas.mjs`, `scripts/palas/`, `tests/palas.test.mjs`. No toca `/fantasy` ni la Guía Fantasy. Dirección única: `/padel/` (no usar `/palas` ni `/paddle`).
 - Reglas completas, fuentes, listas y decisiones de Edu: CLAUDE.md → PARTE B → «Pádel». Léelas antes de tocar nada de pádel.
 - Resumen de las reglas de Edu para pádel (las de CLAUDE.md): nunca inventar (sin fuente = «sin dato»; lo deducido con una regla se dice); comprobar yo la web y las fuentes; poco texto y mucho visual, nada de aspecto «IA»; móvil primero, sin saltos; botón de vuelta = flecha en círculo + nombre del sitio; si una fuente falla, el último dato bueno.
 

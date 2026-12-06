@@ -154,7 +154,7 @@ export async function publicarPartes(env, f = fetch, now = Date.now()) {
     if (!chat) { try { chat = String(((await env.PORRA.get("tg:avisos:v1", "json")) || {}).chat || ""); } catch (e) {} }
     for (const it of nuevas) {
       if (!chat || now - it.publishedAt > (it.corrige ? 12 : 2) * 3600000) continue;
-      const text = "<b>" + escT(it.title) + "</b>\n" + escT(it.lead) + "\n\nhttps://edumr.es/futmondo/guiafantasy/noticias/ed-" + it.id;
+      const text = "<b>" + escT(it.title) + "</b>\n" + escT(it.lead) + "\n\nhttps://edumr.es/fantasy/guiafantasy/noticias/ed-" + it.id;
       const api = "https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/";
       const post = (m, body) => f(api + m, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       try {

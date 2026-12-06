@@ -14,7 +14,7 @@ import { publicarMercado } from "./articulos.js";
 // Sin TELEGRAM_BOT_TOKEN (secreto de Cloudflare) no hace nada.
 
 const SITE = "https://edumr.es/api/laquiniela/";
-const WEB = "https://edumr.es/futmondo/guiafantasy/";
+const WEB = "https://edumr.es/fantasy/guiafantasy/";
 const NEWS_PFX = "https://www.futbolfantasy.com/laliga/noticias/";
 // Enlace del aviso: las noticias de otras webs ya no se publican en la nuestra, así que el aviso (privado, solo para ti)
 // lleva al artículo original; Telegram saca de él la miniatura. Las noticias propias llevan a nuestra web.
@@ -608,7 +608,7 @@ const PTS_Q_KEY = "tg:puntos-cola:v1";
 const PTS_SENT_KEY = "tg:puntos-enviados:v1"; // partidos YA avisados: un partido se avisa una sola vez, pase lo que pase con la cola
 const ptsClave = (it) => Number(it.j) + "|" + String(it.home) + "|" + String(it.away);
 export function textoPuntos(it) {
-  const enlace = it.art && /^[a-z0-9]+$/.test(String(it.art)) ? "https://edumr.es/futmondo/guiafantasy/noticias/ed-" + it.art : WEB; // el artículo con todos los puntos
+  const enlace = it.art && /^[a-z0-9]+$/.test(String(it.art)) ? "https://edumr.es/fantasy/guiafantasy/noticias/ed-" + it.art : WEB; // el artículo con todos los puntos
   const m = it.marcador && /^\d{1,2} - \d{1,2}$/.test(String(it.marcador)) ? String(it.marcador).replace(" - ", "-") : "";
   const cab = esc(it.home) + (m ? " " + m + " " : " – ") + esc(it.away) + " (J" + Number(it.j) + ")";
   // Resumen corto: los puntos de todos los jugadores de cada equipo (de mayor a menor), una línea por equipo. Sin datos de jugadores: solo el partido.

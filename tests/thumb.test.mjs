@@ -6,7 +6,7 @@ import path from "node:path";
 
 const ctx = { window: {} };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(path.join("futmondo", "thumb.js"), "utf8"), ctx);
+vm.runInContext(fs.readFileSync(path.join("fantasy", "thumb.js"), "utf8"), ctx);
 const T = ctx.window.EduThumb;
 
 // Hechos de la semana (8 nov 2026), redactados aquí. No son frases de FutbolFantasy.

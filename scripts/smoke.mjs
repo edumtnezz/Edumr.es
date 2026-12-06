@@ -7,18 +7,18 @@ const intentos = Number(process.env.SMOKE_TRIES || 6);
 
 const paginas = [
   { ruta: "/", debe: ["Aplicaciones y automatizaciones"] },
-  { ruta: "/futmondo/", debe: ["Futmondo"] },
-  { ruta: "/futmondo/guiafantasy/", debe: ["Guía Fantasy", "teams.js"] },
-  { ruta: "/futmondo/quiniela/", debe: ["Quiniela"] },
-  { ruta: "/futmondo/porra/", debe: ["Porra"] },
-  { ruta: "/futmondo/lapuja/", debe: ["Puja"] },
+  { ruta: "/fantasy/", debe: ["Futmondo"] },
+  { ruta: "/fantasy/guiafantasy/", debe: ["Guía Fantasy", "teams.js"] },
+  { ruta: "/fantasy/quiniela/", debe: ["Quiniela"] },
+  { ruta: "/fantasy/porra/", debe: ["Porra"] },
+  { ruta: "/fantasy/lapuja/", debe: ["Puja"] },
   { ruta: "/equipos", debe: ["Equipos"] },
   // La ficha del club se pinta con JavaScript: del HTML solo se puede comprobar
   // que responde (el contenido se revisa a mano con captura).
   { ruta: "/equipos/alaves", debe: [] },
-  { ruta: "/futmondo/stats/", debe: ["Visitas"] },
+  { ruta: "/fantasy/stats/", debe: ["Visitas"] },
   { ruta: "/padel/", debe: ["Pádel", "datos.js"] },
-  { ruta: "/futmondo/admin/", debe: ["Administración"] },
+  { ruta: "/fantasy/admin/", debe: ["Administración"] },
 ];
 
 const apis = [
