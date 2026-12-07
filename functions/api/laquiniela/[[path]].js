@@ -13,7 +13,7 @@ import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
 import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
 import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico, registroFutmondo } from "../../_lib/formaciones.mjs";
-import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, probarPesos, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
+import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, probarPesos, zonasJugador, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
 import { cuerpoAHtml } from "../../_lib/noticia-cuerpo.mjs";
 import { partidosPasados, jornadaDeArchivo } from "../../_lib/porra-historial.mjs";
 import { minutosEnAlineacion, partidoDelDia } from "../../_lib/fotmob-min.mjs";
@@ -2835,7 +2835,9 @@ async function fmPartRellenar(env) {
   for (let vueltas = 0; vueltas < 6 && leidos < 30; vueltas++) {
     const r = await futbolPost("/2/match/bydate", header, { from: st.cur, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null);
     const ms = soloLaLiga(r && r.answer && r.answer.matches);
-    const pend = ms.filter((m) => m && m.st === "F" && !st.hechos[m._id]);
+    // fm:part también guarda dónde jugó cada titular (hueco 1-11 + formación) para saber en qué zona juega (st.p, st.hp = partidos ya leídos para eso)
+    st.p = st.p || {}; st.hp = st.hp || {};
+    const pend = ms.filter((m) => m && m.st === "F" && (!st.hechos[m._id] || !st.hp[m._id]));
     for (const m of pend.slice(0, 30 - leidos)) {
       const f = await futbolPost("/2/match/fetchmatch", header, { matchId: m._id, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null);
       const mt = f && f.answer && f.answer.match;
@@ -2843,8 +2845,9 @@ async function fmPartRellenar(env) {
       for (const lado of ["h", "a"]) for (const x of ((mt[lado] || {}).ps) || []) {
         const s0 = x && x.s; if (!s0 || !s0.p || !s0.rn || !s0.st) continue;
         (st.r[s0.rn] = st.r[s0.rn] || {})[s0.p] = s0.st;
+        if (s0.st === "st" && s0.pos >= 1 && mt[lado] && mt[lado].f) (st.p[s0.rn] = st.p[s0.rn] || {})[s0.p] = s0.pos + "|" + mt[lado].f;
       }
-      st.hechos[m._id] = 1; leidos++; cambio = true;
+      st.hechos[m._id] = 1; st.hp[m._id] = 1; leidos++; cambio = true;
     }
     if (pend.length > leidos) break; // quedan partidos de esta semana para la próxima pasada
     // Semana hecha: siguiente (sin pasar de hoy; la semana actual se vuelve a mirar hasta que acaben sus partidos)
@@ -6873,6 +6876,13 @@ async function handleGet({ request, env: env0, params }) {
     if (url.searchParams.has("run")) { try { return json({ ok: true, result: await analiticaRun(env, url.searchParams.has("calc") ? "calc" : url.searchParams.has("reset")) }); } catch (e) { return json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); } }
     // Datos de partida (titularidades y minutos por jugador y jornada, de Futmondo): para comprobar reglas nuevas contra jornadas pasadas
     // Detalle de los últimos duelos (sin fotos) para comprobarlos desde fuera; lo mismo que enseña la comparativa privada
+    if (url.searchParams.has("zonas")) {
+      const [fp, ds] = await Promise.all([env.PORRA.get(FM_PART, "json"), env.PORRA.get(AN_DS, "json")]);
+      const p = (fp && fp.p) || {}; const ids = new Set(); for (const m of Object.values(p)) for (const id of Object.keys(m)) ids.add(id);
+      const q = (url.searchParams.get("q") || "").toLowerCase();
+      const ej = Object.values(ds || {}).filter((x) => q && String(x.n || x.name || "").toLowerCase().includes(q)).slice(0, 12).map((x) => ({ nombre: x.n || x.name, club: x.t, zonas: zonasJugador(p, x.id, null) }));
+      return json({ ok: true, partidosLeidos: Object.keys((fp && fp.hp) || {}).length, de: Object.keys((fp && fp.hechos) || {}).length, jornadas: Object.keys(p).length, jugadores: ids.size, ej });
+    }
     if (url.searchParams.has("pesos")) {
       const duelo = await env.PORRA.get(AN_DUELO, "json");
       const res = ((duelo && duelo.resultados) || []).filter((r) => r.real && r.pf);

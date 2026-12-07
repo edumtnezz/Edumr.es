@@ -303,6 +303,31 @@ export function relevo(filas, tope, modo) {
   return out;
 }
 
+// ZONA DONDE JUEGA (07/12/2026, idea de Edu: «lee dónde juega cada jugador y en qué posición»).
+// Futmondo da, de cada titular, su hueco (1-11) y la formación («4231»). Dentro de cada línea el primer hueco es la derecha y el último la izquierda
+// (comprobado con Valverde/Cucurella, Hugo Rincón/Yuri, Eric García/Cancelo y los extremos del 4-2-3-1). En la línea de tres delanteros el orden no es fiable
+// (Barça: Yamal, Raphinha, Gordon), por eso ahí no se distinguen extremos y punta: todos «DEL».
+export function zonaDeSlot(pos, forma) {
+  const p = Number(pos), L = String(forma || "").split("").map(Number).filter((n) => n > 0);
+  if (p === 1) return "POR";
+  if (!(p >= 2 && p <= 11) || L.reduce((a, b) => a + b, 0) !== 10) return null;
+  let k = p - 2, li = 0; while (k >= L[li]) { k -= L[li]; li++; }
+  const n = L[li], ultima = li === L.length - 1, primeraMedia = li === 1;
+  if (li === 0) return n <= 3 ? "CEN" : k === 0 ? "LD" : k === n - 1 ? "LI" : "CEN";
+  if (ultima) return "DEL";
+  if (n === 1) return primeraMedia ? "PIV" : "MP";
+  if (n === 2) return "PIV";
+  if (n === 3) return primeraMedia ? "PIV" : k === 0 ? "EXD" : k === 2 ? "EXI" : "MP";
+  const ancho = L[0] <= 3 ? ["LD", "LI"] : ["EXD", "EXI"];
+  return k === 0 ? ancho[0] : k === n - 1 ? ancho[1] : "PIV";
+}
+// Zonas de un jugador (cuántas veces titular en cada una) con los partidos anteriores a la jornada j. fp = fm:part:v1.p
+export function zonasJugador(fp, id, j) {
+  const z = {};
+  for (const [rn, m] of Object.entries(fp || {})) { if (j != null && Number(rn) >= j) continue; const v = m && m[id]; if (!v) continue; const [pos, forma] = String(v).split("|"); const zn = zonaDeSlot(pos, forma); if (zn) z[zn] = (z[zn] || 0) + 1; }
+  return z;
+}
+
 // PESOS POR SITUACIÓN (07/12/2026): ¿cuánto pesa lo nuestro frente a FutbolFantasy según el tipo de jugador?
 // grupo: «fijo» (portero/fijo de campo), «vuelve» (rotado o que vuelve) y «sin» (sin patrón claro). w = peso de lo nuestro (0-1).
 // Devuelve por jornada: Brier y titulares acertados de 11. Sirve para elegir pesos en unas jornadas y comprobarlos en otras.
