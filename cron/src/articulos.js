@@ -6,6 +6,7 @@ import { emparejar } from "../../functions/_lib/estados.mjs";
 import { oncesArticulo, cambiosOnce } from "../../functions/_lib/onces.mjs";
 
 const OWN_KEY = "own:news:v2", K_ST = "art:st:v1", SITE = "https://edumr.es/api/laquiniela/";
+const FMT_HOY = 2; // súbelo para rehacer el «Hoy juegan» de hoy (sin aviso de Telegram)
 const FORMATO = 5; // súbelo cuando cambie el formato de las filas para rehacer los artículos publicados
 const escT = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -160,8 +161,11 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
   let tipos;
   let diario = null; // { t, dd } si toca un artículo de día de partido
   let jRes = null;
+  let rehacerHoy = false; // nuevo diseño del «Hoy juegan»: se reescribe el de hoy conservando su hora y sin aviso
   if (rehacer) {
     tipos = PLAN.map((x) => x.t).filter((t) => own.some((x) => x.id === t + jn));
+  } else if (st.vh !== FMT_HOY && st.done["arthoy" + ddDe(now)] && own.some((x) => x.art === "arthoy" && ddDe(x.publishedAt || 0) === ddDe(now))) {
+    diario = { t: "arthoy", dd: ddDe(now) }; tipos = ["arthoy"]; rehacerHoy = true;
   } else {
     // ¿Está completa la jornada anterior? Todos sus partidos (menos aplazados) con su artículo de puntos, o todos terminados hace 24 h.
     let listo = false;
@@ -228,7 +232,7 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
     const prev = own.find((x) => x.art === t);
     // Una sola edición viva de cada tipo; los diarios conservan los de los últimos 3 días (cada día tiene su artículo)
     own = DIARIOS.has(t) ? own.filter((x) => x.id !== a.id && !(x.art === t && now - (x.publishedAt || 0) > 3 * 86400000)) : own.filter((x) => x.art !== t);
-    const pa = rehacer && prev && prev.publishedAt ? prev.publishedAt : now; // al rehacer por formato se conserva su hora original
+    const pa = (rehacer || rehacerHoy) && prev && prev.publishedAt ? prev.publishedAt : now; // al rehacer por formato se conserva su hora original
     const it = { id: a.id, title: a.title, lead: a.lead, body: a.body, status: "published", createdAt: pa, publishedAt: pa, thumb: "", club: "", players: a.players, tipo: "articulo", auto: "articulo", art: t, f: 1, fp: (a.body.match(/^@ (\S+) \|/m) || [])[1] || "" };
     own.unshift(it); nuevas.push(it);
   }
@@ -236,9 +240,10 @@ export async function publicarArticulos(env, f = fetch, now = Date.now()) {
   const ks = Object.keys(st.done);
   if (ks.length > 200) for (const k of ks.sort((a, b) => st.done[a] - st.done[b]).slice(0, ks.length - 150)) delete st.done[k];
   st.v = FORMATO;
+  if (rehacerHoy || !st.vh) st.vh = FMT_HOY;
   await env.PORRA.put(K_ST, JSON.stringify(st));
   // Un aviso de Telegram por artículo, con su portada como vista previa (como los onces y el chollo)
-  if (nuevas.length && !rehacer) for (const it of nuevas) await avisarArticulo(env, f, it, now);
+  if (nuevas.length && !rehacer && !rehacerHoy) for (const it of nuevas) await avisarArticulo(env, f, it, now);
   return { nuevas: nuevas.map((x) => x.id) };
 }
 

@@ -4416,7 +4416,7 @@
     const hs = [...art.querySelectorAll(":scope > h3.nw-h")];
     hs.forEach((h) => {
       const t = h.textContent.toLowerCase();
-      const tono = /once/.test(t) ? "once" : /siguen de baja|baja larga|vender|pierden|bajan|mala racha|crisis|decepci|le cambian|sancionados|apercibidos|dif[ií]cil/.test(t) ? "ko" : /volver|vuelven|disponibles|fichar|subid|subiendo|suben|chollo|en racha|mejor|recambio|f[aá]cil/.test(t) ? "ok" : "nt";
+      const tono = /once/.test(t) ? "once" : /apercibid/.test(t) ? "am" : /siguen de baja|baja larga|vender|pierden|bajan|mala racha|crisis|decepci|le cambian|sancionados|apercibidos|dif[ií]cil/.test(t) ? "ko" : /volver|vuelven|disponibles|fichar|subid|subiendo|suben|chollo|en racha|mejor|recambio|f[aá]cil/.test(t) ? "ok" : "nt";
       const sec = el("section", "art-sec art-sec-" + tono);
       h.parentNode.insertBefore(sec, h);
       let n = h;
@@ -4508,7 +4508,8 @@
     const rows = [...art.querySelectorAll(".art-pl[data-pid], .art-gr[data-pid]")];
     if (!rows.length) return;
     const millones = (v) => (v / 1e6).toFixed(1).replace(".", ",") + " M";
-    const pon = () => rows.forEach((r) => {
+    let maxV = 1;
+    const pon = () => { maxV = Math.max(1, ...rows.map((r) => { const q = (all || []).find((x) => String(x.id) === r.dataset.pid); return q ? Number(q.value) || 0 : 0; })); rows.forEach((r) => {
       if (r.dataset.ok) return;
       const p = (all || []).find((q) => String(q.id) === r.dataset.pid);
       if (!p) return;
@@ -4538,13 +4539,17 @@
         const img0 = club.querySelector("img"); if (img0) img0.remove(); // el escudo ya va en la foto
         const t = r.querySelector(".art-pl-t"), nt = t.querySelector(".art-pl-nt");
         t.insertBefore(club, nt || null);
+        // Media y valor (Edu, 07/12: sin partidos). El valor con una barra frente al más caro del artículo.
         const st = el("span", "apc-st");
-        [[Number(p.avg) ? String(Math.round(p.avg * 10) / 10).replace(".", ",") : "—", "Media"], [p.matches || 0, "Partidos"], [millones(p.value || 0), "Valor"]].forEach(([v, k]) => { const c = el("span"); c.appendChild(el("b", null, String(v))); c.appendChild(el("small", null, k)); st.appendChild(c); });
+        const cm = el("span"); cm.appendChild(el("b", null, Number(p.avg) ? String(Math.round(p.avg * 10) / 10).replace(".", ",") : "—")); cm.appendChild(el("small", null, "Media")); st.appendChild(cm);
+        const cv = el("span", "apc-val"); cv.appendChild(el("b", null, millones(p.value || 0)));
+        const tr = el("i"), fl = el("u"); fl.style.width = Math.max(4, Math.round(((p.value || 0) / maxV) * 100)) + "%"; tr.appendChild(fl); cv.appendChild(tr);
+        st.appendChild(cv);
         r.appendChild(st);
       }
       r.classList.add("club-link"); r.setAttribute("role", "link"); r.tabIndex = 0;
       r.addEventListener("click", () => openFicha(p));
-    });
+    }); };
     if (all && all.length) pon(); else load().then(pon).catch(() => {});
   }
   function leadCard(x, open, conResumen) {

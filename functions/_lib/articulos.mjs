@@ -384,13 +384,14 @@ export function hoyJuegan(ps, jr, dd) {
   const bajas = hoy.filter((p) => (p.est === "lesionado" || p.est === "sancionado") && p.matches >= 5 && p.avg >= 4).sort((a, b) => b.avg - a.avg).slice(0, 8);
   const dudas = hoy.filter((p) => p.est === "duda" && p.matches >= 5 && p.avg >= 5).sort((a, b) => b.avg - a.avg).slice(0, 5);
   const aperc = hoy.filter((p) => p.est === "apercibido" && p.matches >= 5 && p.avg >= 5).sort((a, b) => b.avg - a.avg).slice(0, 6);
-  const mejores = hoy.filter((p) => libre(p) && p.matches >= 6 && (p.prob || 0) >= 85).sort((a, b) => b.avg - a.avg).slice(0, 6);
+  const mejores = hoy.filter((p) => libre(p) && p.matches >= 6 && (p.prob || 0) >= 85).sort((a, b) => b.avg - a.avg).slice(0, 5);
   return item(idDia("arthoy", dd), "Hoy " + (dia ? dia + " " : "") + dd + ": " + ms.length + (ms.length === 1 ? " partido" : " partidos") + " de LaLiga", "Partidos, bajas y los jugadores a seguir hoy.", [
-    { titulo: "Partidos de hoy", nota: "", filas: partidos },
+    // Orden pedido por Edu (07/12/2026): primero los 5 mejores que juegan hoy, luego bajas, dudas, apercibidos y al final los partidos
+    { titulo: "Los mejores que juegan hoy", nota: "Mejor media entre los que tienen 85 % o más de probabilidad de jugar.", filas: mejores.map((p) => fila(p, dec(p.avg), "de media", p.prob + " % de jugar")) },
     { titulo: "Bajas de hoy", nota: "No juegan: lesionados y sancionados con media de 4 o más.", filas: bajas.map((p) => fila(p, p.est === "sancionado" ? "Sancionado" : "Baja", "no juega hoy")) },
     { titulo: "Dudas", nota: "Su estado dice duda: pueden no jugar.", filas: dudas.map((p) => fila(p, "Duda", "estado")) },
-    { titulo: "Apercibidos que juegan hoy", nota: "Una amarilla más y se pierden el siguiente partido.", filas: aperc.map((p) => fila(p, "A una", "amarilla de la sanción")) },
-    { titulo: "Los mejores que juegan hoy", nota: "Mejor media entre los que tienen 85 % o más de probabilidad de jugar.", filas: mejores.map((p) => fila(p, dec(p.avg), "de media", p.prob + " % de jugar")) },
+    { titulo: "Apercibidos que juegan hoy", nota: "Una amarilla más y se pierden el siguiente partido.", filas: aperc.map((p) => fila(p, "A una amarilla", "de sanción")) },
+    { titulo: "Partidos de hoy", nota: "", filas: partidos },
   ], mejores.map((p) => p.name));
 }
 
