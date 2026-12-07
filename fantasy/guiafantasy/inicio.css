@@ -8,7 +8,7 @@
 :is(#inicioTop,#tab-inicio) [hidden]{display:none!important}
 :is(#inicioTop,#tab-inicio) .tick{background:#0b0f14;color:#fff;overflow:hidden;white-space:nowrap;border-top:1px solid #1e293b}
 :is(#inicioTop,#tab-inicio) .tick-tr{display:inline-flex;padding:9px 0;animation:ini-tk 70s linear infinite}
-:is(#inicioTop,#tab-inicio) .tick:hover .tick-tr{animation-play-state:paused}
+@media (hover:hover) and (pointer:fine){:is(#inicioTop,#tab-inicio) .tick:hover .tick-tr{animation-play-state:paused}}
 :is(#inicioTop,#tab-inicio) .tick a{display:inline-flex;align-items:center;gap:8px;padding:0 14px;border-right:1px solid #1e293b;font-size:13px;font-weight:600}
 @keyframes ini-tk{to{transform:translateX(-50%)}}
 :is(#inicioTop,#tab-inicio) .pill{display:inline-flex;align-items:center;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 8px;border-radius:999px;line-height:1;flex:none}
@@ -124,7 +124,7 @@
 :is(#inicioTop,#tab-inicio) td .bar.d{background:var(--re)}
 :is(#inicioTop,#tab-inicio) tr.gap td{text-align:center;color:var(--mu);border:0;padding:0}
 :is(#inicioTop,#tab-inicio) .same{display:block;border:1.5px dashed #cbd5e1;border-radius:14px;padding:12px;text-align:center;font-size:13px;color:var(--mu);font-weight:700;margin-bottom:10px}
-@media (prefers-reduced-motion:reduce){:is(#inicioTop,#tab-inicio) .tick-tr,:is(#inicioTop,#tab-inicio) .gm .pr .dot{animation:none}}
+@media (prefers-reduced-motion:reduce){:is(#inicioTop,#tab-inicio) .gm .pr .dot{animation:none}}
 :is(#inicioTop,#tab-inicio) .nr .th .eth-st2 .eth-tx{justify-content:center;gap:9px;top:0;bottom:0;padding:0}
 :is(#inicioTop,#tab-inicio) .nr .th .eth-st2 .eth-sb{display:none}
 :is(#inicioTop,#tab-inicio) .nr .th .eth-st2 .eth-nm{font-size:19px;line-height:1.05;-webkit-line-clamp:2;padding-bottom:.2em}
@@ -159,6 +159,15 @@
 :is(#inicioTop,#tab-inicio) .gm .mid .lv{color:var(--re)}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio){--bg:#0b0f14;--card:#141b24;--line:#243040;--tx:#e8edf3;--mu:#94a3b8}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .clubs{background:#0f151c}
+/* Cinta de noticias: negra en modo claro (arriba) y blanca en modo oscuro, para que destaque en los dos */
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick{background:#fff;color:#0f172a;border-top-color:#e2e8f0;border-bottom:1px solid #e2e8f0}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick a{border-right-color:#e2e8f0}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-baja{background:#fee2e2;color:#b91c1c}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-alta{background:#dcfce7;color:#15803d}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-duda{background:#fef3c7;color:#b45309}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-articulo{background:#dbeafe;color:#1d4ed8}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-nota{background:#f1f5f9;color:#334155}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-sancion{background:#ede9fe;color:#6d28d9}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .i-seg{background:#1b2431}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .i-seg button.on{background:#2a3547;color:#fff}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .chol-st div,html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .chol-vg div{background:#1b2431}

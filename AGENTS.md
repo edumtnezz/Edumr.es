@@ -173,6 +173,8 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - **La Puja oculta**: quitada de la barra de cristal y de «Juegos» en las 5 páginas con barra (`fantasy/index.html`, `quiniela`, `porra`, `lapuja`, `cuenta`) y del texto de la cuenta. La página `/fantasy/lapuja/` sigue existiendo (se entra por su dirección). Para volver a enseñarla, añadir otra vez su enlace a la barra (y a `tests/barra.test.mjs`).
 - La barra de cristal (`.gd`) lleva `z-index: 100` para quedar siempre por encima de la barra de pestañas de cada juego (`.cx-header`, 60).
 
+- **Cinta de noticias del Inicio (07/12/2026, pedido de Edu)**: negra en modo claro y BLANCA en modo oscuro (`.tick` en `inicio.css`, con sus pastillas en versión clara sobre el blanco). Siempre en movimiento: la pausa al pasar el ratón solo vale con ratón real (`@media (hover:hover) and (pointer:fine)`; en el móvil `:hover` se queda pegado tras tocar y la cinta se paraba) y NO se apaga con «reducir movimiento» del sistema. No volver a poner ninguna de las dos cosas.
+
 # PARTE B — PÁDEL (`/padel/`)
 
 ## Pádel (sección aparte, 30/11/2026)
