@@ -4027,7 +4027,7 @@
       const ph = el("div", "mbc-photo");
       const im = el("img", "mbc-img"); im.loading = "lazy"; im.alt = ""; im.src = p.photo || "/img/avatar.svg";
       im.addEventListener("error", () => { if (im.getAttribute("src") !== "/img/avatar.svg") im.src = "/img/avatar.svg"; }, { once: true });
-      ph.appendChild(posRing(im, p.role, p.role2));
+      ph.appendChild(im); // sin anillo de colores: la posición va en su etiqueta (Edu, 07/12)
       const sti = statusInfo(p.status);
       if (sti) ph.appendChild(el("span", "mcard-badge " + sti.cls, sti.label));
       c.appendChild(ph);
@@ -4530,7 +4530,7 @@
         // cifra grande en una pastilla del color del apartado y media · partidos · valor en una tira
         r.classList.add("apc");
         const ph = el("span", "apc-ph");
-        ph.appendChild(posRing(im, p.role, p.role2));
+        ph.appendChild(im); // sin anillo de colores: la posición va en su etiqueta (Edu, 07/12)
         if (p.logo) { const cb = el("img", "apc-cr"); cb.alt = ""; cb.loading = "lazy"; cb.src = p.logo; cb.addEventListener("error", () => cb.remove()); ph.appendChild(cb); }
         r.insertBefore(ph, r.querySelector(".art-pl-t"));
         const pc = roleBadge(p.role);
