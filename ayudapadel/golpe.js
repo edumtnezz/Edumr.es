@@ -51,7 +51,11 @@ if (!con3d) {
 } else {
   // marcas de paso en la barra
   const N0 = () => (v3d ? v3d.N - 1 : 1);
-  function marcas(N) { $("marks").innerHTML = T.slice(1).map((x) => '<i style="left:' + (x.p.f[0] / (N - 1)) * 100 + '%"></i>').join(""); }
+  function marcas(N) {
+    const box = $("marks");
+    box.textContent = "";
+    T.slice(1).forEach((x) => { const i = document.createElement("i"); i.style.left = (x.p.f[0] / (N - 1)) * 100 + "%"; box.appendChild(i); });
+  }
   window.__marcas = marcas;
 }
 
