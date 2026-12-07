@@ -226,3 +226,9 @@ button.cl2-row { cursor: pointer; }
   .cl2-score b { font-size: 1.8rem; }
   .cl2-g-score { min-width: 76px; font-size: 1.8rem; }
 }
+
+/* Pestañas de La Quiniela y La Porra (07/12/2026, pedido de Edu): las dos juntas, una al lado de la otra
+   (en el móvil quedaban «Mi quiniela» pegada a la izquierda y «Clasificación» a la derecha). Mitad y mitad. */
+.cx-sub .tabs.tabs-2 { width: 100%; max-width: 440px; justify-content: center; gap: 0; overflow: visible; margin-left: auto !important; margin-right: auto !important; }
+.cx-sub .tabs.tabs-2 .tab { flex: 1 1 0; min-width: 0; text-align: center; padding: 15px 8px; font-size: .9rem; }
+.cx-sub .tabs.tabs-2 .tab:not(.active) { border-bottom: 2px solid transparent !important; }

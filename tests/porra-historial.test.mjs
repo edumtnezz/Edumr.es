@@ -65,3 +65,13 @@ test("La Porra: sin dinero en la clasificación (pedido de Edu 07/12/2026)", () 
   assert.ok(cl.length > 500, "se ha encontrado el bloque de la clasificación");
   assert.doesNotMatch(cl, /€|premio|prima|1\.000\.000|500\.000/i);
 });
+
+// 07/12/2026 (pedido de Edu): en el móvil «Mi quiniela» quedaba a la izquierda y «Clasificación» a la derecha.
+test("Quiniela y Porra: sus dos pestañas van juntas, mitad y mitad", () => {
+  for (const p of ["fantasy/quiniela/index.html", "fantasy/porra/index.html"]) {
+    assert.match(leer(p), /<nav class="tabs tabs-2" id="tabsNav">/, p);
+  }
+  const css = leer("fantasy/clasif.css");
+  assert.match(css, /\.cx-sub \.tabs\.tabs-2 \.tab \{ flex: 1 1 0;/);
+  assert.doesNotMatch(css.slice(css.indexOf(".tabs-2")), /space-between/);
+});
