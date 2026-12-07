@@ -20,7 +20,7 @@ $("tipo").textContent = g.tipo;
 $("bars").innerHTML = P.map(() => "<i><b></b></i>").join("");
 const bars = [...document.querySelectorAll("#bars b")];
 $("pasos").innerHTML = P.map((p, k) => '<li><button type="button" class="' + (p.ok ? "ok" : "ko") + '" data-k="' + k + '"><i>' + (p.ok ? "✓" : "✕") + "</i>" + esc(p.t) + "</button></li>").join("");
-$("src").innerHTML = (g.mov ? "Movimiento del 3D sacado del vídeo, fotograma a fotograma. " : "") + 'Vídeo: <a href="' + esc(g.video.url) + '" target="_blank" rel="noopener">' + esc(g.video.titulo) + "</a> (" + esc(g.video.canal) + ")";
+$("src").innerHTML = (g.mov ? "Movimiento del 3D sacado del vídeo, fotograma a fotograma" + (g.mov.espejo ? " (en espejo: en el vídeo es zurdo)" : "") + ". " : "") + 'Vídeo: <a href="' + esc(g.video.url) + '" target="_blank" rel="noopener">' + esc(g.video.titulo) + "</a> (" + esc(g.video.canal) + ")";
 if (!g.mov) $("m3d").parentElement.hidden = true;
 
 function cargando(txt) { const c = $("cargando"); if (!c) return; if (txt) c.textContent = txt; else c.remove(); }
@@ -114,7 +114,7 @@ async function arranca3d() {
       import("/ayudapadel/personaje.js"),
       fetch(g.mov.url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
     ]);
-    mov.impacto = g.mov.impacto;
+    mov.impacto = g.mov.impacto; mov.bola = g.mov.bola;
     const bin = Uint8Array.from(atob(mod.default), (c) => c.charCodeAt(0)).buffer;
     v3d = await crear($("v3d"), { modelo: bin, mov });
     cargando();

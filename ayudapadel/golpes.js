@@ -133,6 +133,22 @@
       ]
     },
     {
+      id: "saque", nombre: "Saque", tipo: "Desde el fondo",
+      resumen: "Sacar bien para tener la iniciativa del punto.",
+      video: { id: "ZvCFtO0kYJI", titulo: "APRENDE el SAQUE de PÁDEL - Tutorial Sacar Perfecto con Álex Ruiz", canal: "PadelForAll", url: "https://www.youtube.com/watch?v=ZvCFtO0kYJI" },
+      // Saque de Álex Ruiz grabado de frente, 269,3–270,8 s (16 fotogramas cada 0,1 s, pala marcada).
+      // En el vídeo saca con la izquierda: el 3D lo enseña en espejo, como un diestro.
+      mov: { url: "/ayudapadel/mov/saque.json", impacto: 14, bola: "bote", espejo: true },
+      pasos: [
+        { s: 87, e: 107, f: [0, 4], ok: true, t: "Colócate", d: "En diagonal hacia donde vas a sacar, semiflexionado y con los pies algo abiertos." },
+        { s: 102, e: 122, f: [4, 8], ok: true, t: "Bola delante", d: "Ni muy cerca ni muy lejos del cuerpo; por debajo de la cintura, pero cerca de ella." },
+        { s: 142, e: 160, f: [8, 14], ok: true, t: "Bota y pasa el peso", d: "Bota la bola y pasa el peso de atrás hacia delante para darle velocidad." },
+        { s: 183, e: 200, f: [13, 15], ok: true, t: "Córtala", d: "Mejor cortada que plana: bota poco y lleva velocidad." },
+        { s: 206, e: 226, ok: true, t: "Échale atrás", d: "Busca una zona en la que el rival tenga que echarse atrás: no te coge los pies y llegas a la red." },
+        { s: 318, e: 338, ok: false, t: "No la dejes caer", d: "Bótala: si solo la dejas caer, el saque pierde energía." }
+      ]
+    },
+    {
       id: "globo", nombre: "Globo", tipo: "Desde el fondo",
       resumen: "El golpe más sencillo del pádel, según Paquito.",
       video: v("2JQhy3PjydQ", "Aprende con Paquito Navarro 2x05 - El Globo"),
@@ -165,5 +181,5 @@
       ]
     }
   ];
-  window.AYUDA_PRONTO = ["Saque", "Calentamiento", "Diccionario"];
+  window.AYUDA_PRONTO = [];
 })();

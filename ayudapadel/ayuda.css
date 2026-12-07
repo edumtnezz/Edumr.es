@@ -108,3 +108,25 @@ a:focus-visible, button:focus-visible { outline: 3px solid var(--acc); outline-o
 .stage.m3d .spd, .stage.m3d .badge { z-index: 2; }
 .stage.m3d .cargando { color: #545849; }
 .modos[hidden] { display: none; }
+
+/* ---------- Diccionario y calentamiento ---------- */
+.ap-menu nav { overflow-x: auto; scrollbar-width: none; }
+.ap-menu nav::-webkit-scrollbar { display: none; }
+.ap-t { margin: 14px 0 6px; font-size: clamp(2.4rem, 11vw, 3.6rem); }
+.dic-bus input { width: 100%; margin: 10px 0 14px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg2); color: var(--ink); font: 500 16px/1.2 "Archivo", system-ui, sans-serif; }
+.dic { margin: 0; display: grid; gap: 8px; }
+.dic-e { background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.dic dt { font-size: 18px; font-weight: 800; font-stretch: 80%; }
+.dic dd { margin: 4px 0 0; color: var(--mut); font-size: 14.5px; line-height: 1.4; }
+.dic-ir { color: var(--acc); font-weight: 700; text-decoration: none; white-space: nowrap; }
+.dic-nada { color: var(--mut); }
+.cal-tiempo { margin: 0 0 14px; color: var(--mut); }
+.cal-tiempo b { color: var(--acc); font-size: 20px; }
+.cal { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.cal-f { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--bg2); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+.cal-f svg { width: 56px; height: 56px; padding: 8px; border-radius: 14px; background: #233041; fill: none; stroke: var(--acc); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.cal-n { display: block; font-size: 12px; font-weight: 700; color: var(--acc); letter-spacing: 0.05em; }
+.cal-f b { display: block; font-size: 19px; font-stretch: 80%; font-weight: 800; margin-top: 2px; }
+.cal-f p { margin: 4px 0 0; color: var(--mut); font-size: 14.5px; line-height: 1.4; }
+.momentos.uno { grid-template-columns: 1fr; }
+.momento.dic b::before { display: block; width: 26px; height: 26px; border-radius: 8px; margin-bottom: 10px; content: ""; background: #5BA8FF; }

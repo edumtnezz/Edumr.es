@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import vm from "node:vm";
 
-const PAG = ["ayudapadel/index.html", "ayudapadel/golpe/index.html"];
+const PAG = ["ayudapadel/index.html", "ayudapadel/golpe/index.html", "ayudapadel/diccionario/index.html", "ayudapadel/calentamiento/index.html"];
 const leer = (f) => fs.readFileSync(f, "utf8");
 
 test("sin estilos ni scripts en línea (CSP) y con la barra común", () => {

@@ -189,6 +189,7 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
 
   // Bola: baja hasta el impacto (fotograma de contacto) y sale hacia delante
   const IMP = mov.impacto ?? Math.round(N * 0.7);
+  const suelta = (pose(IMP * 0.45), pos("hand_l"));
   const golpe = pose(IMP).cara;
   const ida = V().set(golpe.x, 0, golpe.z).normalize();
 
@@ -208,7 +209,17 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
     encuadre();
     pose(t);
     const k = t - IMP;
-    if (k < 0) { const s = Math.max(0, -k) / IMP; bola.position.set(golpe.x, golpe.y + s * 1.6, golpe.z); }
+    if (k < 0 && mov.bola === "bote") {
+      // saque: la bola está en la mano izquierda, la suelta, bota en el suelo y sube hasta el golpe
+      const u = Math.max(0, t / IMP), yb = 0.034;
+      if (u < 0.45) bola.position.copy(pos("hand_l"));
+      else {
+        const w = (u - 0.45) / 0.55;
+        const x = suelta.x + (golpe.x - suelta.x) * w, z = suelta.z + (golpe.z - suelta.z) * w;
+        const y = w < 0.5 ? suelta.y - (suelta.y - yb) * (w / 0.5) ** 2 : yb + (golpe.y - yb) * (1 - ((1 - w) / 0.5) ** 2);
+        bola.position.set(x, y, z);
+      }
+    } else if (k < 0) { const s = Math.max(0, -k) / IMP; bola.position.set(golpe.x, golpe.y + s * 1.6, golpe.z); }
     else { bola.position.copy(golpe).addScaledVector(ida, k * 0.9).add(V().set(0, -k * k * 0.06, -k * 0.5)); }
     bola.visible = k < 3;
     onFrame && onFrame(t, N);

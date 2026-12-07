@@ -24,6 +24,8 @@ const paginas = [
   { ruta: "/padel/", debe: ["Pádel", "datos.js"] },
   { ruta: "/ayudapadel/", debe: ["Ayuda Pádel", "golpes.js"] },
   { ruta: "/ayudapadel/bandeja/", debe: ["Bandeja", "golpe.js"] },
+  { ruta: "/ayudapadel/diccionario/", debe: ["Diccionario", "diccionario.js"] },
+  { ruta: "/ayudapadel/calentamiento/", debe: ["Calentamiento", "calentamiento.js"] },
   { ruta: "/fantasy/admin/", debe: ["Administración"] },
 ];
 
