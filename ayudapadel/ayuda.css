@@ -95,19 +95,53 @@ a { color: inherit; }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--acc); outline-offset: 3px; border-radius: 8px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
-/* Modo 3D / vídeo real */
-.modos { display: inline-flex; gap: 4px; background: var(--bg2); border: 1px solid var(--line); padding: 4px; border-radius: 999px; margin: 0 0 12px; }
-.modos button { border: 0; background: none; color: var(--mut); font: 700 14px/1 "Archivo", system-ui, sans-serif; padding: 9px 16px; border-radius: 999px; cursor: pointer; }
-.modos button[aria-selected="true"] { background: var(--acc); color: var(--acc-i); }
-.stage.m3d { aspect-ratio: 4 / 5; background: #e6e9ed; }
+/* 3D como BlueGym: fondo oscuro, personaje azul */
+.stage.m3d { aspect-ratio: 4 / 5; background: #0b1522; }
 @media (min-width: 600px) { .stage.m3d { aspect-ratio: 4 / 3; } }
 .v3d { position: absolute; inset: 0; }
 .v3d canvas { display: block; width: 100% !important; height: 100% !important; touch-action: none; }
-.stage.m3d .yt, .stage:not(.m3d) .v3d { display: none; }
-.stage.m3d .touch { display: none; }
-.stage.m3d .spd, .stage.m3d .badge { z-index: 2; }
-.stage.m3d .cargando { color: #545849; }
-.modos[hidden] { display: none; }
+.stage .badge { z-index: 2; }
+.stage .cargando { color: #7fb4e6; }
+.stage[hidden], .ctl[hidden], .prep[hidden] { display: none; }
+.prep { margin: 4px 0 0; padding: 14px 16px; border-radius: 14px; background: var(--bg2); border: 1px dashed var(--line); color: var(--mut); font-size: 14.5px; }
+
+/* Controles: pausa, barra para deslizar, velocidad */
+.ctl { display: flex; align-items: center; gap: 12px; margin: 12px 0 0; }
+.pp, .ctl .spd { flex: none; border: 0; cursor: pointer; color: #fff; background: #1d2b3d; border-radius: 50%; }
+.pp { width: 48px; height: 48px; display: grid; place-items: center; background: var(--acc); }
+.pp svg { width: 22px; height: 22px; fill: var(--acc-i); grid-area: 1 / 1; }
+.pp .i-play { display: none; }
+.pp.on .i-play { display: block; }
+.pp.on .i-pausa { display: none; }
+.ctl .spd { position: static; width: auto; height: 38px; padding: 0 12px; border-radius: 999px; font: 700 13px/1 "Archivo", system-ui, sans-serif; }
+.scr { position: relative; flex: 1; height: 38px; display: grid; align-items: center; }
+.scr input { position: relative; z-index: 1; width: 100%; margin: 0; height: 38px; background: none; -webkit-appearance: none; appearance: none; touch-action: pan-y; cursor: pointer; }
+.scr input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #2a3a4f; }
+.scr input::-moz-range-track { height: 6px; border-radius: 3px; background: #2a3a4f; }
+.scr input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #fff; border: 4px solid var(--acc); }
+.scr input::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 4px solid var(--acc); }
+.marks { position: absolute; left: 12px; right: 12px; top: 0; bottom: 0; pointer-events: none; z-index: 2; }
+.marks i { position: absolute; top: 50%; width: 3px; height: 14px; margin: -7px 0 0 -1px; border-radius: 2px; background: #ffffff66; }
+
+/* Lista de pasos */
+.ap-sec { margin: 26px 0 10px; }
+.lpasos, .lerr { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.lp { width: 100%; display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: start; text-align: left; background: var(--bg2); color: var(--mut); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font: 400 14.5px/1.4 "Archivo", system-ui, sans-serif; }
+button.lp { cursor: pointer; }
+.lp i { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-style: normal; font-weight: 800; color: #fff; }
+.lp.ok i { background: var(--ok); }
+.lp.ko i { background: var(--ko); }
+.lp b { display: block; color: var(--ink); font-size: 16px; font-weight: 700; margin-bottom: 2px; }
+.lp em { font-style: normal; color: var(--acc); font-size: 13px; align-self: center; }
+.lp[aria-current="true"] { border-color: var(--acc); }
+.fuente { margin: 26px 0 0; border: 1px solid var(--line); border-radius: 14px; background: var(--bg2); }
+.fuente summary { cursor: pointer; padding: 13px 16px; font-weight: 700; color: var(--mut); font-size: 14px; }
+.fuente > *:not(summary) { margin-left: 16px; margin-right: 16px; }
+.fuente .src { margin-top: 0; }
+.fuente .ver { margin-bottom: 14px; border: 1px solid var(--line); background: #1d2b3d; color: var(--ink); font: 700 14px/1 "Archivo", system-ui, sans-serif; padding: 11px 14px; border-radius: 12px; cursor: pointer; }
+.fuente .yt { position: relative; aspect-ratio: 16 / 9; margin-bottom: 16px; border-radius: 12px; overflow: hidden; background: #000; }
+.fuente .yt[hidden] { display: none; }
+.fuente .yt iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: auto; }
 
 /* ---------- Diccionario y calentamiento ---------- */
 .ap-menu nav { overflow-x: auto; scrollbar-width: none; }

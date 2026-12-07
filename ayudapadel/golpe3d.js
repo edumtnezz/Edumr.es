@@ -6,30 +6,30 @@ import { GLTFLoader } from "./lib/jsm/loaders/GLTFLoader.js";
 const V = () => new THREE.Vector3();
 const mid = (a, b) => a.clone().add(b).multiplyScalar(0.5);
 
-export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame } = {}) {
+export async function crear(contenedor, { modelo, mov, color = 0x3fa8f4, onFrame } = {}) {
   const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
   r.setPixelRatio(Math.min(2, devicePixelRatio));
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.toneMapping = THREE.ACESFilmicToneMapping;
-  r.toneMappingExposure = 1.0;
+  r.toneMappingExposure = 1.05;
   r.shadowMap.enabled = true;
   r.shadowMap.type = THREE.PCFSoftShadowMap;
   contenedor.prepend(r.domElement);
 
   const sc = new THREE.Scene();
-  sc.background = new THREE.Color(0xe6e9ed);
-  sc.fog = new THREE.Fog(0xe6e9ed, 7, 16);
+  sc.background = new THREE.Color(0x0b1522);
+  sc.fog = new THREE.Fog(0x0b1522, 6, 14);
   const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
 
-  sc.add(new THREE.HemisphereLight(0xffffff, 0x9aa3ad, 1.9));
-  const key = new THREE.DirectionalLight(0xffffff, 2.4);
+  sc.add(new THREE.HemisphereLight(0xbfe0ff, 0x16263a, 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, 2.3);
   key.position.set(2.5, 5, 3.5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
   Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 3, bottom: -1, near: 0.5, far: 15 });
   key.shadow.bias = -0.0005;
   sc.add(key);
-  const rim = new THREE.DirectionalLight(0xffffff, 1.3);
+  const rim = new THREE.DirectionalLight(0x6cc8ff, 2.6);
   rim.position.set(-3, 3, -3);
   sc.add(rim);
 
@@ -37,11 +37,11 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   const cv = document.createElement("canvas");
   cv.width = cv.height = 256;
   const g = cv.getContext("2d");
-  g.fillStyle = "#dfe3e8"; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "rgba(120,130,145,.35)"; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
+  g.fillStyle = "#101d2e"; g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = "rgba(90,160,230,.22)"; g.lineWidth = 2; g.strokeRect(0, 0, 256, 256);
   const tx = new THREE.CanvasTexture(cv);
   tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.repeat.set(24, 24); tx.anisotropy = 8; tx.colorSpace = THREE.SRGBColorSpace;
-  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: tx, roughness: 1 }));
+  const suelo = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: tx, roughness: 0.9 }));
   suelo.rotation.x = -Math.PI / 2; suelo.receiveShadow = true; sc.add(suelo);
   const pared = new THREE.Mesh(new THREE.PlaneGeometry(24, 10), new THREE.MeshStandardMaterial({ map: tx.clone(), roughness: 1 }));
   pared.material.map.repeat.set(24, 10); pared.material.map.needsUpdate = true;
@@ -55,13 +55,26 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   m.traverse((o) => { if (o.isSkinnedMesh) skin = o; });
   skin.geometry.computeBoundingBox();
   const bb = skin.geometry.boundingBox;
-  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.42, metalness: 0, normalMap: skin.material.normalMap || null });
+  // Volumen muscular: cada hueso empuja su piel hacia fuera (se mezcla por los pesos del esqueleto)
+  const BULTO = { pelvis: 0.012, spine_01: 0.01, spine_02: 0.02, spine_03: 0.03, clavicle_l: 0.03, clavicle_r: 0.03, upperarm_l: 0.036, upperarm_r: 0.036, lowerarm_l: 0.021, lowerarm_r: 0.021, thigh_l: 0.03, thigh_r: 0.03, calf_l: 0.018, calf_r: 0.018, neck_01: 0.014 };
+  {
+    const gm = skin.geometry, si = gm.attributes.skinIndex, sw = gm.attributes.skinWeight, nb = skin.skeleton.bones.map((b) => BULTO[b.name] || 0);
+    const bulto = new Float32Array(si.count);
+    for (let i = 0; i < si.count; i++) {
+      let v = 0;
+      for (const c of ["getX", "getY", "getZ", "getW"]) v += sw[c](i) * nb[si[c](i)];
+      bulto[i] = v;
+    }
+    gm.setAttribute("bulto", new THREE.BufferAttribute(bulto, 1));
+  }
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, emissive: 0x0a2c52, emissiveIntensity: 0.55 });
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uMin = { value: bb.min.y }; sh.uniforms.uMax = { value: bb.max.y };
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vH;uniform float uMin;uniform float uMax;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvH=(position.y-uMin)/(uMax-uMin);");
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying float vH;uniform float uMin;uniform float uMax;attribute float bulto;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvH=(position.y-uMin)/(uMax-uMin);transformed+=normal*bulto;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vH;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat sh=smoothstep(.40,.405,vH)*(1.-smoothstep(.585,.59,vH));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06,.07,.08),sh);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.95,.94),1.-smoothstep(.05,.056,vH));");
+      .replace("#include <color_fragment>", "#include <color_fragment>\nfloat sh=smoothstep(.40,.405,vH)*(1.-smoothstep(.585,.59,vH));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.025,.03,.04),sh);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.05,.07,.1),1.-smoothstep(.05,.056,vH));")
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\nfloat rimF=pow(1.-saturate(dot(normalize(normal),normalize(vViewPosition))),2.6);totalEmissiveRadiance+=vec3(.35,.75,1.)*rimF*.9;");
   };
   skin.material = mat; skin.castShadow = true; skin.receiveShadow = true; skin.frustumCulled = false;
 
@@ -73,6 +86,50 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   const restL = new Map();
   for (const b of Object.values(B)) restL.set(b, b.quaternion.clone());
   const pos = (n) => B[n].getWorldPosition(V());
+  // ---------- cabeza: auriculares y ojos blancos (como el personaje de BlueGym) ----------
+  {
+    const cabeza = B.Head;
+    const rc = new THREE.Raycaster();
+    const caja = new THREE.Box3().setFromObject(skin);
+    const hp = pos("Head"), alto = caja.max.y - hp.y, yO = hp.y + alto * 0.5;
+    const toca = (o, d) => { rc.set(o, d.normalize()); const h = rc.intersectObject(skin, false)[0]; return h ? h.point : null; };
+    const cara = toca(V().set(0.012, yO, 2), V().set(0, 0, -1)) || toca(V().set(-0.012, yO, 2), V().set(0, 0, -1));
+    const lado = toca(V().set(2, yO, hp.z), V().set(-1, 0, 0));
+    const hw = lado ? lado.x : alto * 0.4, zc = cara ? cara.z - hw : hp.z;
+    const adj = (o, wp, wq) => {
+      o.position.copy(wp); o.quaternion.copy(wq); o.updateMatrix();
+      cabeza.add(o); o.matrixAutoUpdate = true;
+      const loc = new THREE.Matrix4().copy(cabeza.matrixWorld).invert().multiply(o.matrix);
+      loc.decompose(o.position, o.quaternion, o.scale);
+    };
+    const q0 = new THREE.Quaternion();
+    // ojos: dos óvalos blancos inclinados, que brillan
+    const ojo = new THREE.Shape();
+    ojo.moveTo(-0.034, -0.004); ojo.quadraticCurveTo(-0.01, -0.03, 0.03, -0.012); ojo.quadraticCurveTo(0.02, 0.022, -0.034, 0.006); ojo.lineTo(-0.034, -0.004);
+    const mOjo = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, toneMapped: false });
+    if (cara) for (const lado2 of [-1, 1]) {
+      const e = new THREE.Mesh(new THREE.ShapeGeometry(ojo, 12), mOjo);
+      e.scale.set(lado2 * 1.7, 1.7, 1); // el extremo bajo mira hacia la nariz: mirada seria
+      e.rotation.z = lado2 * 0.16;
+      const hit = toca(V().set(lado2 * 0.042, yO + alto * 0.01, 2), V().set(0, 0, -1));
+      adj(e, V().set(lado2 * 0.042, yO + alto * 0.01, (hit ? hit.z : cara.z) + 0.004), e.quaternion);
+    }
+    // auriculares: arco por encima y dos almohadillas
+    const oscuro = new THREE.MeshStandardMaterial({ color: 0x0f1b2b, roughness: 0.45, metalness: 0.2 });
+    const acento = new THREE.MeshStandardMaterial({ color: 0x5cc4ff, emissive: 0x2a9cf0, emissiveIntensity: 0.9, roughness: 0.4 });
+    const top = caja.max.y, rr = hw + 0.014, ay = yO + alto * 0.02;
+    const arco = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.0085, 12, 40, Math.PI), oscuro);
+    arco.scale.y = Math.max(0.6, (top - ay + 0.012) / rr);
+    adj(arco, V().set(0, ay, zc), q0);
+    for (const l of [-1, 1]) {
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.038, 28), oscuro);
+      cup.rotation.z = Math.PI / 2;
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.005, 10, 32), acento);
+      aro.rotation.y = Math.PI / 2;
+      const grp = new THREE.Group(); grp.add(cup); cup.castShadow = true; grp.add(aro); aro.position.x = l * 0.02;
+      adj(grp, V().set(l * (hw + 0.012), ay - alto * 0.02, zc), q0);
+    }
+  }
   const base = (x, up) => {
     const X = x.clone().normalize(), Y = up.clone().addScaledVector(X, -up.dot(X)).normalize(), Z = V().crossVectors(X, Y);
     return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
@@ -193,7 +250,7 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   const golpe = pose(IMP).cara;
   const ida = V().set(golpe.x, 0, golpe.z).normalize();
 
-  let t = 0, vel = 0.35, juega = true, last = performance.now(), azimut = mov.azimut ?? 0, pausaEn = null;
+  let t = 0, vel = 0.35, juega = true, last = performance.now(), azimut = mov.azimut ?? 0, pausaEn = null, espera = 0.5;
   const centro = V().set(0, 0.95, 0);
   function encuadre() {
     const w = contenedor.clientWidth, h = contenedor.clientHeight;
@@ -228,9 +285,13 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   function bucle(n) {
     const dt = Math.min(0.05, (n - last) / 1000); last = n;
     if (juega) {
-      t += dt * vel * 10 * ritmo;
-      if (pausaEn != null && t >= pausaEn) { t = pausaEn; juega = false; pausaEn = null; }
-      if (t >= N - 1) t = 0;
+      // reproduce todo el golpe en bucle, con una pausa corta al final y al empezar
+      if (espera > 0) { espera -= dt; if (espera <= 0 && t >= N - 1) { t = 0; espera = 0.5; } }
+      else {
+        t += dt * vel * 10 * ritmo;
+        if (pausaEn != null && t >= pausaEn) { t = pausaEn; juega = false; pausaEn = null; }
+        if (t >= N - 1) { t = N - 1; espera = 1; }
+      }
     }
     dibuja();
     requestAnimationFrame(bucle);
@@ -246,7 +307,7 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   return {
     get t() { return t; }, N,
     ir(a, b) { t = a; pausaEn = b; juega = true; },
-    set(tt) { t = tt; juega = false; },
+    set(tt) { t = Math.max(0, Math.min(N - 1, tt)); espera = 0; },
     jugar(v) { juega = v; pausaEn = null; },
     get juega() { return juega; },
     velocidad(v) { vel = v; },

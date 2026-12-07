@@ -21,27 +21,35 @@
 <main class="wrap">
   <a class="bk" href="/ayudapadel/"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></span>Ayuda Pádel</a>
   <div class="fi-top">
-    <div class="bars" id="bars"></div>
     <div class="fi-hd"><h1 class="h" id="nombre">Bandeja</h1><span class="chip" id="tipo">Ataque</span></div>
   </div>
-  <div class="modos" role="tablist" aria-label="Ver como"><button type="button" id="m3d" role="tab" aria-selected="true">3D</button><button type="button" id="mvid" role="tab" aria-selected="false">Vídeo real</button></div>
   <div class="stage m3d" id="stage">
-    <div class="cargando" id="cargando">Cargando…</div>
+    <div class="cargando" id="cargando">Cargando el 3D…</div>
     <div class="v3d" id="v3d"></div>
-    <div class="yt" id="ytw"><div id="yt"></div></div>
-    <div class="touch" id="touch" role="button" tabindex="0" aria-label="Pausar o seguir"></div>
     <div class="badge" id="badge"></div>
-    <button class="spd" id="spd" type="button" aria-label="Velocidad">0,5×</button>
-    <div class="pz" id="pz"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></div>
     <div class="hint" id="hint">Arrastra para girar · Toca para pausar</div>
   </div>
+  <div class="ctl" id="ctl">
+    <button class="pp" id="pp" type="button" aria-label="Pausar"><svg class="i-pausa" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg></button>
+    <div class="scr"><div class="marks" id="marks"></div><input type="range" id="scr" min="0" max="1000" value="0" step="1" aria-label="Avanzar o retroceder el golpe"></div>
+    <button class="spd" id="spd" type="button" aria-label="Velocidad">1×</button>
+  </div>
+  <div class="prep" id="prep" hidden>El 3D de este golpe está en preparación. Mientras, aquí tienes los pasos.</div>
   <section class="cap" aria-live="polite">
     <div class="n" id="num"></div>
     <h2 class="t h" id="txt"></h2>
     <p class="d" id="dsc"></p>
   </section>
-  <ul class="nav-pasos" id="pasos"></ul>
-  <p class="src" id="src"></p>
+  <h3 class="ap-sec" id="tpasos">Todos los pasos</h3>
+  <ol class="lpasos" id="pasos"></ol>
+  <h3 class="ap-sec" id="terr" hidden>Evítalo</h3>
+  <ul class="lerr" id="errores"></ul>
+  <details class="fuente" id="fuente">
+    <summary>De dónde sale esto</summary>
+    <p class="src" id="src"></p>
+    <button class="ver" id="ver" type="button">Ver el vídeo original</button>
+    <div class="yt" id="ytw" hidden></div>
+  </details>
   <p class="pie"></p>
 </main>
 <script src="/ayudapadel/golpes.js?v=1"></script>
