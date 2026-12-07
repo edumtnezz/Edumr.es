@@ -302,6 +302,36 @@ export function relevo(filas, tope, modo) {
   }
   return out;
 }
+
+// PESOS POR SITUACIÓN (07/12/2026): ¿cuánto pesa lo nuestro frente a FutbolFantasy según el tipo de jugador?
+// grupo: «fijo» (portero/fijo de campo), «vuelve» (rotado o que vuelve) y «sin» (sin patrón claro). w = peso de lo nuestro (0-1).
+// Devuelve por jornada: Brier y titulares acertados de 11. Sirve para elegir pesos en unas jornadas y comprobarlos en otras.
+export const grupoSit = (s) => (!s ? "sin" : /^(por-fijo|fijo)/.test(s) ? "fijo" : /^(rotado|vuelve)/.test(s) ? "vuelve" : "sin");
+export function probarPesos(resultados, configs) {
+  const out = {};
+  for (const [nom, w] of Object.entries(configs)) {
+    const por = {};
+    for (const r of resultados || []) {
+      if (!r.real || !r.real.length || !r.pe || !Object.keys(r.pe).length) continue;
+      const real = new Set(r.real), ids = Object.keys(r.pe), ff = new Set(r.ffIds || Object.keys(r.pf || {}));
+      const m = {};
+      for (const id of ids) {
+        const e = r.pe6 && r.pe6[id] != null ? Number(r.pe6[id]) : r.pe2 && r.pe2[id] != null ? Number(r.pe2[id]) : Number(r.pe[id]) || 0;
+        const f = ff.has(id) ? Number((r.pf || {})[id] ?? 50) : 0;
+        const wg = w[grupoSit((r.sit || {})[id])] ?? 0.5;
+        const v = wg * e + (1 - wg) * f;
+        m[id] = ff.has(id) && f >= 50 ? Math.max(50, v) : v;
+      }
+      const a = por[r.j] || (por[r.j] = { eq: 0, n: 0, b: 0, once: 0 });
+      a.eq++;
+      for (const id of ids) { a.n++; a.b += (m[id] / 100 - (real.has(id) ? 1 : 0)) ** 2; }
+      a.once += ids.slice().sort((x, y) => m[y] - m[x]).slice(0, 11).filter((id) => real.has(id)).length;
+    }
+    const tot = (js) => { let eq = 0, n = 0, b = 0, o = 0; for (const j of js) { const a = por[j]; if (!a) continue; eq += a.eq; n += a.n; b += a.b; o += a.once; } return eq ? { eq, brier: +(b / n).toFixed(4), once: +(o / eq).toFixed(2) } : null; };
+    out[nom] = { porJornada: Object.fromEntries(Object.entries(por).map(([j, a]) => [j, { eq: a.eq, brier: +(a.b / a.n).toFixed(4), once: +(a.once / a.eq).toFixed(2) }])), ini: tot([13, 14]), fin: tot([15, 23]), todo: tot(Object.keys(por)) };
+  }
+  return out;
+}
 // Prueba hacia atrás: entrena con jornadas <= hasta y mide en las siguientes (sin estados: solo el modelo)
 export function probarModelo(ds, hasta, variantes, ceroF) {
   const porEquipo = new Map();

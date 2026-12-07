@@ -13,7 +13,7 @@ import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
 import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
 import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico, registroFutmondo } from "../../_lib/formaciones.mjs";
-import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
+import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, probarPesos, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
 import { cuerpoAHtml } from "../../_lib/noticia-cuerpo.mjs";
 import { partidosPasados, jornadaDeArchivo } from "../../_lib/porra-historial.mjs";
 import { minutosEnAlineacion, partidoDelDia } from "../../_lib/fotmob-min.mjs";
@@ -6873,6 +6873,13 @@ async function handleGet({ request, env: env0, params }) {
     if (url.searchParams.has("run")) { try { return json({ ok: true, result: await analiticaRun(env, url.searchParams.has("calc") ? "calc" : url.searchParams.has("reset")) }); } catch (e) { return json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); } }
     // Datos de partida (titularidades y minutos por jugador y jornada, de Futmondo): para comprobar reglas nuevas contra jornadas pasadas
     // Detalle de los últimos duelos (sin fotos) para comprobarlos desde fuera; lo mismo que enseña la comparativa privada
+    if (url.searchParams.has("pesos")) {
+      const duelo = await env.PORRA.get(AN_DUELO, "json");
+      const res = ((duelo && duelo.resultados) || []).filter((r) => r.real && r.pf);
+      const C = {}; for (const a of [0.5, 0.75, 1]) for (const b of [0.25, 0.5]) for (const c of [0.25, 0.5]) C["f" + a + "_v" + b + "_s" + c] = { fijo: a, vuelve: b, sin: c };
+      C.E7 = { fijo: 0.5, vuelve: 0.5, sin: 0.5 };
+      return json({ ok: true, equipos: res.length, r: probarPesos(res, C) });
+    }
     if (url.searchParams.has("detalle")) {
       const [duelo, ds] = await Promise.all([env.PORRA.get(AN_DUELO, "json"), env.PORRA.get(AN_DS, "json")]);
       const pe = new Map(); for (const p of Object.values(ds || {})) { const k = clubKey(p.t); if (!pe.has(k)) pe.set(k, []); pe.get(k).push(p); }
