@@ -4305,3 +4305,10 @@ html[data-theme="dark"] .art-sec-ko { --tone-t: #f87171; }
   .apc-top > .art-pl-v b { font-size: 1.35rem !important; }
 }
 .art-body .art-pl[data-rk="-"] { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ph tx v" "ph bar bar" ". st st"; }
+.apc-st b { white-space: nowrap; }
+@media (max-width: 520px) {
+  .art-body .art-pl, .art-body .art-pl.apc { grid-template-areas: "rk ph tx v" "bar bar bar bar" "st st st st"; }
+  .art-body .art-pl[data-rk="-"] { grid-template-areas: "ph tx v" "bar bar bar" "st st st"; }
+  .art-body .art-pl > .art-pl-t > b { white-space: normal; overflow: visible; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .apc-bar { margin-top: 10px; }
+}
