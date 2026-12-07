@@ -278,6 +278,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - **Fuera las pestañas «Instrucciones»** de Quiniela, Porra y Puja (y su panel). No volver a ponerlas.
 - **La Puja oculta**: quitada de la barra de cristal y de «Juegos» en las 5 páginas con barra (`fantasy/index.html`, `quiniela`, `porra`, `lapuja`, `cuenta`) y del texto de la cuenta. La página `/fantasy/lapuja/` sigue existiendo (se entra por su dirección). Para volver a enseñarla, añadir otra vez su enlace a la barra (y a `tests/barra.test.mjs`).
 - La barra de cristal (`.gd`) lleva `z-index: 100` para quedar siempre por encima de la barra de pestañas de cada juego (`.cx-header`, 60).
+- **Quiniela, partido (07/12/2026, pedido de Edu)**: los pronósticos de todos («Edu 1», «Jasmin 1», `.bq-others`) van SIEMPRE a la vista, justo bajo los botones 1 X 2 y fuera del desplegable (tuyo en verde, el otro en azul; con resultado, verde acertó / rojo falló). El desplegable solo lleva la forma de los equipos y los últimos enfrentamientos. Fuera la leyenda «Últimos 5 partidos, el más reciente a la derecha.». No volver a esconder los pronósticos dentro del desplegable ni a poner esa leyenda.
 
 # PARTE B — PÁDEL (`/padel/`)
 

@@ -1771,8 +1771,8 @@ a.btn-primary, a.btn-ghost { display: inline-block; text-decoration: none; text-
 .bq-forms { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .bq-form { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .bq-form-n { font-size: .78rem; font-weight: 800; color: var(--bq-ink); letter-spacing: .04em; }
-.bq-form-note { margin: 8px 0 0; text-align: center; font-size: .7rem; color: var(--bq-mute); }
-.bq-others { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 12px; }
+/* Pronósticos de todos: fila siempre visible bajo los botones 1 X 2 (fuera del desplegable) */
+.bq-others { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: -4px 0 0; }
 .bq-oth { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--bq-box); border: 1px solid var(--bq-line); font-size: .78rem; color: var(--bq-ink); }
 .bq-oth b { font-weight: 800; }
 .bq-oth.ok { background: rgba(34,197,94,.18); border-color: rgba(34,197,94,.55); }

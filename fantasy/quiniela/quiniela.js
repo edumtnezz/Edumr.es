@@ -427,16 +427,7 @@ function renderRows(list, matches0, parts) {
       btns.appendChild(b);
     });
     main.appendChild(btns);
-    // Detalle plegado
-    const more = mk("div", "bq-more");
-    const fr = mk("div", "bq-forms");
-    [[m.homeTla || m.home, m.homeForm], [m.awayTla || m.away, m.awayForm]].forEach(([nm, fm]) => {
-      const c = mk("div", "bq-form"); c.appendChild(mk("span", "bq-form-n", nm)); c.appendChild(formEl(fm, true)); fr.appendChild(c);
-    });
-    more.appendChild(fr);
-    more.appendChild(mk("p", "bq-form-note", "Últimos 5 partidos, el más reciente a la derecha."));
-    // Últimos enfrentamientos: foto fija guardada el 5/12/2026 (futmondo/h2h.js), sin FotMob
-    if (window.EduH2H) more.appendChild(window.EduH2H.box(m.home, m.away, m.homeCrest, m.awayCrest));
+    // Pronósticos de todos (Edu 1 · Jasmin 1): siempre a la vista, justo bajo los botones, sin abrir el desplegable (07/12/2026, pedido de Edu)
     const others = (parts || state.participants || []).filter((p) => p.picks && p.picks[m.id]);
     if (others.length) {
       const ow = mk("div", "bq-others");
@@ -448,8 +439,17 @@ function renderRows(list, matches0, parts) {
         chip.appendChild(mk("b", null, pk));
         ow.appendChild(chip);
       });
-      more.appendChild(ow);
+      main.appendChild(ow);
     }
+    // Detalle plegado: forma de los equipos y últimos enfrentamientos
+    const more = mk("div", "bq-more");
+    const fr = mk("div", "bq-forms");
+    [[m.homeTla || m.home, m.homeForm], [m.awayTla || m.away, m.awayForm]].forEach(([nm, fm]) => {
+      const c = mk("div", "bq-form"); c.appendChild(mk("span", "bq-form-n", nm)); c.appendChild(formEl(fm, true)); fr.appendChild(c);
+    });
+    more.appendChild(fr);
+    // Últimos enfrentamientos: foto fija guardada el 5/12/2026 (futmondo/h2h.js), sin FotMob
+    if (window.EduH2H) more.appendChild(window.EduH2H.box(m.home, m.away, m.homeCrest, m.awayCrest));
     main.appendChild(more);
     head.addEventListener("click", () => {
       const on = row.classList.toggle("open");
