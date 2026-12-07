@@ -705,26 +705,39 @@ async function buildState(env, matchday, user) {
 }
 
 async function buildGlobal(env) {
-  const cur = (await getJornada(env, null)).matchday || 1;
   // Hasta la jornada actual y, además, las posteriores que tengan pronósticos (partidos adelantados, p. ej. J23 el 2/12):
   // si no, los aciertos de un adelantado ya jugado no entraban en la clasificación general.
+  // Todas las jornadas se leen A LA VEZ (antes una detrás de otra: 38 lecturas de KV y, si football-data estaba
+  // caducado, 2-3 llamadas seguidas de varios segundos → hasta 8 s en "General (todas)", medido el 07/12/2026).
   const maxJ = 38;
+  const [curJ, ...allPreds] = await Promise.all([
+    getJornada(env, null),
+    ...Array.from({ length: maxJ }, (_, i) => getPredictions(env, i + 1)),
+  ]);
+  const cur = curJ.matchday || 1;
+  const conPreds = [];
+  for (let j = 1; j <= maxJ; j++) if (Object.keys(allPreds[j - 1]).length) conPreds.push(j);
+  const datos = await Promise.all(conPreds.map((j) => getJornada(env, j)));
   const players = {};
   const jornadas = [];
-  for (let j = 1; j <= maxJ; j++) {
-    const preds = await getPredictions(env, j);
-    const keys = Object.keys(preds);
-    if (!keys.length) continue;
-    const jornada = await getJornada(env, j);
+  const ahora = Date.now();
+  let vivo = false;
+  conPreds.forEach((j, idx) => {
+    const preds = allPreds[j - 1];
+    const jornada = datos[idx];
     // Jornada futura: solo cuenta si ya tiene algún partido terminado
-    if (j > cur && !(jornada.matches || []).some((m) => m.status === "FINISHED")) continue;
+    if (j > cur && !(jornada.matches || []).some((m) => m.status === "FINISHED")) return;
     const results = {};
     for (const m of jornada.matches || []) {
       const r = resultFromScore(m);
       if (r) results[m.id] = r;
+      // Un partido en juego (o empezado hace menos de 4 h y sin cerrar) puede cambiar los aciertos en cualquier momento:
+      // mientras tanto la respuesta no se sirve de copia vieja (ver onRequestGet).
+      const t = Date.parse(m.utcDate) || 0;
+      if (m.status === "IN_PLAY" || m.status === "PAUSED" || (!isMatchDone(m) && t && t < ahora && ahora - t < 4 * 3600 * 1000)) vivo = true;
     }
     jornadas.push(j);
-    for (const key of keys) {
+    for (const key of Object.keys(preds)) {
       const entry = preds[key];
       const picks = entry.picks || {};
       let hits = 0;
@@ -743,14 +756,16 @@ async function buildGlobal(env) {
       players[key].byJornada[j] = hits;
       players[key].jornadas++;
     }
-  }
+  });
   const standings = Object.values(players).sort(
     (a, b) => b.total - a.total || a.name.localeCompare(b.name)
   );
   standings.forEach((s, i) => {
     s.rank = i + 1;
   });
-  return { current: cur, jornadas, standings };
+  const out = { current: cur, jornadas, standings };
+  if (vivo) out.vivo = true;
+  return out;
 }
 
 /* ---------- Handlers ---------- */
@@ -6027,15 +6042,15 @@ async function recordPointsHistory(env) {
 
 // Caché de respuestas públicas (Cache API: sin coste ni límite). Evita recalcular en cada visita
 // y mantiene la CPU por petición por debajo del límite del plan gratis de Cloudflare.
-const EDGE_TTL = { sustituciones: 1800, lideres: 1800, h2h: 21600, "ultimos-cambios": 180, aplazados: 300, calendario: 600, estadios: 3600, "historial-puntos": 120, "puntos-jornada": 30, mercado: 45, rachas: 60, minutos: 300, equipos: 1800, portada: 60, jornada: 30, jugador: 300, once: 300, "alineaciones-confirmadas": 180, "alineaciones-estado": 300, noticias: 60, ultimahora: 120, clausulas: 300, fichajes: 300, temporada: 600, detallepartido: 90, directo: 10, "notas-fotmob": 3600, "fm-partido": 21600 };
+const EDGE_TTL = { global: 60, sustituciones: 1800, lideres: 1800, h2h: 21600, "ultimos-cambios": 180, aplazados: 300, calendario: 600, estadios: 3600, "historial-puntos": 120, "puntos-jornada": 30, mercado: 45, rachas: 60, minutos: 300, equipos: 1800, portada: 60, jornada: 30, jugador: 300, once: 300, "alineaciones-confirmadas": 180, "alineaciones-estado": 300, noticias: 60, ultimahora: 120, clausulas: 300, fichajes: 300, temporada: 600, detallepartido: 90, directo: 10, "notas-fotmob": 3600, "fm-partido": 21600 };
 // Pantallas donde un dato de hace unos minutos no hace daño: cuando caduca la copia fresca se responde AL MOMENTO con la última buena (hasta 15 min) y se refresca por detrás.
 // Fuera de aquí a propósito: directo, detallepartido, alineaciones-confirmadas, notas-fotmob, fm-partido (en juego deben ser frescos).
-const SWR_OK = new Set(["mercado", "jugador", "ultimos-cambios", "equipos", "calendario", "rachas", "minutos", "temporada", "noticias", "clausulas", "fichajes", "portada", "aplazados", "estadios", "historial-puntos", "once", "alineaciones-estado"]);
+const SWR_OK = new Set(["global", "mercado", "jugador", "ultimos-cambios", "equipos", "calendario", "rachas", "minutos", "temporada", "noticias", "clausulas", "fichajes", "portada", "aplazados", "estadios", "historial-puntos", "once", "alineaciones-estado"]);
 // Copia GLOBAL en KV de lo más visto. La Cache API es por centro de datos y se vacía sola con poco tráfico: la primera
 // visita "en frío" esperaba varios segundos (medido 11/11/2026: mercado 6,2 s, jornada 6,5 s, noticias 3 s). Con esta copia
 // se responde al momento con el último dato bueno y se refresca por detrás. Solo rutas sin parámetros (y jornada?jornada=N).
 // Edad máxima de la copia: SNAP_MAX (jornada 10 min y nunca con un partido en juego o a punto de empezar).
-const SNAP_MAX = { dificultad: 3600, mercado: 900, jornada: 600, rachas: 1800, equipos: 21600, portada: 1800, noticias: 1800, "ultimos-cambios": 1800, calendario: 21600, temporada: 21600, clausulas: 1800 };
+const SNAP_MAX = { global: 600, dificultad: 3600, mercado: 900, jornada: 600, rachas: 1800, equipos: 21600, portada: 1800, noticias: 1800, "ultimos-cambios": 1800, calendario: 21600, temporada: 21600, clausulas: 1800 };
 const SNAP_EVERY = 120; // como mucho una escritura a KV cada 2 min por ruta y centro de datos
 function snapKey(path, url) {
   if (!SNAP_MAX[path]) return "";
@@ -6108,7 +6123,7 @@ export async function onRequestGet(ctx) {
       if (st) {
         const age = Date.now() - (Number(st.headers.get("x-saved")) || 0);
         const txt0 = await st.text();
-        let calm = age < (path === "jornada" ? 600000 : path === "mercado" ? 180000 : 900000) && (path !== "jornada" || txt0.indexOf('"state":"live"') < 0);
+        let calm = age < (path === "jornada" ? 600000 : path === "mercado" ? 180000 : path === "global" ? 300000 : 900000) && (path !== "jornada" || txt0.indexOf('"state":"live"') < 0) && (path !== "global" || txt0.indexOf('"vivo":true') < 0);
         if (calm && path === "jornada") {
           const ms = (JSON.parse(txt0).matches) || [];
           calm = !ms.some((m) => { const t = ffWhenAt(m.date, m.time); return t && !(m.live && m.live.state === "final") && t - Date.now() < 20 * 60 * 1000 && t - Date.now() > -4 * 3600 * 1000; });
@@ -6137,7 +6152,7 @@ export async function onRequestGet(ctx) {
     // Una jornada con todos sus partidos terminados ya no cambia: su copia vale una semana.
     let maxAge = SNAP_MAX[path] * 1000;
     if (sn && path === "jornada") { try { const ms = JSON.parse(sn.txt).matches || []; if (ms.length && ms.every((m) => m.live && m.live.state === "final")) maxAge = 7 * 86400 * 1000; } catch (e) {} }
-    if (sn && sn.t && Date.now() - sn.t < maxAge && isGood(sn.txt) && (path !== "jornada" || jornadaCalm(sn.txt))) {
+    if (sn && sn.t && Date.now() - sn.t < maxAge && isGood(sn.txt) && (path !== "jornada" || jornadaCalm(sn.txt)) && (path !== "global" || sn.txt.indexOf('"vivo":true') < 0)) {
       ctx.waitUntil((async () => {
         try {
           const r = await handleGet(ctx);

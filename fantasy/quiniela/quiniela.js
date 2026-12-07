@@ -721,14 +721,53 @@ function picksGrid(p) {
   return grid;
 }
 
-async function loadGlobal() {
+/* General (todas): se pinta AL MOMENTO lo último guardado en este móvil y, detrás, se pide lo nuevo; solo se repinta si algo cambió.
+   (07/12/2026: la primera vez tardaba hasta 8 s en el servidor y la pantalla se quedaba en blanco.) */
+const GLOBAL_LS = "quiniela:global:v1";
+let globalReq = 0;
+function globalSaved() {
   try {
-    globalData = await (await fetch(API + "/global")).json();
-    renderGlobalRanking(globalData);
-  } catch (e) {
+    const o = JSON.parse(localStorage.getItem(GLOBAL_LS));
+    return o && o.d && Array.isArray(o.d.standings) && Array.isArray(o.d.jornadas) ? o.d : null;
+  } catch (e) { return null; }
+}
+function globalSave(d) {
+  try { localStorage.setItem(GLOBAL_LS, JSON.stringify({ t: Date.now(), d })); } catch (e) {}
+}
+async function fetchGlobal() {
+  const r = await fetch(API + "/global");
+  if (!r.ok) throw new Error("global " + r.status);
+  const d = await r.json();
+  if (!d || !Array.isArray(d.standings) || !Array.isArray(d.jornadas)) throw new Error("global sin datos");
+  return d;
+}
+async function loadGlobal() {
+  const mine = ++globalReq;
+  const saved = globalData || globalSaved();
+  if (saved) {
+    globalData = saved;
+    renderGlobalRanking(saved);
+  } else {
     const h = $("rankingHint");
-    if (h) h.textContent = "No se pudo cargar la clasificación general.";
+    if (h) h.textContent = "Cargando la clasificación general…";
   }
+  try {
+    const d = await fetchGlobal();
+    const changed = !saved || JSON.stringify(d.standings) !== JSON.stringify(saved.standings) || JSON.stringify(d.jornadas) !== JSON.stringify(saved.jornadas);
+    globalData = d;
+    globalSave(d);
+    if (changed && mine === globalReq && rankMode === "global") renderGlobalRanking(d);
+  } catch (e) {
+    // Con una copia guardada se queda lo que ya se ve; sin ella, aviso.
+    if (!saved && mine === globalReq && rankMode === "global") {
+      const h = $("rankingHint");
+      if (h) h.textContent = "No se pudo cargar la clasificación general.";
+    }
+  }
+}
+// Precalienta la General en segundo plano para que, al tocarla, ya esté lista (sin pintar nada).
+function warmGlobal() {
+  fetchGlobal().then((d) => { globalData = d; globalSave(d); }).catch(() => {});
 }
 
 function renderGlobalRanking(data) {
@@ -1344,6 +1383,7 @@ setAuthMode("registro");
 adjustAppbar();
 window.addEventListener("resize", adjustAppbar);
 refresh();
+setTimeout(warmGlobal, 2500);
 setInterval(updateCountdown, 1000);
 setInterval(() => {
   if (document.hidden) return;
