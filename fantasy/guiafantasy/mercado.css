@@ -4239,13 +4239,14 @@ html[data-theme="dark"] .art-pt-hi b { color: #4ade80; } html[data-theme="dark"]
 
 /* 07/12/2026 · Artículos más visuales (pedido de Edu): cada jugador en su tarjeta, puesto, foto con el anillo de su posición
    y el escudo en la esquina, cifra grande en el color del apartado, barra frente al mejor del apartado y una tira con media · partidos · valor */
-.art-body { --tone: #64748b; --tone-t: #475569; }
-.art-sec-ok { --tone: #16a34a; --tone-t: #15803d; }
-.art-sec-ko { --tone: #dc2626; --tone-t: #b91c1c; }
-.art-sec-nt { --tone: #64748b; --tone-t: #475569; }
-html[data-theme="dark"] .art-body, html[data-theme="dark"] .art-sec-nt { --tone-t: #cbd5e1; }
-html[data-theme="dark"] .art-sec-ok { --tone-t: #4ade80; }
-html[data-theme="dark"] .art-sec-ko { --tone-t: #f87171; }
+/* Sin data-theme = modo oscuro (fantasy/theme.js solo marca el claro) */
+.art-body { --tone: #64748b; --tone-t: #cbd5e1; }
+.art-sec-ok { --tone: #16a34a; --tone-t: #4ade80; }
+.art-sec-ko { --tone: #dc2626; --tone-t: #f87171; }
+.art-sec-nt { --tone: #64748b; --tone-t: #cbd5e1; }
+[data-theme="light"] .art-body, [data-theme="light"] .art-sec-nt { --tone-t: #475569; }
+[data-theme="light"] .art-sec-ok { --tone-t: #15803d; }
+[data-theme="light"] .art-sec-ko { --tone-t: #b91c1c; }
 .art-sec { padding: 6px 12px 10px; }
 .art-sec > h3.nw-h { font-size: 1rem; letter-spacing: .01em; }
 .art-sec-n { background: color-mix(in srgb, var(--tone) 18%, transparent); color: var(--tone-t); font-weight: 800; }
