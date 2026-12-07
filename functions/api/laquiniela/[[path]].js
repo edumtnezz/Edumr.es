@@ -6869,7 +6869,8 @@ async function handleGet({ request, env: env0, params }) {
         const [ev, cal] = await Promise.all([env.PORRA.get("est:eventos:v1", "json").then((x) => x || []), getCalendario(env)]);
         const b6 = (jug) => bajasPorJornada(jug, ev, cal);
         const b9 = (jug) => { const b = new Map(b6(jug)); for (const [rn, mp] of Object.entries(part)) for (const p of jug) if (mp[p.id] === "nc") { const k = String(p.id); if (!b.has(k)) b.set(k, new Set()); b.get(k).add(Number(rn)); } return b; };
-        const r = probarModelo(lista, hasta, { E2: {}, E2n: { soloNueva: 1 }, E2nuevaRelevo: { relevo: 1, soloNueva: 1 }, E6: { bajas: b6 }, E6n: { bajas: b6, soloNueva: 1 }, E6nuevaRelevo: { bajas: b6, relevo: 1, soloNueva: 1 } }, b6);
+        const fpz = ((await env.PORRA.get(FM_PART, "json")) || {}).p || {};
+        const r = probarModelo(lista, hasta, { E2: {}, E2rol: { relevo: 1, soloNueva: 1 }, E2zona0: { zona: { eps: 0 }, soloNueva: 1 }, E2zona15: { zona: { eps: 0.15 }, soloNueva: 1 }, E2zona50: { zona: { eps: 0.5 }, soloNueva: 1 } }, b6, fpz);
         return json({ ok: true, hasta, jugadores: lista.length, r });
       } catch (e) { return json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); }
     }

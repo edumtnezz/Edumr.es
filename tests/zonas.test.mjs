@@ -25,3 +25,21 @@ test("zonasJugador cuenta solo partidos anteriores a la jornada", () => {
   assert.deepEqual(zonasJugador(fp, "a", 7), { LI: 1, LD: 1 });
   assert.deepEqual(zonasJugador(fp, "a", null), { LI: 1, LD: 2 });
 });
+
+import { relevoZona } from "../functions/_lib/analitica.mjs";
+test("relevo por zona: el hueco del lateral va al otro lateral y no al pivote", () => {
+  const filas = [
+    { id: "ld", ro: "defensa", p: 0.9, fuera: true, nueva: true },
+    { id: "li", ro: "defensa", p: 0.5, fuera: false },
+    { id: "cen", ro: "defensa", p: 0.5, fuera: false },
+    { id: "piv", ro: "medio", p: 0.5, fuera: false },
+  ];
+  const z = new Map([["ld", { LD: 5 }], ["li", { LI: 4, LD: 2 }], ["cen", { CEN: 6 }], ["piv", { PIV: 6 }]]);
+  const o = relevoZona(filas, z, 0, 0.97);
+  assert.equal(o[0], 0); assert.ok(o[1] > 0.9); assert.equal(o[2], 0.5); assert.equal(o[3], 0.5);
+});
+test("relevo por zona: sin experiencia en la zona reparte por línea", () => {
+  const filas = [{ id: "a", ro: "defensa", p: 0.8, fuera: true, nueva: true }, { id: "b", ro: "defensa", p: 0.4, fuera: false }, { id: "c", ro: "medio", p: 0.4, fuera: false }];
+  const o = relevoZona(filas, new Map(), 0, 0.97);
+  assert.ok(o[1] > 0.4); assert.equal(o[2], 0.4);
+});

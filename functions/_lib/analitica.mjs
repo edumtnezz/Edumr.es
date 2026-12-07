@@ -328,6 +328,29 @@ export function zonasJugador(fp, id, j) {
   return z;
 }
 
+// RELEVO POR ZONA (07/12/2026): el % del titular que cae va, sobre todo, a quien ya ha jugado en SU zona (lateral, pivote, extremo…).
+// zonas: Map id → { zona: veces titular }. eps = peso que se deja a los de su misma línea que nunca han jugado esa zona (los suplentes de su puesto).
+export function relevoZona(filas, zonas, eps, tope) {
+  const T = tope || 0.97, out = filas.map((x) => (x.fuera ? 0 : x.p));
+  const tot = (id) => Object.values(zonas.get(id) || {}).reduce((a, b) => a + b, 0);
+  const modal = (id) => { let b = null, bn = 0; for (const [k, n] of Object.entries(zonas.get(id) || {})) if (n > bn) { b = k; bn = n; } return b; };
+  filas.forEach((X, i) => {
+    if (!X.fuera || !X.nueva) return;
+    let hueco = X.p; const z = modal(X.id);
+    for (let vuelta = 0; vuelta < 3 && hueco > 0.01; vuelta++) {
+      const cand = filas.map((c, k) => k).filter((k) => k !== i && !filas[k].fuera && out[k] < T);
+      let w = cand.map((k) => { const c = filas[k], t = tot(c.id), s = z && t ? ((zonas.get(c.id) || {})[z] || 0) / t : 0; return (s + (c.ro === X.ro ? eps : 0)) * (1 - out[k]); });
+      let W = w.reduce((a, b) => a + b, 0);
+      if (W <= 0) { w = cand.map((k) => (filas[k].ro === X.ro ? out[k] * (1 - out[k]) : 0)); W = w.reduce((a, b) => a + b, 0); }
+      if (W <= 0) break;
+      let sobra = 0;
+      cand.forEach((k, j) => { const n = out[k] + (hueco * w[j]) / W; if (n > T) { sobra += n - T; out[k] = T; } else out[k] = n; });
+      hueco = sobra;
+    }
+  });
+  return out;
+}
+
 // PESOS POR SITUACIÓN (07/12/2026): ¿cuánto pesa lo nuestro frente a FutbolFantasy según el tipo de jugador?
 // grupo: «fijo» (portero/fijo de campo), «vuelve» (rotado o que vuelve) y «sin» (sin patrón claro). w = peso de lo nuestro (0-1).
 // Devuelve por jornada: Brier y titulares acertados de 11. Sirve para elegir pesos en unas jornadas y comprobarlos en otras.
@@ -358,7 +381,7 @@ export function probarPesos(resultados, configs) {
   return out;
 }
 // Prueba hacia atrás: entrena con jornadas <= hasta y mide en las siguientes (sin estados: solo el modelo)
-export function probarModelo(ds, hasta, variantes, ceroF) {
+export function probarModelo(ds, hasta, variantes, ceroF, zonasP) {
   const porEquipo = new Map();
   for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
   const out = {};
@@ -374,9 +397,9 @@ export function probarModelo(ds, hasta, variantes, ceroF) {
         if (g <= hasta) continue;
         const f = filasModelo(jug, g, v.bajas ? v.bajas(jug) : null, v.part); if (!f) continue;
         const ce = cero ? cero.get(jug) : null; // lesionado/sancionado ese partido = 0 (como hace la web con el estado del día)
-        let pr0, pr = f.map((x) => ({ y: x.y, ro: x.ro, nueva: v.soloNueva ? !!x.s[0] : undefined, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
+        let pr0, pr = f.map((x) => ({ id: x.id, y: x.y, ro: x.ro, nueva: v.soloNueva ? !!x.s[0] : undefined, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
         pr0 = pr;
-        if (v.relevo) { const np = relevo(pr, 0.97, v.relevo); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else pr = pr.map((r) => ({ ...r, p: r.fuera ? 0 : r.p }));
+        if (v.zona) { const zm = new Map(jug.map((p) => [p.id, zonasJugador(zonasP, p.id, g)])); const np = relevoZona(pr, zm, v.zona.eps); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else if (v.relevo) { const np = relevo(pr, 0.97, v.relevo); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else pr = pr.map((r) => ({ ...r, p: r.fuera ? 0 : r.p }));
         for (const r of pr) { br += (r.p - r.y) ** 2; n++; }
         const top = pr.slice().sort((a, b) => b.p - a.p).slice(0, 11), ok = top.filter((r) => r.y).length; ac += ok; part++;
         if (pr0.some((r) => r.fuera && r.p >= 0.6 && (!v.soloNueva || r.nueva))) { cB.p++; cB.ac += ok; for (const r of pr) { cB.br += (r.p - r.y) ** 2; cB.n++; } }
