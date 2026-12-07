@@ -25,13 +25,13 @@
       id: "vibora", nombre: "Víbora", tipo: "Por arriba",
       resumen: "Como la bandeja, pero entrando por el lado y con más velocidad.",
       video: v("5c52jcX5HQU", "Aprende con Paquito Navarro 2x02 - La Bandeja"),
-      // Tramo de la víbora 183,60–186,75 s (22 fotogramas cada 0,15 s).
-      mov: { url: "/ayudapadel/mov/vibora.json", impacto: 14 },
+      // Tramo de la víbora 183,80–186,70 s (30 fotogramas cada 0,1 s, pala marcada en cada uno). impacto = entre 185,8 y 185,9 s.
+      mov: { url: "/ayudapadel/mov/vibora.json", impacto: 20.5 },
       pasos: [
-        { s: 100, e: 115, f: [0, 8], ok: true, t: "Cuándo", d: "La bola te queda algo más fácil y quieres apretar, pero no da para rematar." },
-        { s: 108, e: 123, f: [8, 15], ok: true, t: "Entra por el lado", d: "Coge la bola «a las tres», por el lado. La bandeja va por abajo." },
-        { s: 115, e: 130, f: [12, 16], ok: true, t: "Más punching", d: "Algo más de velocidad para complicar al rival." },
-        { s: 165, e: 180, f: [15, 21], ok: true, t: "La misma bufanda", d: "Termina igual que la bandeja: hacia delante, como poniéndote una bufanda." }
+        { s: 100, e: 115, f: [0, 9], ok: true, t: "Cuándo", d: "La bola te queda algo más fácil y quieres apretar, pero no da para rematar." },
+        { s: 108, e: 123, f: [9, 19], ok: true, t: "Entra por el lado", d: "Coge la bola «a las tres», por el lado. La bandeja va por abajo." },
+        { s: 115, e: 130, f: [19, 23], ok: true, t: "Más punching", d: "Algo más de velocidad para complicar al rival." },
+        { s: 165, e: 180, f: [23, 29], ok: true, t: "La misma bufanda", d: "Termina igual que la bandeja: hacia delante, como poniéndote una bufanda." }
       ]
     },
     {
@@ -61,10 +61,12 @@
       id: "smash-plano", nombre: "Smash plano", tipo: "Por arriba",
       resumen: "Remate con la cara plana para la bola que te queda regalada.",
       video: v("r-hV6MmiImQ", "Aprende con Paquito Navarro 2x04 - Smash Plano"),
+      // Plano frontal del remate 93,90–95,40 s (16 fotogramas cada 0,1 s, pala marcada en cada uno). impacto = 94,52 s.
+      mov: { url: "/ayudapadel/mov/smash-plano.json", impacto: 6.2 },
       pasos: [
-        { s: 30, e: 50, ok: true, t: "Cara plana", d: "La pala neutra, plana; no la cierres como en el remate liftado." },
-        { s: 46, e: 62, ok: true, t: "Lo más arriba posible", d: "Agarra la bola en el punto más alto que puedas." },
-        { s: 55, e: 75, ok: true, t: "Que pique pronto", d: "Si bota pronto, el rebote la levanta mucho más." },
+        { s: 30, e: 50, f: [0, 5], ok: true, t: "Cara plana", d: "La pala neutra, plana; no la cierres como en el remate liftado." },
+        { s: 46, e: 62, f: [5, 8], ok: true, t: "Lo más arriba posible", d: "Agarra la bola en el punto más alto que puedas." },
+        { s: 55, e: 75, f: [8, 15], ok: true, t: "Que pique pronto", d: "Si bota pronto, el rebote la levanta mucho más." },
         { s: 102, e: 118, ok: true, t: "Cuándo", d: "Cuando la bola te queda casi regalada y cerca: viaja y vuelve más rápido." }
       ]
     },
@@ -72,10 +74,12 @@
       id: "volea-derecha", nombre: "Volea de derecha", tipo: "En la red",
       resumen: "Gesto corto, de lado y siempre delante.",
       video: v("ra7jixjtRTM", "Aprende con Paquito Navarro 1x04 - Volea de derecha"),
+      // Plano frontal fijo 78,20–79,30 s (12 fotogramas cada 0,1 s, pala marcada en cada uno). impacto = 79,15 s.
+      mov: { url: "/ayudapadel/mov/volea-derecha.json", impacto: 9.5 },
       pasos: [
-        { s: 21, e: 29, ok: true, t: "Siempre delante", d: "Golpea la bola siempre bien delante del cuerpo." },
-        { s: 53, e: 61, ok: true, t: "Preparación cortita", d: "Prepara corto y de lado, con los hombros delante." },
-        { s: 61, e: 72, ok: true, t: "Movimiento corto", d: "Aprovecha la velocidad que trae la bola del rival." }
+        { s: 53, e: 61, f: [0, 6], ok: true, t: "Preparación cortita", d: "Prepara corto y de lado, con los hombros delante." },
+        { s: 21, e: 29, f: [6, 10], ok: true, t: "Siempre delante", d: "Golpea la bola siempre bien delante del cuerpo." },
+        { s: 61, e: 72, f: [10, 11], ok: true, t: "Movimiento corto", d: "Aprovecha la velocidad que trae la bola del rival." }
       ]
     },
     {
