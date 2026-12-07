@@ -120,11 +120,13 @@ if (con3d) {
 }
 
 // ---------- 3D ----------
+// La dirección con ?v= (según el contenido) la pone el despliegue en el HTML: así el móvil nunca se queda con un 3D viejo.
+function metaUrl(n, por) { const m = document.querySelector('meta[name="' + n + '"]'); return (m && m.content) || por; }
 async function arranca3d() {
   try {
     const [{ crear }, mod, mov] = await Promise.all([
-      import("/ayudapadel/golpe3d.js"),
-      import("/ayudapadel/personaje.js"),
+      import(metaUrl("g3d", "/ayudapadel/golpe3d.js")),
+      import(metaUrl("g3d-pj", "/ayudapadel/personaje.js")),
       fetch(g.mov.url).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }),
     ]);
     mov.impacto = g.mov.impacto; mov.bola = g.mov.bola;

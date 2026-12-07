@@ -64,15 +64,7 @@
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
 
-# Se importan sin ?v= desde golpe.js: se revalidan siempre (si no, el móvil se queda con el 3D viejo un año)
-/ayudapadel/golpe3d.js
-  ! Cache-Control
-  Cache-Control: no-cache
-
-/ayudapadel/personaje.js
-  ! Cache-Control
-  Cache-Control: no-cache
-
+# Los datos del movimiento no llevan ?v=: se revalidan siempre
 /ayudapadel/mov/*
   ! Cache-Control
   Cache-Control: no-cache
