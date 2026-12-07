@@ -80,5 +80,8 @@ test("Quiniela y Porra: sus dos pestañas van juntas, mitad y mitad", () => {
 test("Quiniela: un partido sin pronóstico no cuenta como fallo", () => {
   const js = leer("fantasy/quiniela/quiniela.js");
   assert.doesNotMatch(js, /String\(played - me\.hits\)/);
-  assert.match(js, /m\.result && picks\[m\.id\] && picks\[m\.id\] !== m\.result/);
+  assert.match(js, /const jugados = state\.matches\.filter\(\(m\) => m\.result && picks\[m\.id\]\)/);
+  // los aciertos tampoco se miden contra todos los partidos terminados («0 de 9»), sino contra los jugados
+  assert.doesNotMatch(js, /`\$\{me\.hits\}\/\$\{played\}`/);
+  assert.doesNotMatch(js, /`de \$\{played\}`/);
 });

@@ -658,11 +658,14 @@ function renderRanking() {
   const played = matches.filter((m) => m.result).length;
   const places = clPlaces(list, (s) => s.hits);
   const topHits = list[0].hits;
+  // «de N» de cada persona = partidos terminados en los que ella puso pronóstico (sin pronóstico no cuenta)
+  const jugadosDe = (key) => { const pt = (state.participants || []).find((p) => p.key === key); return matches.filter((m) => m.result && pt && pt.picks && pt.picks[m.id]).length; };
 
   if (played > 0) {
     const leaders = list.filter((s) => s.hits === topHits);
     const next = list.find((s) => s.hits < topHits);
-    let det = `${topHits} de ${played} aciertos`;
+    const jl = jugadosDe(leaders[0].key);
+    let det = jl ? `${topHits} de ${jl} aciertos` : "Sin pronósticos jugados";
     if (leaders.length === 1 && next) { const gap = topHits - next.hits; det += ` · ${gap} más que el siguiente`; }
     const falta = matches.length - played;
     det += falta > 0 ? (falta === 1 ? " · falta 1 partido" : ` · faltan ${falta} partidos`) : " · jornada terminada";
@@ -681,7 +684,7 @@ function renderRanking() {
       name: s.name,
       main: clDots(part, matches),
       score: played > 0 ? s.hits : "–",
-      small: played > 0 ? `de ${played}` : "sin jugar",
+      small: played > 0 ? `de ${jugadosDe(s.key)}` : "sin jugar",
       bar: topHits > 0 ? Math.round((s.hits / topHits) * 100) : 0,
     });
     const wrapC = document.createElement("div");
@@ -837,10 +840,11 @@ function renderMyRecap() {
   box.hidden = false;
   const me = list[idx];
   const cell = (big, small) => { const c = document.createElement("div"); c.className = "rc-cell"; const b = document.createElement("b"); b.textContent = big; const sm = document.createElement("small"); sm.textContent = small; c.appendChild(b); c.appendChild(sm); return c; };
-  box.appendChild(cell(`${me.hits}/${played}`, "aciertos"));
-  // Fallos: solo de los partidos en los que TÚ pusiste pronóstico; un partido sin pronóstico no es un fallo (07/12/2026, pedido de Edu)
-  const fallos = state.matches.filter((m) => m.result && picks[m.id] && picks[m.id] !== m.result).length;
-  box.appendChild(cell(String(fallos), "fallos"));
+  // Aciertos y fallos: solo de los partidos terminados en los que TÚ pusiste pronóstico; sin pronóstico no es ni acierto ni fallo (07/12/2026, pedido de Edu)
+  const jugados = state.matches.filter((m) => m.result && picks[m.id]);
+  const aciertos = jugados.filter((m) => picks[m.id] === m.result).length;
+  box.appendChild(cell(jugados.length ? `${aciertos}/${jugados.length}` : "–", "aciertos"));
+  box.appendChild(cell(jugados.length ? String(jugados.length - aciertos) : "–", "fallos"));
   box.appendChild(cell(`${idx + 1}º de ${list.length}`, "puesto"));
 }
 
