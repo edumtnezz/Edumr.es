@@ -232,3 +232,5 @@ button.cl2-row { cursor: pointer; }
 .cx-sub .tabs.tabs-2 { width: 100%; max-width: 440px; justify-content: center; gap: 0; overflow: visible; margin-left: auto !important; margin-right: auto !important; }
 .cx-sub .tabs.tabs-2 .tab { flex: 1 1 0; min-width: 0; text-align: center; padding: 15px 8px; font-size: .9rem; }
 .cx-sub .tabs.tabs-2 .tab:not(.active) { border-bottom: 2px solid transparent !important; }
+.cl2-lead-ic.neutral { background: rgba(148, 163, 184, .18); }
+.cl2-lead-ic.neutral .ico { color: var(--cx-muted, var(--muted)); }

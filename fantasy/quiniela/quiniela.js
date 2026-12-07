@@ -661,15 +661,22 @@ function renderRanking() {
   // «de N» de cada persona = partidos terminados en los que ella puso pronóstico (sin pronóstico no cuenta)
   const jugadosDe = (key) => { const pt = (state.participants || []).find((p) => p.key === key); return matches.filter((m) => m.result && pt && pt.picks && pt.picks[m.id]).length; };
 
+  const totalJug = list.reduce((a, s) => a + jugadosDe(s.key), 0);
   if (played > 0) {
-    const leaders = list.filter((s) => s.hits === topHits);
-    const next = list.find((s) => s.hits < topHits);
-    const jl = jugadosDe(leaders[0].key);
-    let det = jl ? `${topHits} de ${jl} aciertos` : "Sin pronósticos jugados";
-    if (leaders.length === 1 && next) { const gap = topHits - next.hits; det += ` · ${gap} más que el siguiente`; }
     const falta = matches.length - played;
-    det += falta > 0 ? (falta === 1 ? " · falta 1 partido" : ` · faltan ${falta} partidos`) : " · jornada terminada";
-    clLead(true, leaders.length > 1 ? "Empatados en cabeza" : "Va ganando", clNames(leaders.map((s) => s.name)), det);
+    const resto = falta > 0 ? (falta === 1 ? " · falta 1 partido" : ` · faltan ${falta} partidos`) : " · jornada terminada";
+    if (!totalJug) {
+      // Nadie puso pronóstico en los partidos jugados: no es «nadie ha acertado» (07/12/2026, pedido de Edu)
+      clLead(true, "Sin pronósticos", "Nadie ha hecho pronóstico", "En los partidos jugados no hay ningún pronóstico" + resto);
+    } else if (topHits === 0) {
+      clLead(true, falta > 0 ? "Todavía sin aciertos" : "Sin aciertos", falta > 0 ? "Nadie ha acertado aún" : "Nadie ha acertado", `${totalJug} pronóstico${totalJug === 1 ? "" : "s"} y ningún acierto` + resto);
+    } else {
+      const leaders = list.filter((s) => s.hits === topHits);
+      const next = list.find((s) => s.hits < topHits);
+      let det = `${topHits} de ${jugadosDe(leaders[0].key)} aciertos`;
+      if (leaders.length === 1 && next) { const gap = topHits - next.hits; det += ` · ${gap} más que el siguiente`; }
+      clLead(true, leaders.length > 1 ? "Empatados en cabeza" : "Va ganando", clNames(leaders.map((s) => s.name)), det + resto);
+    }
   } else {
     clLead(false);
   }
@@ -679,12 +686,12 @@ function renderRanking() {
     const me = !!(myKey && s.key === myKey);
     const card = clCard({
       place: places[i],
-      lead: played > 0 && s.hits === topHits,
+      lead: played > 0 && topHits > 0 && s.hits === topHits,
       me,
       name: s.name,
       main: clDots(part, matches),
-      score: played > 0 ? s.hits : "–",
-      small: played > 0 ? `de ${jugadosDe(s.key)}` : "sin jugar",
+      score: played > 0 && jugadosDe(s.key) ? s.hits : "–",
+      small: played === 0 ? "sin jugar" : (jugadosDe(s.key) ? `de ${jugadosDe(s.key)}` : "sin pronóstico"),
       bar: topHits > 0 ? Math.round((s.hits / topHits) * 100) : 0,
     });
     const wrapC = document.createElement("div");

@@ -85,3 +85,15 @@ test("Quiniela: un partido sin pronóstico no cuenta como fallo", () => {
   assert.doesNotMatch(js, /`\$\{me\.hits\}\/\$\{played\}`/);
   assert.doesNotMatch(js, /`de \$\{played\}`/);
 });
+
+// 07/12/2026 (pedido de Edu): «nadie ha hecho pronóstico» no es «nadie ha acertado».
+test("Porra y Quiniela: sin pronósticos se dice que nadie ha hecho pronóstico, no que nadie ha acertado", () => {
+  const po = leer("fantasy/porra/porra.js");
+  assert.match(po, /"Nadie ha hecho pronóstico"/);
+  assert.match(po, /Nadie hizo pronóstico en este partido\./);
+  // «nadie ha acertado» solo cuando alguien pronosticó (hayRes) y nadie acertó
+  assert.match(po, /if \(!hayRes\) \{[^}]*Nadie ha hecho pronóstico/s);
+  const qu = leer("fantasy/quiniela/quiniela.js");
+  assert.match(qu, /if \(!totalJug\) \{[^]*?"Nadie ha hecho pronóstico"/);
+  assert.match(qu, /else if \(topHits === 0\)/);
+});

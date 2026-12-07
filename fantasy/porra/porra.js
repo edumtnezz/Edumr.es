@@ -388,21 +388,35 @@ function listaNombres(names) {
 }
 
 // Recuadro de arriba: quién va ganando, con su cara (y la corona).
-function renderLead(lead, rank, hayRes) {
+// hayFin = hay algún partido terminado; hayRes = alguien pronosticó alguno de esos partidos; pend = quedan partidos por jugar.
+// «Nadie ha hecho pronóstico» y «nadie ha acertado» son cosas distintas (07/12/2026, pedido de Edu).
+function renderLead(lead, rank, hayRes, hayFin, pend) {
   if (!lead) return;
   lead.innerHTML = "";
   lead.className = "cl2-lead";
-  if (!hayRes) { lead.hidden = true; return; }
+  if (!hayFin) { lead.hidden = true; return; }
   lead.hidden = false;
   const top = rank[0];
   const tx = el("div", "cl2-lead-tx");
+  if (!hayRes) {
+    lead.classList.add("none");
+    const ic = el("div", "cl2-lead-ic neutral");
+    ic.innerHTML = ico("minus", "");
+    lead.appendChild(ic);
+    tx.appendChild(el("small", null, "Sin pronósticos"));
+    tx.appendChild(el("b", null, "Nadie ha hecho pronóstico"));
+    lead.appendChild(tx);
+    return;
+  }
   if (!(top && top.hits > 0)) {
     lead.classList.add("none");
     const ic = el("div", "cl2-lead-ic");
     ic.innerHTML = ico("x", "ko");
     lead.appendChild(ic);
-    tx.appendChild(el("small", null, "Todavía sin aciertos"));
-    tx.appendChild(el("b", null, "Nadie ha acertado aún"));
+    const n = rank.reduce((a, r) => a + r.ko, 0);
+    tx.appendChild(el("small", null, pend ? "Todavía sin aciertos" : "Sin aciertos"));
+    tx.appendChild(el("b", null, pend ? "Nadie ha acertado aún" : "Nadie ha acertado"));
+    tx.appendChild(el("span", "d", n + (n === 1 ? " pronóstico y ningún acierto" : " pronósticos y ningún acierto")));
     lead.appendChild(tx);
     return;
   }
@@ -470,7 +484,11 @@ function gameCard(m, rank) {
   row.appendChild(team(m.away, m.awayCrest));
   card.appendChild(row);
 
-  if (!rank.length) { card.appendChild(el("p", "cl2-g-none", "Nadie ha pronosticado este partido.")); return card; }
+  // Nadie puso pronóstico en este partido: se dice eso, en vez de una fila de rayas por persona
+  if (!rank.length || !(m.entries || []).length) {
+    card.appendChild(el("p", "cl2-g-none", m.result || m.started ? "Nadie hizo pronóstico en este partido." : "Todavía nadie ha hecho pronóstico."));
+    return card;
+  }
   const picks = el("div", "cl2-g-picks");
   rank.forEach((r) => {
     const e = (m.entries || []).find((x) => keyOf(x.name) === r.key) || null;
@@ -522,9 +540,10 @@ function renderParts() {
   if (leg) leg.textContent = rank.length ? "★ marcador exacto · ✓ ganador o empate · ✗ fallo" : "";
 
   const hayRes = rank.some((r) => r.ex + r.sg + r.ko > 0);
-  renderLead(lead, rank, hayRes);
+  const finOk = ms.filter((m) => m.result && !isSusp(m));
+  renderLead(lead, rank, hayRes, finOk.length > 0, !general && finOk.length < ms.filter((m) => !isSusp(m)).length);
 
-  if (!rank.length) {
+  if (!rank.length && !finOk.length) {
     box.appendChild(el("p", "empty", general ? "Todavía no hay participantes." : "Todavía no hay pronósticos en esta jornada."));
   }
 
