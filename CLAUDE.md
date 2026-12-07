@@ -145,6 +145,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 ## Mercado y rentables (07/12/2026, pedido de Edu)
 - **Jugadores rentables**: fuera el selector «Libres / Con dueño»; la lista junta a todos los rentables (`bestValue`, sin filtrar por `computer`): 27 el 07/12 en vez de 8. La vista «Con dueño» (cláusulas) ya no se enseña; su código queda sin llamarse.
 - **Mercado en modo oscuro**: el panel `.plt-panel` tenía `#fff` fijo y asomaba blanco por los bordes y el fondo; ahora usa `--card-solid` fuera del tema claro.
+- **Jugadores de los artículos más visuales (07/12/2026, pedido de Edu)**: cada `.art-pl` es una tarjeta (`.apc`): puesto (1, 2, 3…), foto con el anillo de su posición y el escudo en la esquina, club + posición, cifra grande en una pastilla del color del apartado (`--tone`) y una barra con la cifra frente a la mayor del apartado (`artRanking`/`artNum`, solo si todas las cifras del apartado son números); el primero, resaltado. Media · partidos · valor en una tira (`.apc-st`). La ficha de noticia de un jugador (cambio de estado, p. ej. Akhomach) NO se toca: a Edu le gusta así.
 
 ## Ideas pendientes
 - Avisos Telegram (noticias y alineación probable)

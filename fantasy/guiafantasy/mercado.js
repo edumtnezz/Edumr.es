@@ -4473,8 +4473,37 @@
     // Los % E (nuestro) y F (FutbolFantasy) como en el resto de la web; si /analitica falla, solo F
     listo.then(() => cargarProbE().catch(() => null)).then(pon, pon).catch(() => {});
   }
+  // Cifra de la derecha como número («23», «+712k», «−2,2 M», «0,95»). Texto («Baja», «A una») = null.
+  function artNum(s) {
+    const m = String(s || "").replace(/\s/g, "").match(/^([+−-]?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(k|M)?/);
+    if (!m) return null;
+    let v = Number(m[2].replace(/\./g, "") + (m[3] ? "." + m[3] : ""));
+    if (m[4] === "k") v *= 1e3; else if (m[4] === "M") v *= 1e6;
+    return m[1] && m[1] !== "+" ? -v : v;
+  }
+  // En cada apartado con cifras: puesto (1, 2, 3…) y barra con la cifra frente a la mayor del apartado (Edu, 07/12/2026: «más visual»)
+  function artRanking(art) {
+    const grupos = art.querySelector(".art-sec") ? [...art.querySelectorAll(".art-sec")] : [art];
+    grupos.forEach((g) => {
+      const rows = [...g.querySelectorAll(".art-pl")].filter((r) => !r.dataset.rk);
+      const vs = rows.map((r) => artNum((r.querySelector(".art-pl-v > b") || {}).textContent));
+      const num = rows.length >= 2 && vs.every((v) => v != null);
+      const mx = num ? Math.max(...vs.map(Math.abs)) : 0;
+      rows.forEach((r, i) => {
+        r.dataset.rk = num ? String(i + 1) : "-";
+        if (num && i === 0) r.classList.add("apc-top");
+        if (num && mx > 0) {
+          const bar = el("span", "apc-bar"), fill = el("i");
+          fill.style.width = Math.max(4, Math.round((Math.abs(vs[i]) / mx) * 100)) + "%";
+          bar.appendChild(fill); r.appendChild(bar);
+        }
+        if (num) r.prepend(el("span", "apc-rk", String(i + 1)));
+      });
+    });
+  }
   function wireArtPlayers(art) {
     try { artSecciones(art); } catch (e) {}
+    try { artRanking(art); } catch (e) {}
     try { wireArtOnce(art); } catch (e) {}
     const rows = [...art.querySelectorAll(".art-pl[data-pid], .art-gr[data-pid]")];
     if (!rows.length) return;
@@ -4497,10 +4526,21 @@
         const izq = el("span", "art-gr-n"); h.insertBefore(izq, nm); izq.appendChild(im); const tx = el("span", "art-pl-t"); tx.appendChild(nm); tx.appendChild(club); izq.appendChild(tx);
         r.appendChild(dat);
       } else {
-        r.prepend(im);
+        // Tarjeta (07/12/2026): foto con el anillo de su posición y el escudo en la esquina, club + posición,
+        // cifra grande en una pastilla del color del apartado y media · partidos · valor en una tira
+        r.classList.add("apc");
+        const ph = el("span", "apc-ph");
+        ph.appendChild(posRing(im, p.role, p.role2));
+        if (p.logo) { const cb = el("img", "apc-cr"); cb.alt = ""; cb.loading = "lazy"; cb.src = p.logo; cb.addEventListener("error", () => cb.remove()); ph.appendChild(cb); }
+        r.insertBefore(ph, r.querySelector(".art-pl-t"));
+        const pc = roleBadge(p.role);
+        if (pc && POSCOL_BY_CODE[pc]) { const tg = el("i", "apc-pos", pc); tg.style.background = POSCOL_BY_CODE[pc]; club.appendChild(tg); }
+        const img0 = club.querySelector("img"); if (img0) img0.remove(); // el escudo ya va en la foto
         const t = r.querySelector(".art-pl-t"), nt = t.querySelector(".art-pl-nt");
         t.insertBefore(club, nt || null);
-        r.appendChild(dat); // los recuadros van en su propia línea, a lo ancho
+        const st = el("span", "apc-st");
+        [[Number(p.avg) ? String(Math.round(p.avg * 10) / 10).replace(".", ",") : "—", "Media"], [p.matches || 0, "Partidos"], [millones(p.value || 0), "Valor"]].forEach(([v, k]) => { const c = el("span"); c.appendChild(el("b", null, String(v))); c.appendChild(el("small", null, k)); st.appendChild(c); });
+        r.appendChild(st);
       }
       r.classList.add("club-link"); r.setAttribute("role", "link"); r.tabIndex = 0;
       r.addEventListener("click", () => openFicha(p));
