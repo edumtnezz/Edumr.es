@@ -38,12 +38,10 @@
       id: "remate-x3", nombre: "Remate por 3", tipo: "Por arriba",
       resumen: "Remate liftado para sacar la bola por la valla lateral.",
       video: v("fZwK34WBwAs", "Aprende con Paquito Navarro 1x02 - Sacarla por tres"),
-      // Golpe con bola 143,90–145,50 s (17 fotogramas cada 0,10 s).
-      mov: { url: "/ayudapadel/mov/remate-x3.json", impacto: 14 },
       pasos: [
-        { s: 21, e: 38, f: [0, 7], ok: true, t: "Como un segundo saque", d: "Abre un poco la cara de la pala, como para liftar: un segundo saque de tenis." },
-        { s: 38, e: 55, f: [7, 14], ok: true, t: "De lado, bola cayendo", d: "Ponte de lado y pégale cuando cae, para que coja efecto y salga hacia arriba." },
-        { s: 55, e: 72, f: [14, 16], ok: true, t: "Bote en la esquina", d: "Según dónde estés, que bote más o menos en el primer vértice de la pista." }
+        { s: 21, e: 38, ok: true, t: "Como un segundo saque", d: "Abre un poco la cara de la pala, como para liftar: un segundo saque de tenis." },
+        { s: 38, e: 55, ok: true, t: "De lado, bola cayendo", d: "Ponte de lado y pégale cuando cae, para que coja efecto y salga hacia arriba." },
+        { s: 55, e: 72, ok: true, t: "Bote en la esquina", d: "Según dónde estés, que bote más o menos en el primer vértice de la pista." }
       ]
     },
     {
