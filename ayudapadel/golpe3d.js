@@ -111,6 +111,13 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   // ---------- poses ----------
   const F = mov.f.map((fr) => fr.map((p) => new THREE.Vector3(p[0], p[1], p[2])));
   const N = F.length;
+  // Dirección de la pala marcada en cada fotograma (de la mano al centro de la cabeza), si la hay
+  const PD = mov.p ? mov.p.map((v) => new THREE.Vector3(v[0], v[1], v[2]).normalize()) : null;
+  const ritmo = 0.15 / (mov.dt || 0.15);
+  function palaDir(t) {
+    const i = Math.max(0, Math.min(N - 1, Math.floor(t))), f = t - i, j = Math.min(N - 1, i + 1);
+    return PD[i].clone().lerp(PD[j], f).normalize();
+  }
   function puntos(t) {
     // interpolación suave (Catmull-Rom) entre fotogramas
     const i = Math.max(0, Math.min(N - 1, Math.floor(t))), f = t - i;
@@ -140,7 +147,11 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
     apunta(B.thigh_r, "calf_r", d(24, 26)); apunta(B.calf_r, "foot_r", d(26, 28)); apunta(B.foot_r, "ball_r", d(30, 32));
     apunta(B.thigh_l, "calf_l", d(23, 25)); apunta(B.calf_l, "foot_l", d(25, 27)); apunta(B.foot_l, "ball_l", d(29, 31));
     apunta(B.upperarm_r, "lowerarm_r", d(12, 14)); apunta(B.lowerarm_r, "hand_r", d(14, 16));
-    apunta(B.hand_r, "middle_01_r", V().subVectors(mid(P[18], P[20]), P[16]));
+    if (PD) {
+      // la mano se orienta hacia la pala (agarre continental: el mango sale entre el índice y el pulgar)
+      const ant = V().subVectors(P[16], P[14]).normalize();
+      apunta(B.hand_r, "middle_01_r", palaDir(t).clone().multiplyScalar(0.55).add(ant.multiplyScalar(0.45)));
+    } else apunta(B.hand_r, "middle_01_r", V().subVectors(mid(P[18], P[20]), P[16]));
     apunta(B.upperarm_l, "lowerarm_l", d(11, 13)); apunta(B.lowerarm_l, "hand_l", d(13, 15));
     apunta(B.hand_l, "middle_01_l", V().subVectors(mid(P[17], P[19]), P[15]));
     // Mano derecha cerrada en el puño de la pala; la izquierda, relajada
@@ -163,11 +174,16 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
     const mano = pos("hand_r"), dedos = pos("middle_01_r");
     const across = V().subVectors(pos("index_01_r"), pos("pinky_01_r")).normalize();
     const brazo = V().subVectors(mano, pos("lowerarm_r")).normalize();
-    const eje = across.clone().multiplyScalar(0.75).add(brazo.clone().multiplyScalar(0.65)).normalize();
+    const eje = PD ? palaDir(t) : across.clone().multiplyScalar(0.75).add(brazo.clone().multiplyScalar(0.65)).normalize();
+    // la cara de la pala mira hacia donde mira la palma (agarre continental: el canto sigue al índice)
     const palma = V().crossVectors(V().subVectors(dedos, mano).normalize(), across).normalize();
-    const Z = palma.clone().addScaledVector(eje, -palma.dot(eje)).normalize(), X = V().crossVectors(eje, Z);
+    let Z = palma.clone().addScaledVector(eje, -palma.dot(eje));
+    if (Z.lengthSq() < 1e-4) Z = across.clone().addScaledVector(eje, -across.dot(eje));
+    Z.normalize();
+    const X = V().crossVectors(eje, Z);
     pala.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, eje, Z));
-    pala.position.copy(mid(mano, dedos)).addScaledVector(eje, -0.09);
+    const puño = mid(mano, dedos).lerp(pos("thumb_02_r"), 0.25);
+    pala.position.copy(puño).addScaledVector(eje, -0.09);
     return { cara: pala.localToWorld(V().set(0, 0.32, 0)) };
   }
 
@@ -176,7 +192,7 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   const golpe = pose(IMP).cara;
   const ida = V().set(golpe.x, 0, golpe.z).normalize();
 
-  let t = 0, vel = 0.35, juega = true, last = performance.now(), azimut = 0.55, pausaEn = null;
+  let t = 0, vel = 0.35, juega = true, last = performance.now(), azimut = mov.azimut ?? 0, pausaEn = null;
   const centro = V().set(0, 0.95, 0);
   function encuadre() {
     const w = contenedor.clientWidth, h = contenedor.clientHeight;
@@ -201,7 +217,7 @@ export async function crear(contenedor, { modelo, mov, color = 0xff7a45, onFrame
   function bucle(n) {
     const dt = Math.min(0.05, (n - last) / 1000); last = n;
     if (juega) {
-      t += dt * vel * 10;
+      t += dt * vel * 10 * ritmo;
       if (pausaEn != null && t >= pausaEn) { t = pausaEn; juega = false; pausaEn = null; }
       if (t >= N - 1) t = 0;
     }
