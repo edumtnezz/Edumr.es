@@ -838,7 +838,9 @@ function renderMyRecap() {
   const me = list[idx];
   const cell = (big, small) => { const c = document.createElement("div"); c.className = "rc-cell"; const b = document.createElement("b"); b.textContent = big; const sm = document.createElement("small"); sm.textContent = small; c.appendChild(b); c.appendChild(sm); return c; };
   box.appendChild(cell(`${me.hits}/${played}`, "aciertos"));
-  box.appendChild(cell(String(played - me.hits), "fallos"));
+  // Fallos: solo de los partidos en los que TÚ pusiste pronóstico; un partido sin pronóstico no es un fallo (07/12/2026, pedido de Edu)
+  const fallos = state.matches.filter((m) => m.result && picks[m.id] && picks[m.id] !== m.result).length;
+  box.appendChild(cell(String(fallos), "fallos"));
   box.appendChild(cell(`${idx + 1}º de ${list.length}`, "puesto"));
 }
 

@@ -75,3 +75,10 @@ test("Quiniela y Porra: sus dos pestañas van juntas, mitad y mitad", () => {
   assert.match(css, /\.cx-sub \.tabs\.tabs-2 \.tab \{ flex: 1 1 0;/);
   assert.doesNotMatch(css.slice(css.indexOf(".tabs-2")), /space-between/);
 });
+
+// 07/12/2026 (pedido de Edu): «fallos» de Mi quiniela = solo los partidos en los que él puso pronóstico.
+test("Quiniela: un partido sin pronóstico no cuenta como fallo", () => {
+  const js = leer("fantasy/quiniela/quiniela.js");
+  assert.doesNotMatch(js, /String\(played - me\.hits\)/);
+  assert.match(js, /m\.result && picks\[m\.id\] && picks\[m\.id\] !== m\.result/);
+});
