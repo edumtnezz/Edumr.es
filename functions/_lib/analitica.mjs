@@ -341,7 +341,8 @@ export function relevoZona(filas, zonas, eps, tope) {
       const cand = filas.map((c, k) => k).filter((k) => k !== i && !filas[k].fuera && out[k] < T);
       let w = cand.map((k) => { const c = filas[k], t = tot(c.id), s = z && t ? ((zonas.get(c.id) || {})[z] || 0) / t : 0; return (s + (c.ro === X.ro ? eps : 0)) * (1 - out[k]); });
       let W = w.reduce((a, b) => a + b, 0);
-      if (W <= 0) { w = cand.map((k) => (filas[k].ro === X.ro ? out[k] * (1 - out[k]) : 0)); W = w.reduce((a, b) => a + b, 0); }
+      // Reparto por línea solo si NADIE de la zona sirve desde el principio; el sobrante de una vuelta posterior no se cuela a otros de su línea (p. ej. del lateral a un central)
+      if (W <= 0 && vuelta === 0) { w = cand.map((k) => (filas[k].ro === X.ro ? out[k] * (1 - out[k]) : 0)); W = w.reduce((a, b) => a + b, 0); }
       if (W <= 0) break;
       let sobra = 0;
       cand.forEach((k, j) => { const n = out[k] + (hueco * w[j]) / W; if (n > T) { sobra += n - T; out[k] = T; } else out[k] = n; });
