@@ -3095,7 +3095,23 @@ async function getCambiosPropios(env) {
   // que apunta el Worker (cron/src/diario.js). Son filas sin jugador (no llevan pid): no duplican ninguna noticia.
   try {
     const [log, diario] = await Promise.all([env.PORRA.get("mkchg:v2", "json"), env.PORRA.get("diario:v1", "json")]);
-    const escudo = (tid) => (tid ? "https://images.fotmob.com/image_resources/logo/teamlogo/" + tid + ".png" : "");
+    // (07/12/2026) Escudo del club por su NOMBRE, con el del mercado de Futmondo (el mismo de toda la web). Antes se armaba el URL de FotMob con
+    // `tid`, pero el `tid` de goleadores y rachas es de football-data desde el 05/12: «Ante Budimir llega a 10 goles» y «Barça lleva 6 victorias»
+    // salían con una imagen rota. Si el club no se reconoce, queda vacío (círculo en blanco), nunca un URL inventado.
+    const escudoClub = (team) => {
+      const k = teamKey(String(team || "")); if (!k) return "";
+      const con = all.filter((q) => q && q.logo && q.team);
+      const igual = con.find((q) => teamKey(q.team) === k); if (igual) return igual.logo;
+      const parte = [...new Set(con.filter((q) => sameTeam(teamKey(q.team), k)).map((q) => q.logo))];
+      return parte.length === 1 ? parte[0] : "";
+    };
+    // Goleador → jugador de Futmondo: por el id guardado, por nombre exacto o por el mismo emparejado estricto de /lideres (nombre + club);
+    // con duda, ninguno (sin foto ni enlace, nunca el jugador de otro).
+    const deGoleador = (e) => {
+      if (e.fid) { const q = all.find((z) => String(z.id) === String(e.fid)); if (q) return q; }
+      const q1 = uno(e.name); if (q1) return q1;
+      try { const f = emparejar([{ id: 0, name: e.name, teamID: 0, position: 0 }], { 0: { name: e.team } }, all, { estricto: true }).get(0); return f && f.id ? (all.find((z) => String(z.id) === String(f.id)) || null) : null; } catch (x) { return null; }
+    };
     const uno = (name) => { const k = normKey(String(name || "").toLowerCase()); const h = k ? all.filter((p) => normKey(String(p.name || "").toLowerCase()) === k) : []; return h.length === 1 ? h[0] : null; };
     for (const e of itemsMercado(log || [], now)) {
       // Sin foto de ningún jugador: la web pinta un icono propio de «valores actualizados» (Edu, 16/11/2026)
@@ -3111,7 +3127,7 @@ async function getCambiosPropios(env) {
       if (e.cat === "chollo" && cholloUlt.get(new Date(e.at).toISOString().slice(0, 10)) !== e.at) continue;
       // Goleador: solo se enlaza con su ficha si en el mercado hay UN jugador con ese nombre exacto; si no, escudo y sin enlace.
       // El chollo trae el id del mercado (lo elige el Worker de nuestros propios datos): foto y ficha directas.
-      const p = e.cat === "goleadores" ? uno(e.name) : e.cat === "chollo" ? (all.find((q) => String(q.id) === String(e.pid)) || null) : null;
+      const p = e.cat === "goleadores" ? deGoleador(e) : e.cat === "chollo" ? (all.find((q) => String(q.id) === String(e.pid)) || null) : null;
       if (e.cat === "chollo" && !p) continue;
       // Chollo: el título es solo el nombre (la etiqueta ya dice «Chollo del día») y los números van en recuadros, con el dato de ahora
       if (e.cat === "chollo") {
@@ -3127,7 +3143,8 @@ async function getCambiosPropios(env) {
           chol: { role: p.role || "", role2: p.role2 || "", chg1: Number(p.chg1) || 0, chg7: Number(p.chg7) || 0, forma: (p.fitness || []).slice(-5).map((v) => Number(v) || 0), prob: e.prob || p.prob || 0, media: d1(p.avg), valor: eur(p.value), motivo: mot.join(" · "), pj: p.matches || 0, team: p.team || "", logo: p.logo || "" } });
         continue;
       }
-      items.push({ at: e.at, cat: e.cat, title: e.title, href: e.cat === "clasificacion" || e.cat === "rachas" ? "/equipos" : "", photo: (p && p.photo) || escudo(e.tid), logo: escudo(e.tid), pid: "", fid: p ? p.id : "", players: e.sub ? [{ name: e.sub, photo: "", from: "", to: "" }] : [] });
+      const cr = escudoClub(e.team);
+      items.push({ at: e.at, cat: e.cat, title: e.title, href: e.cat === "clasificacion" || e.cat === "rachas" ? "/equipos" : "", photo: (p && p.photo) || cr, logo: cr, pid: "", fid: p ? p.id : "", players: e.sub ? [{ name: e.sub, photo: "", from: "", to: "" }] : [] });
     }
   } catch (e) {}
   items.sort((a, b) => b.at - a.at);

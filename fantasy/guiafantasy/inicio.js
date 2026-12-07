@@ -11,6 +11,17 @@
   var dots = miles;
   var canon = function (t) { try { return window.EduTeams ? window.EduTeams.canon(t) : fold(t); } catch (e) { return fold(t); } };
 
+  // Una foto o escudo que no carga nunca se queda como imagen rota (Budimir, 07/12/2026): primero el escudo de reserva (data-f) y, si
+  // tampoco, se quita la imagen y queda el círculo en blanco. La CSP no deja `onerror` en línea: un solo oyente en captura (los errores
+  // de imagen no suben por el DOM). Solo las filas de «Últimos cambios» (#cam): las miniaturas de noticias (thumb.js) tienen sus propios planes B.
+  document.addEventListener("error", function (ev) {
+    var im = ev.target;
+    if (!im || im.tagName !== "IMG" || !im.closest || !im.closest("#cam .lg")) return;
+    var f = im.getAttribute("data-f");
+    if (f && im.getAttribute("src") !== f) { im.removeAttribute("data-f"); im.setAttribute("src", f); return; }
+    if (im.parentNode) im.parentNode.removeChild(im);
+  }, true);
+
   function get(route) {
     var key = "ini:" + route;
     return fetch(API + "/" + route, { cache: "no-store" })
@@ -254,11 +265,12 @@
     if (!items.length) box.innerHTML = '<p class="i-muted">Sin cambios ahora mismo.</p>';
     else box.innerHTML = items.slice(0, window.matchMedia("(min-width:900px)").matches ? 7 : 5).map(function (e) {
       var i = e.i, c = CAT[i.cat] || ["nota", i.cat];
-      var p = i.pid ? players.find(function (q) { return String(q.id) === String(i.pid); }) : null;
+      var pid = i.pid || i.fid; // los goleadores traen `fid` (id de Futmondo): su foto y su ficha
+      var p = pid ? players.find(function (q) { return String(q.id) === String(pid); }) : null;
       var href = i.href || playerUrl(p);
       var de = (i.players && i.players[0] && i.players[0].to) || "";
       de = de.replace(/^(Duda|Lesionado|Sancionado|Apercibido|Disponible)(\s*·\s*)?/i, ""); // el estado ya sale en la etiqueta y el título
-      var img = i.photo || (p && p.photo) ? '<span class="lg ph"><img src="' + esc(i.photo || p.photo) + '" alt=""></span>' : i.logo ? '<span class="lg"><img src="' + esc(i.logo) + '" alt=""></span>' : '<span class="lg"></span>';
+      var img = i.photo || (p && p.photo) ? '<span class="lg ph"><img src="' + esc(i.photo || p.photo) + '"' + (i.logo ? ' data-f="' + esc(i.logo) + '"' : "") + ' alt=""></span>' : i.logo ? '<span class="lg"><img src="' + esc(i.logo) + '" alt=""></span>' : '<span class="lg"></span>';
       var inner = img + '<span class="b"><span class="ti"><span class="pill p-' + c[0] + '">' + esc(c[1]) + '</span><span class="tx">' + esc(String(i.title).replace(/(apercibid[oa])\s+de\s+sanci[oó]n$/i, "$1")) + "</span></span>" + (de ? '<span class="de">' + esc(de) + "</span>" : "") + '</span><span class="tm">' + esc(i.time) + "</span>";
       return href ? '<a class="it" href="' + esc(href) + '">' + inner + "</a>" : '<div class="it">' + inner + "</div>";
     }).join("");

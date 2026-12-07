@@ -159,15 +159,10 @@
 :is(#inicioTop,#tab-inicio) .gm .mid .lv{color:var(--re)}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio){--bg:#0b0f14;--card:#141b24;--line:#243040;--tx:#e8edf3;--mu:#94a3b8}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .clubs{background:#0f151c}
-/* Cinta de noticias: negra en modo claro (arriba) y blanca en modo oscuro, para que destaque en los dos */
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick{background:#fff;color:#0f172a;border-top-color:#e2e8f0;border-bottom:1px solid #e2e8f0}
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick a{border-right-color:#e2e8f0}
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-baja{background:#fee2e2;color:#b91c1c}
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-alta{background:#dcfce7;color:#15803d}
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-duda{background:#fef3c7;color:#b45309}
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-articulo{background:#dbeafe;color:#1d4ed8}
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-nota{background:#f1f5f9;color:#334155}
-html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick .pill.p-sancion{background:#ede9fe;color:#6d28d9}
+/* Cinta de noticias: negra en modo claro (arriba) y gris azulado oscuro en modo oscuro, el mismo tono de las demás superficies (blanca no gustó, 07/12/2026).
+   Las pastillas usan sus colores oscuros de siempre (.tick .p-*). */
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick{background:#1b2431;color:#e8edf3;border-top-color:#243040;border-bottom:1px solid #243040}
+html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .tick a{border-right-color:#2c394d}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .i-seg{background:#1b2431}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .i-seg button.on{background:#2a3547;color:#fff}
 html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .chol-st div,html:not([data-theme="light"]) :is(#inicioTop,#tab-inicio) .chol-vg div{background:#1b2431}
