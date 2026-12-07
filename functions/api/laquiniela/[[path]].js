@@ -15,6 +15,7 @@ import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
 import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico, registroFutmondo } from "../../_lib/formaciones.mjs";
 import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
 import { cuerpoAHtml } from "../../_lib/noticia-cuerpo.mjs";
+import { partidosPasados, jornadaDeArchivo } from "../../_lib/porra-historial.mjs";
 import { minutosEnAlineacion, partidoDelDia } from "../../_lib/fotmob-min.mjs";
 const COMPETITION = "PD";
 const CACHE_TTL_MS = 60 * 1000;
@@ -5575,11 +5576,10 @@ async function getPorraFixtures(env) {
     }
   }
   lists = lists || { rm: [], barca: [] };
-  // Partidos de liga ya terminados y fuera de plazo (pasado el lunes 23:59): van al historial.
   const rmPick = pickPorraMatch(lists.rm, now), barcaPick = pickPorraMatch(lists.barca, now);
-  const mostrados = new Set([rmPick, barcaPick].filter(Boolean).map((f) => f.matchId));
-  // También van al historial los ya jugados que se saltan (adelantados): no se quedan colgados hasta el lunes.
-  const past = [].concat(lists.rm || [], lists.barca || []).filter((f) => f.result && (porraShowUntil(f.utcDate) <= now || !mostrados.has(f.matchId)));
+  // 07/12/2026 (pedido de Edu): al historial va TODO partido terminado en cuanto acaba, no el lunes 23:59.
+  // Antes el historial dejaba la J14 con la J15 ya jugada. El plazo del lunes solo decide qué se ve en «La porra».
+  const past = partidosPasados(lists);
   return { rm: rmPick, barca: barcaPick, past, lists };
 }
 
@@ -5702,7 +5702,7 @@ async function getPorraState(env, user, jornadaReq) {
   [].concat(lists.rm || [], lists.barca || []).forEach((f) => { if (f.matchId && f.matchday) mdOf[f.matchId] = f.matchday; });
   const crOf = {};
   [].concat(lists.rm || [], lists.barca || []).forEach((f) => { if (f.matchId) crOf[f.matchId] = f; });
-  history = (history || []).map((h) => ({ ...h, matchday: h.matchday || mdOf[h.matchId] || null, homeCrest: h.homeCrest || (crOf[h.matchId] || {}).homeCrest || "", awayCrest: h.awayCrest || (crOf[h.matchId] || {}).awayCrest || "" }))
+  history = (history || []).map((h) => ({ ...h, matchday: h.matchday || mdOf[h.matchId] || jornadaDeArchivo(h, lists), homeCrest: h.homeCrest || (crOf[h.matchId] || {}).homeCrest || "", awayCrest: h.awayCrest || (crOf[h.matchId] || {}).awayCrest || "" }))
     .sort((a, b) => (b.matchday || 0) - (a.matchday || 0) || new Date(b.utcDate || 0) - new Date(a.utcDate || 0));
   // Partidos de Madrid/Barça adelantados de una jornada posterior: se piden desde la jornada actual (sin ir a la J23)
   let adelantadas = [];

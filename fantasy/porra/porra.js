@@ -11,7 +11,6 @@ document.documentElement.classList.add("auth-loading");
 
 let state = { user: null, matches: [] };
 let viewJornada = null;
-let histJ = null;
 
 function $(id) { return document.getElementById(id); }
 function escapeHtml(s) {
@@ -197,29 +196,46 @@ function updateCountdown() {
   info.textContent = state.matches.some((m) => m.started) ? "Hasta el próximo partido" : "Se cierra al empezar el primer partido";
 }
 
-function jornadaChips(cur, lo, hi, pick, boxId) {
-  const box = $(boxId || "jChips");
+// Tira de jornadas (07/12/2026): TODAS, de la primera a la última, y se desliza con el dedo.
+// La jornada elegida queda centrada; las flechas pasan de una en una. Si se refresca la misma jornada,
+// la tira se queda donde el usuario la dejó (sin saltos).
+let stripLeft = null, stripFor = null;
+function jornadaChips(cur, lo, hi, pick) {
+  const box = $("jChips");
   if (!box) return;
   box.innerHTML = "";
   if (!cur || !lo || !hi) return;
-  let a = Math.max(lo, cur - 1), b = Math.min(hi, a + 2);
-  a = Math.max(lo, b - 2);
   const arrow = (txt, to, dis, title) => {
     const c = document.createElement("button");
     c.type = "button"; c.className = "jc-arrow"; c.textContent = txt; c.title = title; c.disabled = dis;
+    c.setAttribute("aria-label", title);
     c.addEventListener("click", () => { if (!dis) pick(to); });
     return c;
   };
   box.appendChild(arrow("‹", cur - 1, cur <= lo, "Jornada anterior"));
-  for (let n = a; n <= b; n++) {
-    const c = document.createElement("button");
+  const strip = el("div", "jc-strip");
+  for (let n = lo; n <= hi; n++) {
+    const c = el("button", "jc-chip" + (n === cur ? " on" : "") + (n === state.currentJornada && n !== cur ? " cur" : ""), "J" + n);
     c.type = "button";
-    c.className = "jc-chip" + (n === cur ? " on" : "");
-    c.textContent = "J" + n;
     c.addEventListener("click", () => { if (n !== cur) pick(n); });
-    box.appendChild(c);
+    strip.appendChild(c);
   }
+  box.appendChild(strip);
   box.appendChild(arrow("›", cur + 1, cur >= hi, "Jornada siguiente"));
+  const on = strip.querySelector(".on");
+  const centrar = () => { if (on) strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2; };
+  if (stripFor === cur && stripLeft != null) strip.scrollLeft = stripLeft;
+  else { centrar(); requestAnimationFrame(centrar); }
+  stripFor = cur;
+  strip.addEventListener("scroll", () => { stripLeft = strip.scrollLeft; }, { passive: true });
+}
+
+// Cambiar de jornada: la tira se mueve al instante y los datos llegan después (sin vaciar la pantalla).
+function irAJornada(n) {
+  viewJornada = n;
+  document.body.classList.add("jl");
+  jornadaChips(n, state.minJornada, state.maxJornada, irAJornada);
+  load().then(() => document.body.classList.remove("jl"), () => document.body.classList.remove("jl"));
 }
 
 function renderJornadaBar() {
@@ -227,7 +243,7 @@ function renderJornadaBar() {
   if (jv) jv.textContent = state.jornada || "–";
   const note = $("jNote");
   if (note) note.classList.toggle("hidden", !state.jornada || state.jornada === state.currentJornada);
-  jornadaChips(state.jornada, state.minJornada, state.maxJornada, (n) => { viewJornada = n; load(); });
+  jornadaChips(state.jornada, state.minJornada, state.maxJornada, irAJornada);
   updateCountdown();
 }
 
@@ -257,98 +273,72 @@ function render() {
   });
 
   renderParts();
-  renderHistory();
 }
 
-function renderHistory() {
-  const box = $("porraHistory");
-  if (!box) return;
-  box.innerHTML = "";
-  const list = (state && state.history) || [];
-  if (!list.length) {
-    box.appendChild(el("p", "empty", "Todavía no hay jornadas pasadas."));
-    return;
-  }
-  const mds = list.map((h) => h.matchday).filter(Boolean);
-  if (!mds.length) { box.appendChild(el("p", "empty", "Todavía no hay jornadas pasadas.")); return; }
-  if (histJ === null || (mds.length && (histJ < Math.min.apply(null, mds) || histJ > Math.max.apply(null, mds)))) histJ = mds.length ? Math.max.apply(null, mds) : 0;
-  if (mds.length) {
-    const sel = el("div", "jc-chips hist-chips"); sel.id = "hChips";
-    box.appendChild(sel);
-    jornadaChips(histJ, Math.min.apply(null, mds), Math.max.apply(null, mds), (n) => { histJ = n; renderHistory(); }, "hChips");
-  }
-  const shown = list
-    .filter((h) => h.matchday === histJ)
-    .sort((x, y) => new Date(x.utcDate || 0) - new Date(y.utcDate || 0));
-  box.appendChild(el("h3", "hist-jornada", "Jornada " + histJ));
-  if (!shown.length) box.appendChild(el("p", "empty", "No hay partidos guardados de esta jornada."));
-  const sgn = (x, y) => (x > y ? "H" : x < y ? "A" : "D");
-  const sgnTxt = (c, h) => (c === "D" ? "empate" : "victoria del " + shortName(c === "H" ? h.home : h.away));
-  shown.forEach((h) => {
-    const card = el("div", "porra-card hx");
-    const day = h.utcDate ? new Date(h.utcDate).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }) : "";
-    if (day) card.appendChild(el("div", "hx-date", day));
-    const sc = el("div", "hx-score");
-    const tl = el("div", "hx-team"); if (h.homeCrest) { const im = el("img", "hx-crest"); im.src = h.homeCrest; im.alt = ""; im.addEventListener("error", () => im.remove()); tl.appendChild(im); }
-    tl.appendChild(el("span", null, shortName(h.home))); clubGo(tl, h.home);
-    const tr = el("div", "hx-team"); if (h.awayCrest) { const im = el("img", "hx-crest"); im.src = h.awayCrest; im.alt = ""; im.addEventListener("error", () => im.remove()); tr.appendChild(im); }
-    tr.appendChild(el("span", null, shortName(h.away))); clubGo(tr, h.away);
-    sc.appendChild(tl);
-    sc.appendChild(el("div", "hx-res", h.result ? h.result.home + " - " + h.result.away : "vs"));
-    sc.appendChild(tr);
-    card.appendChild(sc);
-    if (h.result) card.appendChild(el("div", "hx-final", "Resultado final · " + (h.result.home === h.result.away ? "empate" : sgnTxt(sgn(h.result.home, h.result.away), h))));
-    (h.entries || []).forEach((e) => {
-      const row = el("div", "hx-entry");
-      const won = e.prize != null && e.prize > 0;
-      row.classList.add(e.tipo === "exacto" ? "exacto" : won ? "signo" : "fallo");
-      row.appendChild(el("div", "hx-name", e.name));
-      row.appendChild(el("div", "hx-pred", "Puso " + e.home + " - " + e.away));
-      let why = "";
-      if (h.result) {
-        if (e.tipo === "exacto") why = ico("check", "ok") + "<span>Clavó el marcador</span>";
-        else if (won) why = ico("minus", "mid") + "<span>Acertó " + escapeHtml(sgnTxt(sgn(e.home, e.away), h)) + "</span>";
-        else why = ico("x", "ko") + "<span>Falló: puso " + escapeHtml(sgnTxt(sgn(e.home, e.away), h)) + "</span>";
-      }
-      if (why) { const w = el("div", "hx-why"); w.innerHTML = why; row.appendChild(w); }
-      card.appendChild(row);
-    });
-    if (!(h.entries || []).length) card.appendChild(el("p", "empty", "Nadie pronosticó este partido."));
-    box.appendChild(card);
-  });
-}
-
-/* ---------- Clasificación (07/12/2026): quién va ganando y aciertos/fallos de cada uno ---------- */
+/* ---------- Clasificación unificada (07/12/2026) ----------
+   Historial y Clasificación son una sola pestaña, como en La Quiniela: eliges la jornada arriba (todas, de la J1
+   a la J38) y ves quién va ganando, lo que acertó cada uno y sus pronósticos partido a partido.
+   Todo sale de los datos reales de la API; no hay ninguna lista aparte que se pueda quedar atrasada. */
 
 let partsMode = "jornada";
+const openRows = new Set();
 const isSusp = (m) => /POSTPONED|SUSPENDED|CANCELLED/.test(m.status || "");
-const ST_TXT = { ex: "★", ok: "✓", ko: "✗", pend: "", none: "–", susp: "" };
+const keyOf = (n) => String(n == null ? "" : n).trim().toLowerCase();
+const MARK = { ex: "★", ok: "✓", ko: "✗", pend: "", none: "–", susp: "" };
+const ST_WORD = { ex: "marcador exacto", ok: "ganador o empate", ko: "fallo", pend: "sin jugar", none: "sin pronóstico", susp: "aplazado" };
+
+// Color fijo por persona: siempre el mismo para el mismo nombre.
+const AV_HUES = [8, 160, 190, 212, 240, 268, 292, 325, 345, 100, 130, 22, 172, 226];
+function avHue(name) {
+  let x = 0; const k = keyOf(name);
+  for (let i = 0; i < k.length; i++) x = (x * 31 + k.charCodeAt(i)) >>> 0;
+  return AV_HUES[x % AV_HUES.length];
+}
+function avatar(name, size, medal) {
+  const a = el("span", "cl2-av" + (size ? " " + size : ""), initials(name));
+  a.style.background = "hsl(" + avHue(name) + " 52% 38%)";
+  if (medal) a.appendChild(el("span", "md g" + medal, String(medal)));
+  return a;
+}
+function miniCrest(url, name) {
+  const tla = () => el("b", "cl2-cr-t", String(shortName(name) || "?").slice(0, 3).toUpperCase());
+  if (!url) return tla();
+  const im = el("img", "cl2-cr"); im.src = url; im.alt = ""; im.loading = "lazy";
+  // Si el escudo no carga, sale el nombre corto (nunca un hueco vacío)
+  im.addEventListener("error", () => { if (im.parentNode) im.parentNode.replaceChild(tla(), im); });
+  return im;
+}
+
+// Qué pasó con un pronóstico: ex (marcador exacto), ok (ganador/empate), ko (fallo), pend (sin jugar), none (sin pronóstico), susp (aplazado).
+function stOf(m, e) {
+  if (isSusp(m)) return "susp";
+  if (!e) return "none";
+  if (!m.result) return "pend";
+  return e.tipo === "exacto" ? "ex" : (e.prize > 0 ? "ok" : "ko");
+}
 
 // Reúne lo de cada participante. items = un elemento por partido: { m, e, st }.
-// st: ex (marcador exacto), ok (solo ganador/empate), ko (fallo), pend (sin jugar), none (sin pronóstico), susp (aplazado).
 function clCollect(matches, soloConPronostico) {
   const tot = {};
-  matches.forEach((m) => {
-    const hay = (m.entries || []);
-    hay.forEach((e) => { if (!tot[e.name]) tot[e.name] = { name: e.name, hits: 0, ex: 0, sg: 0, ko: 0, items: [] }; });
-  });
+  matches.forEach((m) => (m.entries || []).forEach((e) => {
+    const k = keyOf(e.name);
+    if (!tot[k]) tot[k] = { key: k, name: e.name, hits: 0, ex: 0, sg: 0, ko: 0, items: [] };
+  }));
   matches.forEach((m) => {
     Object.values(tot).forEach((r) => {
-      const e = (m.entries || []).find((x) => x.name === r.name) || null;
+      const e = (m.entries || []).find((x) => keyOf(x.name) === r.key) || null;
       if (!e && soloConPronostico) return;
-      let st = "none";
-      if (isSusp(m)) st = "susp";
-      else if (e && m.result) {
-        if (e.tipo === "exacto") { st = "ex"; r.ex++; r.hits++; }
-        else if (e.prize > 0) { st = "ok"; r.sg++; r.hits++; }
-        else { st = "ko"; r.ko++; }
-      } else if (e) st = "pend";
+      const st = stOf(m, e);
+      if (st === "ex") { r.ex++; r.hits++; }
+      else if (st === "ok") { r.sg++; r.hits++; }
+      else if (st === "ko") r.ko++;
       r.items.push({ m, e, st });
     });
   });
   return Object.values(tot).sort((x, y) => y.hits - x.hits || y.ex - x.ex || x.ko - y.ko || x.name.localeCompare(y.name, "es"));
 }
 
+// Puesto con empates: mismos aciertos y mismos exactos = mismo puesto.
 function clPlaces(list) {
   let place = 0, prev = null;
   return list.map((r, i) => {
@@ -358,6 +348,86 @@ function clPlaces(list) {
   });
 }
 
+// Un partido se reconoce por su id o, en los archivados antiguos sin id, por día y clubes.
+function gameKeys(m) {
+  const ks = [];
+  if (m.matchId) ks.push("id:" + m.matchId);
+  ks.push("nm:" + shortName(m.home) + "|" + shortName(m.away) + "|" + String(m.utcDate || "").slice(0, 10));
+  return ks;
+}
+function histOf(m) {
+  const mk = gameKeys(m);
+  return (state.history || []).find((h) => gameKeys(h).some((k) => mk.indexOf(k) >= 0)) || null;
+}
+
+// Partidos de la jornada que se está viendo. Si un pronóstico ya no está en vivo, se usa el archivado.
+function jornadaMatches() {
+  return (state.matches || []).map((m) => {
+    if ((m.entries || []).length) return m;
+    const h = histOf(m);
+    return h && (h.entries || []).length ? Object.assign({}, m, { entries: h.entries }) : m;
+  });
+}
+
+// Todos los partidos jugados con pronósticos (historial completo + los de la jornada en pantalla).
+function todosLosPartidos() {
+  const seen = new Set(); const out = [];
+  const add = (m) => {
+    const ks = gameKeys(m);
+    if (ks.some((k) => seen.has(k))) return;
+    ks.forEach((k) => seen.add(k));
+    out.push(m);
+  };
+  (state.history || []).forEach(add);
+  (state.matches || []).filter((m) => m.result).forEach(add);
+  return out.filter((m) => m.result).sort((x, y) => new Date(x.utcDate || 0) - new Date(y.utcDate || 0));
+}
+
+function listaNombres(names) {
+  return names.length > 3 ? names.slice(0, 3).join(", ") + " y " + (names.length - 3) + " más" : names.join(", ");
+}
+
+// Recuadro de arriba: quién va ganando, con su cara (y la corona).
+function renderLead(lead, rank, hayRes) {
+  if (!lead) return;
+  lead.innerHTML = "";
+  lead.className = "cl2-lead";
+  if (!hayRes) { lead.hidden = true; return; }
+  lead.hidden = false;
+  const top = rank[0];
+  const tx = el("div", "cl2-lead-tx");
+  if (!(top && top.hits > 0)) {
+    lead.classList.add("none");
+    const ic = el("div", "cl2-lead-ic");
+    ic.innerHTML = ico("x", "ko");
+    lead.appendChild(ic);
+    tx.appendChild(el("small", null, "Todavía sin aciertos"));
+    tx.appendChild(el("b", null, "Nadie ha acertado aún"));
+    lead.appendChild(tx);
+    return;
+  }
+  const lideres = rank.filter((r) => r.hits === top.hits && r.ex === top.ex);
+  const sig = rank.find((r) => r.hits < top.hits || (r.hits === top.hits && r.ex < top.ex));
+  const caras = el("div", "cl2-lead-av");
+  const crown = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  crown.setAttribute("viewBox", "0 0 24 16"); crown.setAttribute("class", "cl2-crown"); crown.setAttribute("aria-hidden", "true");
+  crown.innerHTML = '<path d="M2 14L1 4l5.5 4.5L12 1l5.5 7.5L23 4l-1 10z"/>';
+  caras.appendChild(crown);
+  lideres.slice(0, 3).forEach((r) => caras.appendChild(avatar(r.name, "lg")));
+  lead.appendChild(caras);
+  tx.appendChild(el("small", null, lideres.length > 1 ? "Empatados en cabeza" : "Va ganando"));
+  tx.appendChild(el("b", null, listaNombres(lideres.map((r) => r.name))));
+  let d = top.hits + (top.hits === 1 ? " acierto" : " aciertos");
+  if (lideres.length === 1 && sig) {
+    const dif = top.hits - sig.hits;
+    const mismos = rank.filter((r) => r.hits === sig.hits && r.ex === sig.ex);
+    if (dif > 0) d += " · " + dif + " más que " + (mismos.length === 1 ? sig.name : "el siguiente");
+  }
+  tx.appendChild(el("span", "d", d));
+  lead.appendChild(tx);
+}
+
+// Detalle al tocar a alguien en la General: partido a partido.
 function clDetalle(r) {
   const box = el("div", "cl-det");
   r.items.forEach((it) => {
@@ -379,106 +449,153 @@ function clDetalle(r) {
   return box;
 }
 
+// Un partido de la jornada con lo que puso cada uno (lo que antes era el Historial).
+function gameCard(m, rank) {
+  const card = el("div", "cl2-game");
+  const head = el("div", "cl2-g-head");
+  const dia = m.utcDate ? new Date(m.utcDate).toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "") : "";
+  head.appendChild(el("span", null, (m.matchday ? "J" + m.matchday + " · " : "") + dia));
+  head.appendChild(el("span", m.result ? "fin" : (m.started ? "vivo" : ""), m.result ? "Final" : (m.started ? "En juego" : (m.utcDate ? fmtDate(m.utcDate).time : ""))));
+  card.appendChild(head);
+
+  const row = el("div", "cl2-g-row");
+  const team = (name, crest) => {
+    const t = el("div", "cl2-g-team");
+    t.appendChild(miniCrest(crest, name));
+    t.appendChild(el("span", null, shortName(name)));
+    return clubGo(t, name);
+  };
+  row.appendChild(team(m.home, m.homeCrest));
+  row.appendChild(el("div", "cl2-g-score", m.result ? m.result.home + " - " + m.result.away : "vs"));
+  row.appendChild(team(m.away, m.awayCrest));
+  card.appendChild(row);
+
+  if (!rank.length) { card.appendChild(el("p", "cl2-g-none", "Nadie ha pronosticado este partido.")); return card; }
+  const picks = el("div", "cl2-g-picks");
+  rank.forEach((r) => {
+    const e = (m.entries || []).find((x) => keyOf(x.name) === r.key) || null;
+    const st = stOf(m, e);
+    const p = el("div", "cl2-pick " + st);
+    p.appendChild(avatar(r.name, "xs"));
+    p.appendChild(el("span", "n", r.name));
+    p.appendChild(el("span", "s", e ? e.home + " - " + e.away : "–"));
+    if (MARK[st]) p.appendChild(el("span", "m", MARK[st]));
+    p.title = r.name + ": " + (e ? "puso " + e.home + "-" + e.away + " · " : "") + ST_WORD[st];
+    picks.appendChild(p);
+  });
+  card.appendChild(picks);
+  return card;
+}
+
 function renderParts() {
   const box = $("porraParts");
+  const games = $("porraGames");
   const hint = $("porraPartsHint");
   const lead = $("clLead");
   const leg = $("porraLeg");
   if (!box) return;
   box.innerHTML = "";
+  if (games) games.innerHTML = "";
   const nj = $("poSegN"); if (nj) nj.textContent = state.jornada || "–";
+  const general = partsMode === "general";
 
   let ms, rank, nota = "";
-  if (partsMode === "general") {
-    const seen = new Set(); ms = [];
-    (state.history || []).forEach((h) => { if (h.matchId && seen.has(h.matchId)) return; seen.add(h.matchId); ms.push(h); });
-    state.matches.forEach((m) => { if (m.result && !seen.has(m.matchId)) { seen.add(m.matchId); ms.push(m); } });
-    ms = ms.filter((m) => m.result).sort((x, y) => new Date(x.utcDate || 0) - new Date(y.utcDate || 0));
+  if (general) {
+    ms = todosLosPartidos();
     rank = clCollect(ms, true);
-    nota = ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (ms.length === 1 ? "" : "s") + " en total.";
+    nota = ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (ms.length === 1 ? "" : "s") + " en total";
   } else {
-    ms = state.matches.slice();
+    ms = jornadaMatches();
+    if (!ms.length) {
+      if (lead) lead.hidden = true;
+      if (hint) hint.textContent = "";
+      if (leg) leg.textContent = "";
+      box.appendChild(el("p", "empty", state.jornada ? "Esta jornada no tiene partido de Madrid ni Barça en LaLiga (o está aplazado)." : ""));
+      return;
+    }
     rank = clCollect(ms, false);
     const jug = ms.filter((m) => m.result && !isSusp(m)).length;
-    nota = jug === ms.length && ms.length ? "Jornada terminada." : jug + " de " + ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (jug === 1 ? "" : "s") + ".";
-    if (ms.some(isSusp)) nota += " Los aplazados no cuentan.";
+    nota = !jug ? "Aún no se ha jugado ningún partido" : (jug === ms.length ? "Jornada terminada" : jug + " de " + ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (jug === 1 ? "" : "s"));
+    if (ms.some(isSusp)) nota += " · los aplazados no cuentan";
   }
-  if (hint) hint.textContent = rank.length ? nota : "";
-  if (leg) leg.textContent = rank.length ? "★ marcador exacto · ✓ solo ganador/empate · ✗ fallo · punto vacío: sin jugar" : "";
+  if (hint) hint.textContent = nota;
+  if (leg) leg.textContent = rank.length ? "★ marcador exacto · ✓ ganador o empate · ✗ fallo" : "";
 
-  const hayResultados = rank.some((r) => r.ex + r.sg + r.ko > 0);
+  const hayRes = rank.some((r) => r.ex + r.sg + r.ko > 0);
+  renderLead(lead, rank, hayRes);
+
   if (!rank.length) {
-    if (lead) lead.hidden = true;
-    box.appendChild(el("p", "empty", "Todavía no hay participantes."));
-    return;
+    box.appendChild(el("p", "empty", general ? "Todavía no hay participantes." : "Todavía no hay pronósticos en esta jornada."));
   }
 
   const places = clPlaces(rank);
   const top = rank[0];
-  if (lead) {
-    lead.innerHTML = "";
-    if (hayResultados && top.hits > 0) {
-      const lideres = rank.filter((r) => r.hits === top.hits && r.ex === top.ex);
-      const sig = rank.find((r) => r.hits < top.hits || (r.hits === top.hits && r.ex < top.ex));
-      const nombres = lideres.length > 3 ? lideres.slice(0, 3).map((r) => r.name).join(", ") + " y " + (lideres.length - 3) + " más" : lideres.map((r) => r.name).join(", ");
-      lead.hidden = false;
-      lead.appendChild(el("small", null, lideres.length > 1 ? "Empatados en cabeza" : "Va ganando"));
-      lead.appendChild(el("b", null, nombres));
-      let d = top.hits + (top.hits === 1 ? " acierto" : " aciertos");
-      if (lideres.length === 1 && sig) { const dif = top.hits - sig.hits; if (dif > 0) d += " · " + dif + (dif === 1 ? " más" : " más") + " que el siguiente"; }
-      lead.appendChild(el("span", "d", d));
-    } else if (hayResultados) {
-      lead.hidden = false;
-      lead.appendChild(el("small", null, "Todavía sin aciertos"));
-      lead.appendChild(el("b", null, "Nadie ha acertado aún"));
-    } else lead.hidden = true;
-  }
-
-  const myName = state.user ? String(state.user.name).toLowerCase() : null;
+  const myName = state.user ? keyOf(state.user.name) : null;
   rank.forEach((r, i) => {
-    const item = el("div", "rank-item cl-item");
-    const isLead = hayResultados && top.hits > 0 && r.hits === top.hits && r.ex === top.ex;
-    const me = !!(myName && r.name.toLowerCase() === myName);
-    const card = el("div", "cl-card" + (isLead ? " lead" : "") + (me ? " me" : ""));
-    card.appendChild(el("span", "cl-pos", String(places[i])));
-    const main = el("span", "cl-main");
-    const nm = el("span", "cl-name", r.name);
+    const isLead = hayRes && top.hits > 0 && r.hits === top.hits && r.ex === top.ex;
+    const me = !!(myName && r.key === myName);
+    const medal = hayRes && r.hits > 0 && places[i] <= 3 ? places[i] : 0;
+    const item = el("div", "cl2-item");
+    const row = el(general ? "button" : "div", "cl2-row" + (isLead ? " lead" : "") + (me ? " me" : ""));
+    if (general) row.type = "button";
+    row.appendChild(avatar(r.name, "", medal));
+
+    const main = el("span", "cl2-main");
+    const nm = el("span", "cl2-name");
+    nm.appendChild(el("span", null, r.name));
     if (me) nm.appendChild(el("span", "cl-tu", "TÚ"));
     main.appendChild(nm);
-    const dots = el("span", "cl-dots");
-    r.items.forEach((it) => {
-      const d = el("span", "cl-dot " + it.st, ST_TXT[it.st]);
-      const lbl = (it.m.matchday ? "J" + it.m.matchday + " " : "") + shortName(it.m.home) + " - " + shortName(it.m.away);
-      d.title = lbl + ": " + ({ ex: "marcador exacto", ok: "ganador/empate", ko: "fallo", pend: "sin jugar", none: "sin pronóstico", susp: "aplazado" })[it.st];
-      dots.appendChild(d);
-    });
-    main.appendChild(dots);
-    const tally = el("span", "cl-tally");
-    if (r.ex + r.sg + r.ko > 0) {
-      tally.appendChild(el("span", "t ex", "★ " + r.ex + (r.ex === 1 ? " exacto" : " exactos")));
-      tally.appendChild(el("span", "t ok", "✓ " + r.sg + (r.sg === 1 ? " signo" : " signos")));
-      tally.appendChild(el("span", "t ko", "✗ " + r.ko + (r.ko === 1 ? " fallo" : " fallos")));
-    } else tally.appendChild(el("span", "t", "Aún sin resultados"));
-    main.appendChild(tally);
-    const bar = el("span", "cl-bar"); const bi = el("i"); bi.style.width = (top.hits > 0 ? Math.round((r.hits / top.hits) * 100) : 0) + "%"; bar.appendChild(bi);
-    main.appendChild(bar);
-    card.appendChild(main);
-    const sc = el("span", "cl-score");
+    if (general) {
+      // Muchos partidos: una raya fina, un tramo por partido
+      const segs = el("span", "cl2-segs");
+      r.items.forEach((it) => {
+        const t = el("i", it.st);
+        t.title = (it.m.matchday ? "J" + it.m.matchday + " " : "") + shortName(it.m.home) + " - " + shortName(it.m.away) + ": " + ST_WORD[it.st];
+        segs.appendChild(t);
+      });
+      main.appendChild(segs);
+    } else {
+      // Pocos partidos: un recuadro por partido, con los dos escudos y cómo le fue
+      const chips = el("span", "cl2-chips");
+      r.items.forEach((it) => {
+        const c = el("span", "cl2-chip " + it.st);
+        c.appendChild(miniCrest(it.m.homeCrest, it.m.home));
+        c.appendChild(miniCrest(it.m.awayCrest, it.m.away));
+        if (MARK[it.st]) c.appendChild(el("i", null, MARK[it.st]));
+        c.title = shortName(it.m.home) + " - " + shortName(it.m.away) + ": " + ST_WORD[it.st];
+        chips.appendChild(c);
+      });
+      main.appendChild(chips);
+    }
+    row.appendChild(main);
+
+    const sc = el("span", "cl2-score");
     const jugados = r.ex + r.sg + r.ko;
-    sc.appendChild(el("b", null, hayResultados ? String(r.hits) : "–"));
-    sc.appendChild(el("small", null, hayResultados ? "de " + jugados : "sin jugar"));
-    card.appendChild(sc);
-    item.appendChild(card);
-    const det = el("div", "cl-det-wrap hidden");
-    item.appendChild(det);
-    card.title = "Ver sus pronósticos";
-    card.addEventListener("click", () => {
-      if (det.classList.contains("hidden") && !det.firstChild) det.appendChild(clDetalle(r));
-      det.classList.toggle("hidden");
-      card.classList.toggle("open", !det.classList.contains("hidden"));
-    });
+    sc.appendChild(el("b", null, hayRes ? String(r.hits) : "–"));
+    sc.appendChild(el("small", null, hayRes ? "de " + jugados : "sin jugar"));
+    row.appendChild(sc);
+    item.appendChild(row);
+
+    if (general) {
+      const det = el("div", "cl-det-wrap hidden");
+      item.appendChild(det);
+      const abrir = (on) => {
+        if (on && !det.firstChild) det.appendChild(clDetalle(r));
+        det.classList.toggle("hidden", !on);
+        row.classList.toggle("open", on);
+        if (on) openRows.add(r.key); else openRows.delete(r.key);
+      };
+      row.title = "Ver sus pronósticos";
+      row.addEventListener("click", () => abrir(det.classList.contains("hidden")));
+      if (openRows.has(r.key)) abrir(true);
+    }
     box.appendChild(item);
   });
+
+  if (!general && games) {
+    games.appendChild(el("h3", "cl2-sub", "Partidos"));
+    ms.forEach((m) => games.appendChild(gameCard(m, rank)));
+  }
 }
 
 (function () {
@@ -491,6 +608,9 @@ function renderParts() {
 
 function switchTab(name, scroll) {
   if (scroll === undefined) scroll = true;
+  if (name === "historial") name = "participantes"; // el Historial se unió a la Clasificación (07/12/2026)
+  const cd = $("countdownPanel");
+  if (cd) cd.classList.toggle("cd-solo", name === "participantes");
   document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
   document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
   const panel = $("tab-" + name);
@@ -534,6 +654,7 @@ async function guardar(m) {
 let lastSig = "";
 let backDone = false;
 async function load(auto) {
+  const quiero = viewJornada;
   try {
     const res = await fetch(API + "/porra" + (viewJornada ? "?jornada=" + viewJornada : ""));
     let fresh = await res.json();
@@ -541,6 +662,7 @@ async function load(auto) {
       await new Promise((r) => setTimeout(r, 1800));
       try { const r2 = await fetch(API + "/porra" + (viewJornada ? "?jornada=" + viewJornada : "")); const f2 = await r2.json(); if (f2 && f2.matches && f2.matches.length) { fresh = f2; break; } } catch (e) {}
     }
+    if (quiero !== viewJornada) { document.documentElement.classList.remove("auth-loading"); return; } // mientras tanto se eligió otra jornada: esta respuesta ya no vale
     const sig = JSON.stringify(fresh);
     if (auto && sig === lastSig) { document.documentElement.classList.remove("auth-loading"); return; }
     lastSig = sig;

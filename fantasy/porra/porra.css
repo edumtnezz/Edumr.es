@@ -1,14 +1,28 @@
 /* ===== LA PORRA · rediseño v2 (solo esta página) ===== */
 .ico { flex: 0 0 auto; vertical-align: -3px; }
 
-/* barra de jornada compacta */
-#tab-porra #countdownPanel { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "chips chips" "info timer"; align-items: center; gap: 4px 12px; text-align: left; padding: 12px 14px; border-radius: 16px; margin-bottom: 12px; }
-#tab-porra .jc-jornada { display: none; }
-#tab-porra .jc-chips { grid-area: chips; justify-content: flex-start; }
-#tab-porra .jc-timer { grid-area: timer; font-size: 1.35rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; line-height: 1; margin: 0; }
-#tab-porra .jc-info { grid-area: info; font-size: .76rem; margin: 0; }
-#tab-porra #countdownPanel.closed .jc-timer { font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(239,68,68,.14); }
-#tab-porra .jnote { grid-column: 1 / -1; }
+/* barra de jornada compacta (común a La porra y Clasificación, como en la Quiniela) */
+#countdownPanel { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "chips chips" "info timer"; align-items: center; gap: 8px 12px; text-align: left; padding: 12px 14px; border-radius: 16px; margin-bottom: 12px; }
+#countdownPanel .jc-jornada { display: none; }
+#countdownPanel .jc-chips { grid-area: chips; justify-content: flex-start; min-width: 0; }
+#countdownPanel .jc-timer { grid-area: timer; font-size: 1.35rem; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; line-height: 1; margin: 0; }
+#countdownPanel .jc-info { grid-area: info; font-size: .76rem; margin: 0; }
+#countdownPanel.closed .jc-timer { font-size: .8rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 5px 10px; border-radius: 999px; background: rgba(239,68,68,.14); }
+#countdownPanel .jnote { grid-column: 1 / -1; margin: 0; }
+/* En Clasificación solo se necesita la tira de jornadas (sin cuenta atrás) */
+#countdownPanel.cd-solo { grid-template-areas: "chips chips"; }
+#countdownPanel.cd-solo .jc-timer, #countdownPanel.cd-solo .jc-info { display: none; }
+#countdownPanel.cd-solo.closed { border-color: var(--cx-border, var(--border)); }
+
+/* Tira de jornadas: todas, de la J1 a la J38, se desliza con el dedo */
+.jc-chips { display: flex; align-items: center; gap: 8px; }
+.jc-strip { position: relative; flex: 1 1 auto; min-width: 0; display: flex; gap: 8px; padding: 2px 14px; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 14px), transparent 100%); }
+.jc-strip::-webkit-scrollbar { display: none; }
+.jc-strip .jc-chip { flex: none; scroll-snap-align: center; position: relative; }
+.jc-strip .jc-chip.cur::after { content: ""; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--cx-green, #22c55e); }
+.jc-arrow { flex: none; }
+/* Mientras llegan los datos de otra jornada, lo anterior se atenúa (sin vaciar ni saltar) */
+.jl #porraParts, .jl #porraGames, .jl #clLead, .jl #porraPanel { opacity: .45; transition: opacity .15s; }
 
 /* premios en una línea */
 

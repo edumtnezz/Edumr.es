@@ -31,7 +31,6 @@
       <div class="cx-sub-inner">
         <nav class="tabs" id="tabsNav">
           <button class="tab active" data-tab="porra">La porra</button>
-          <button class="tab" data-tab="historial">Historial</button>
           <button class="tab" data-tab="participantes">Clasificación</button>
         </nav>
       </div>
@@ -39,7 +38,6 @@
   </header>
 
   <main class="quiniela-main">
-    <section class="tab-panel" id="tab-porra">
     <section class="jornada-card" id="countdownPanel">
       <div class="jc-jornada">Jornada <b id="jView">–</b></div>
       <div class="jc-chips" id="jChips"></div>
@@ -47,33 +45,24 @@
       <div class="jc-info" id="cdInfo">&nbsp;</div>
       <span class="jnote hidden" id="jNote">Estás viendo otra jornada</span>
     </section>
+
+    <section class="tab-panel" id="tab-porra">
       <section class="panel">
         <div id="porraAuth"></div>
         <div id="porraPanel"></div>
       </section>
     </section>
 
-    <section class="tab-panel hidden" id="tab-historial">
-      <section class="panel">
-        <h2 style="text-align:center">Jornadas pasadas</h2>
-        <div id="porraHistory"></div>
-      </section>
-    </section>
-
     <section class="tab-panel hidden" id="tab-participantes">
-      <section class="panel">
-        <div class="panel-head">
-          <div>
-            <h2>Clasificación</h2>
-            <p class="muted" id="porraPartsHint"></p>
-          </div>
-        </div>
+      <section class="panel cl2-panel">
         <div class="seg" id="porraSeg">
           <button class="seg-btn active" id="poSegJ" type="button">Jornada <span id="poSegN">–</span></button>
           <button class="seg-btn" id="poSegG" type="button">General (todas)</button>
         </div>
-        <div id="clLead" class="cl-lead" hidden></div>
-        <div id="porraParts" class="cl-list"></div>
+        <p class="cl2-hint" id="porraPartsHint"></p>
+        <div id="clLead" class="cl2-lead" hidden></div>
+        <div id="porraParts" class="cl2-list"></div>
+        <div id="porraGames" class="cl2-games"></div>
         <p class="cl-leg" id="porraLeg"></p>
       </section>
     </section>
