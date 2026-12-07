@@ -55,8 +55,8 @@ export async function crear(contenedor, { modelo, mov, color = 0x3fa8f4, onFrame
   m.traverse((o) => { if (o.isSkinnedMesh) skin = o; });
   skin.geometry.computeBoundingBox();
   const bb = skin.geometry.boundingBox;
-  // Volumen muscular: cada hueso empuja su piel hacia fuera (se mezcla por los pesos del esqueleto)
-  const BULTO = { pelvis: 0.012, spine_01: 0.01, spine_02: 0.02, spine_03: 0.03, clavicle_l: 0.03, clavicle_r: 0.03, upperarm_l: 0.036, upperarm_r: 0.036, lowerarm_l: 0.021, lowerarm_r: 0.021, thigh_l: 0.03, thigh_r: 0.03, calf_l: 0.018, calf_r: 0.018, neck_01: 0.014 };
+  // Cuerpo seco: cada hueso mete su piel hacia dentro (el modelo base es muy musculoso) (se mezcla por los pesos del esqueleto)
+  const BULTO = { pelvis: -0.006, spine_01: -0.008, spine_02: -0.012, spine_03: -0.014, clavicle_l: -0.01, clavicle_r: -0.01, upperarm_l: -0.012, upperarm_r: -0.012, lowerarm_l: -0.008, lowerarm_r: -0.008, thigh_l: -0.014, thigh_r: -0.014, calf_l: -0.009, calf_r: -0.009, neck_01: -0.006 };
   {
     const gm = skin.geometry, si = gm.attributes.skinIndex, sw = gm.attributes.skinWeight, nb = skin.skeleton.bones.map((b) => BULTO[b.name] || 0);
     const bulto = new Float32Array(si.count);
@@ -159,6 +159,35 @@ export async function crear(contenedor, { modelo, mov, color = 0x3fa8f4, onFrame
     ponMundo(b, new THREE.Quaternion().setFromAxisAngle(eje, ang).multiply(w));
   }
 
+  // ---------- zapatillas (el modelo base va descalzo) ----------
+  {
+    const blanco = new THREE.MeshStandardMaterial({ color: 0xe9f1fa, roughness: 0.55, emissive: 0x16304f, emissiveIntensity: 0.4 });
+    const suela = new THREE.MeshStandardMaterial({ color: 0x0c1626, roughness: 0.7 });
+    const acento = new THREE.MeshStandardMaterial({ color: 0x5cc4ff, emissive: 0x2a9cf0, emissiveIntensity: 0.8, roughness: 0.4 });
+    for (const lado of ["l", "r"]) {
+      const a = pos("foot_" + lado), b = pos("ball_" + lado), len = a.distanceTo(b);
+      const Z = V().subVectors(b, a); Z.y = 0; Z.normalize();
+      const Y = new THREE.Vector3(0, 1, 0), X = V().crossVectors(Y, Z);
+      const g = new THREE.Group();
+      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+      const suelo = Math.min(a.y, b.y) - 0.035; // altura del suelo en reposo
+      const largo = len + 0.1;
+      const ctr = V().copy(a).addScaledVector(Z, len * 0.5 - 0.005); ctr.y = suelo;
+      g.position.copy(ctr);
+      const arriba = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), blanco);
+      arriba.scale.set(0.05, 0.06, largo / 2); arriba.position.y = 0.045; arriba.castShadow = true;
+      const base = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 10), suela);
+      base.scale.set(0.054, 0.016, largo / 2 + 0.004); base.position.y = 0.012;
+      const franja = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.004, 8, 32, Math.PI), acento);
+      franja.rotation.y = Math.PI / 2; franja.position.set(0, 0.05, 0.02); franja.scale.set(1, 0.8, 1);
+      const cuello = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.049, 0.06, 24), blanco);
+      cuello.position.set(0, 0.1, -len * 0.5 + 0.012); cuello.castShadow = true;
+      g.add(arriba, base, franja, cuello);
+      sc.add(g);
+      B["foot_" + lado].attach(g);
+    }
+  }
+
   // ---------- pala (FIP: máx. 45,5 × 26 cm, 38 mm; puño máx. 20 cm) ----------
   const pala = palaReglamentaria();
   sc.add(pala);
@@ -212,9 +241,9 @@ export async function crear(contenedor, { modelo, mov, color = 0x3fa8f4, onFrame
     apunta(B.upperarm_l, "lowerarm_l", d(11, 13)); apunta(B.lowerarm_l, "hand_l", d(13, 15));
     apunta(B.hand_l, "middle_01_l", V().subVectors(mid(P[17], P[19]), P[15]));
     // Mano derecha cerrada en el puño de la pala; la izquierda, relajada
-    for (const [lado, cierre] of [["r", 1], ["l", 0.35]]) {
+    for (const [lado, cierre] of [["r", 1], ["l", 0.3]]) {
       const eje = V().subVectors(pos("index_01_" + lado), pos("pinky_01_" + lado)).normalize();
-      if (lado === "l") eje.negate();
+      if (lado === "r") eje.negate(); // los dedos se cierran hacia la palma
       for (const dedo of ["index", "middle", "ring", "pinky"]) {
         dobla(B[dedo + "_01_" + lado], eje, -1.15 * cierre);
         dobla(B[dedo + "_02_" + lado], eje, -1.35 * cierre);
@@ -239,7 +268,7 @@ export async function crear(contenedor, { modelo, mov, color = 0x3fa8f4, onFrame
     Z.normalize();
     const X = V().crossVectors(eje, Z);
     pala.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, eje, Z));
-    const puño = mid(mano, dedos).lerp(pos("thumb_02_r"), 0.25);
+    const puño = V().add(mano).add(dedos).add(pos("middle_02_r")).add(pos("middle_03_r")).multiplyScalar(0.25).lerp(pos("thumb_02_r"), 0.15);
     pala.position.copy(puño).addScaledVector(eje, -0.09);
     return { cara: pala.localToWorld(V().set(0, 0.32, 0)) };
   }
