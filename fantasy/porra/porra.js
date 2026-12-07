@@ -19,7 +19,6 @@ function escapeHtml(s) {
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
-function money(n) { return Number(n || 0).toLocaleString("es-ES"); }
 function fmtDate(iso) {
   const d = new Date(iso);
   const date = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
@@ -167,7 +166,7 @@ function renderMatch(panel, m) {
     erow.appendChild(el("span", "pe3-name", e.name));
     erow.appendChild(el("span", "pe3-score", e.home + " - " + e.away));
     const tag = el("span", "pe3-tag");
-    if (won) tag.textContent = (e.tipo === "exacto" ? "Exacto · " : e.tipo === "signo" ? "Signo · " : "") + money(e.prize) + " €";
+    if (won) tag.textContent = e.tipo === "exacto" ? "★ Exacto" : "✓ Acierto";
     erow.appendChild(tag);
     list.appendChild(erow);
   });
@@ -307,8 +306,8 @@ function renderHistory() {
       row.appendChild(el("div", "hx-pred", "Puso " + e.home + " - " + e.away));
       let why = "";
       if (h.result) {
-        if (e.tipo === "exacto") why = ico("check", "ok") + "<span>Clavó el marcador · " + money(e.prize) + " €</span>";
-        else if (won) why = ico("minus", "mid") + "<span>Acertó " + escapeHtml(sgnTxt(sgn(e.home, e.away), h)) + " · " + money(e.prize) + " €</span>";
+        if (e.tipo === "exacto") why = ico("check", "ok") + "<span>Clavó el marcador</span>";
+        else if (won) why = ico("minus", "mid") + "<span>Acertó " + escapeHtml(sgnTxt(sgn(e.home, e.away), h)) + "</span>";
         else why = ico("x", "ko") + "<span>Falló: puso " + escapeHtml(sgnTxt(sgn(e.home, e.away), h)) + "</span>";
       }
       if (why) { const w = el("div", "hx-why"); w.innerHTML = why; row.appendChild(w); }
@@ -331,7 +330,7 @@ function clCollect(matches, soloConPronostico) {
   const tot = {};
   matches.forEach((m) => {
     const hay = (m.entries || []);
-    hay.forEach((e) => { if (!tot[e.name]) tot[e.name] = { name: e.name, prize: 0, ex: 0, sg: 0, ko: 0, items: [] }; });
+    hay.forEach((e) => { if (!tot[e.name]) tot[e.name] = { name: e.name, hits: 0, ex: 0, sg: 0, ko: 0, items: [] }; });
   });
   matches.forEach((m) => {
     Object.values(tot).forEach((r) => {
@@ -340,20 +339,20 @@ function clCollect(matches, soloConPronostico) {
       let st = "none";
       if (isSusp(m)) st = "susp";
       else if (e && m.result) {
-        if (e.tipo === "exacto") { st = "ex"; r.ex++; r.prize += e.prize || 0; }
-        else if (e.prize > 0) { st = "ok"; r.sg++; r.prize += e.prize || 0; }
+        if (e.tipo === "exacto") { st = "ex"; r.ex++; r.hits++; }
+        else if (e.prize > 0) { st = "ok"; r.sg++; r.hits++; }
         else { st = "ko"; r.ko++; }
       } else if (e) st = "pend";
       r.items.push({ m, e, st });
     });
   });
-  return Object.values(tot).sort((x, y) => y.prize - x.prize || y.ex - x.ex || x.ko - y.ko || x.name.localeCompare(y.name, "es"));
+  return Object.values(tot).sort((x, y) => y.hits - x.hits || y.ex - x.ex || x.ko - y.ko || x.name.localeCompare(y.name, "es"));
 }
 
 function clPlaces(list) {
   let place = 0, prev = null;
   return list.map((r, i) => {
-    const k = r.prize + "|" + r.ex;
+    const k = r.hits + "|" + r.ex;
     if (prev === null || k !== prev) { place = i + 1; prev = k; }
     return place;
   });
@@ -369,8 +368,8 @@ function clDetalle(r) {
     row.appendChild(el("span", "cl-dr-t", jr + shortName(m.home) + " " + score + " " + shortName(m.away)));
     row.appendChild(el("span", "cl-dr-p", e ? "Puso " + e.home + "-" + e.away : "Sin pronóstico"));
     let r2 = "";
-    if (it.st === "ex") r2 = "★ Exacto · +" + money(e.prize) + " €";
-    else if (it.st === "ok") r2 = "✓ Ganador/empate · +" + money(e.prize) + " €";
+    if (it.st === "ex") r2 = "★ Exacto";
+    else if (it.st === "ok") r2 = "✓ Ganador/empate";
     else if (it.st === "ko") r2 = "✗ Fallo";
     else if (it.st === "pend") r2 = "Pendiente";
     else if (it.st === "susp") r2 = "Aplazado: no cuenta";
@@ -401,7 +400,7 @@ function renderParts() {
     ms = state.matches.slice();
     rank = clCollect(ms, false);
     const jug = ms.filter((m) => m.result && !isSusp(m)).length;
-    nota = jug === ms.length && ms.length ? "Jornada terminada." : jug + " de " + ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (jug === 1 ? "" : "s") + ". Los premios son provisionales hasta el final.";
+    nota = jug === ms.length && ms.length ? "Jornada terminada." : jug + " de " + ms.length + " partido" + (ms.length === 1 ? "" : "s") + " jugado" + (jug === 1 ? "" : "s") + ".";
     if (ms.some(isSusp)) nota += " Los aplazados no cuentan.";
   }
   if (hint) hint.textContent = rank.length ? nota : "";
@@ -418,27 +417,27 @@ function renderParts() {
   const top = rank[0];
   if (lead) {
     lead.innerHTML = "";
-    if (hayResultados && top.prize > 0) {
-      const lideres = rank.filter((r) => r.prize === top.prize && r.ex === top.ex);
-      const sig = rank.find((r) => r.prize < top.prize);
+    if (hayResultados && top.hits > 0) {
+      const lideres = rank.filter((r) => r.hits === top.hits && r.ex === top.ex);
+      const sig = rank.find((r) => r.hits < top.hits || (r.hits === top.hits && r.ex < top.ex));
       const nombres = lideres.length > 3 ? lideres.slice(0, 3).map((r) => r.name).join(", ") + " y " + (lideres.length - 3) + " más" : lideres.map((r) => r.name).join(", ");
       lead.hidden = false;
       lead.appendChild(el("small", null, lideres.length > 1 ? "Empatados en cabeza" : "Va ganando"));
       lead.appendChild(el("b", null, nombres));
-      let d = money(top.prize) + " €";
-      if (lideres.length === 1 && sig) d += " · " + money(top.prize - sig.prize) + " € más que el siguiente";
+      let d = top.hits + (top.hits === 1 ? " acierto" : " aciertos");
+      if (lideres.length === 1 && sig) { const dif = top.hits - sig.hits; if (dif > 0) d += " · " + dif + (dif === 1 ? " más" : " más") + " que el siguiente"; }
       lead.appendChild(el("span", "d", d));
     } else if (hayResultados) {
       lead.hidden = false;
-      lead.appendChild(el("small", null, "Sin premios por ahora"));
-      lead.appendChild(el("b", null, "Nadie ha acertado todavía"));
+      lead.appendChild(el("small", null, "Todavía sin aciertos"));
+      lead.appendChild(el("b", null, "Nadie ha acertado aún"));
     } else lead.hidden = true;
   }
 
   const myName = state.user ? String(state.user.name).toLowerCase() : null;
   rank.forEach((r, i) => {
     const item = el("div", "rank-item cl-item");
-    const isLead = hayResultados && top.prize > 0 && r.prize === top.prize && r.ex === top.ex;
+    const isLead = hayResultados && top.hits > 0 && r.hits === top.hits && r.ex === top.ex;
     const me = !!(myName && r.name.toLowerCase() === myName);
     const card = el("div", "cl-card" + (isLead ? " lead" : "") + (me ? " me" : ""));
     card.appendChild(el("span", "cl-pos", String(places[i])));
@@ -461,12 +460,13 @@ function renderParts() {
       tally.appendChild(el("span", "t ko", "✗ " + r.ko + (r.ko === 1 ? " fallo" : " fallos")));
     } else tally.appendChild(el("span", "t", "Aún sin resultados"));
     main.appendChild(tally);
-    const bar = el("span", "cl-bar"); const bi = el("i"); bi.style.width = (top.prize > 0 ? Math.round((r.prize / top.prize) * 100) : 0) + "%"; bar.appendChild(bi);
+    const bar = el("span", "cl-bar"); const bi = el("i"); bi.style.width = (top.hits > 0 ? Math.round((r.hits / top.hits) * 100) : 0) + "%"; bar.appendChild(bi);
     main.appendChild(bar);
     card.appendChild(main);
     const sc = el("span", "cl-score");
-    sc.appendChild(el("b", null, hayResultados ? money(r.prize) : "–"));
-    sc.appendChild(el("small", null, hayResultados ? "€" : "sin jugar"));
+    const jugados = r.ex + r.sg + r.ko;
+    sc.appendChild(el("b", null, hayResultados ? String(r.hits) : "–"));
+    sc.appendChild(el("small", null, hayResultados ? "de " + jugados : "sin jugar"));
     card.appendChild(sc);
     item.appendChild(card);
     const det = el("div", "cl-det-wrap hidden");

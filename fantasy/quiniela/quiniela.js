@@ -102,10 +102,6 @@ function initials(name) {
   return (parts[0][0] + parts[1][0]).toUpperCase();
 }
 
-function money(n) {
-  return Number(n || 0).toLocaleString("es-ES");
-}
-
 function fmtDate(iso) {
   const d = new Date(iso);
   const date = d.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" });
@@ -635,7 +631,6 @@ function clCard({ place, lead, me, name, main, score, small, extra, bar }) {
   const b = document.createElement("b"); b.textContent = score;
   const sm = document.createElement("small"); sm.textContent = small;
   sc.appendChild(b); sc.appendChild(sm);
-  if (extra) { const ex = document.createElement("small"); ex.className = "cl-prize"; ex.textContent = extra; sc.appendChild(ex); }
   card.appendChild(pos); card.appendChild(mid); card.appendChild(sc);
   return card;
 }
@@ -687,7 +682,6 @@ function renderRanking() {
       main: clDots(part, matches),
       score: played > 0 ? s.hits : "–",
       small: played > 0 ? `de ${played}` : "sin jugar",
-      extra: s.prize > 0 ? money(s.prize) + " €" : "",
       bar: topHits > 0 ? Math.round((s.hits / topHits) * 100) : 0,
     });
     const wrapC = document.createElement("div");
@@ -731,7 +725,6 @@ async function loadGlobal() {
   try {
     globalData = await (await fetch(API + "/global")).json();
     renderGlobalRanking(globalData);
-    $("summaryPanel").classList.add("hidden");
   } catch (e) {
     const h = $("rankingHint");
     if (h) h.textContent = "No se pudo cargar la clasificación general.";
@@ -790,30 +783,7 @@ function renderGlobalRanking(data) {
   });
 }
 
-function renderSummary() {
-  const panel = $("summaryPanel");
-  const allFinished = state.matches.length && state.matches.every((m) => m.result);
-  if (!allFinished || !state.standings.length) {
-    panel.classList.add("hidden");
-    return;
-  }
-  panel.classList.remove("hidden");
-  const chart = $("summaryChart");
-  chart.innerHTML = "";
-  const maxPrize = Math.max(1, state.standings[0].prize || 0);
-  state.standings.forEach((s) => {
-    const row = document.createElement("div");
-    row.className = "summary-row";
-    row.innerHTML = `
-      <span class="summary-name">${escapeHtml(s.name)} (${s.hits})</span>
-      <span class="summary-bar"><i style="width:${Math.round((s.prize / maxPrize) * 100)}%"></i></span>
-      <span class="summary-amount">${money(s.prize)}</span>`;
-    chart.appendChild(row);
-  });
-}
-
-
-/* Resumen de tu jornada: aciertos, premio y puesto de un vistazo */
+/* Resumen de tu jornada: aciertos, fallos y puesto de un vistazo */
 function renderMyRecap() {
   const panel = $("picksPanel");
   if (!panel) return;
@@ -829,7 +799,7 @@ function renderMyRecap() {
   const me = list[idx];
   const cell = (big, small) => { const c = document.createElement("div"); c.className = "rc-cell"; const b = document.createElement("b"); b.textContent = big; const sm = document.createElement("small"); sm.textContent = small; c.appendChild(b); c.appendChild(sm); return c; };
   box.appendChild(cell(`${me.hits}/${played}`, "aciertos"));
-  box.appendChild(cell(money(me.prize), "prima"));
+  box.appendChild(cell(String(played - me.hits), "fallos"));
   box.appendChild(cell(`${idx + 1}º de ${list.length}`, "puesto"));
 }
 
@@ -898,7 +868,7 @@ function renderParticipants() {
     if (played) {
       const badge = document.createElement("span");
       badge.className = "participant-badge";
-      badge.textContent = jornadaDone ? `${money(hits * ((state && state.prizePerHit) || 150000))} €` : `${hits} ✓`;
+      badge.textContent = `${hits} ✓`;
       head.appendChild(badge);
     }
     const chev = document.createElement("span");
@@ -1029,26 +999,19 @@ function renderPartido(data) {
   const rOk = r && r.home != null && r.away != null;
 
   (data.entries || []).forEach((e) => {
-    let prize = null;
+    let won = false;
     let tipo = "";
     if (typeof e.prize === "number") {
-      prize = e.prize;
+      won = e.prize > 0;
       tipo = e.tipo || "";
     } else if (rOk) {
-      if (e.home === r.home && e.away === r.away) {
-        prize = 1000000;
-        tipo = "exacto";
-      } else if (sign(e.home, e.away) === sign(r.home, r.away)) {
-        prize = 500000;
-        tipo = "signo";
-      } else {
-        prize = 0;
-      }
+      if (e.home === r.home && e.away === r.away) { won = true; tipo = "exacto"; }
+      else if (sign(e.home, e.away) === sign(r.home, r.away)) { won = true; tipo = "signo"; }
     }
 
     const erow = document.createElement("div");
     erow.className = "partido-entry";
-    if (prize != null && prize > 0) erow.classList.add("winner");
+    if (won) erow.classList.add("winner");
     const nm = document.createElement("span");
     nm.className = "pe-name";
     nm.textContent = e.name;
@@ -1057,10 +1020,7 @@ function renderPartido(data) {
     sc.textContent = `${e.home} - ${e.away}`;
     const tag = document.createElement("span");
     tag.className = "pe-tag";
-    if (prize != null && prize > 0) {
-      const pref = tipo === "exacto" ? "Exacto · " : tipo === "signo" ? "Signo · " : "";
-      tag.textContent = pref + money(prize) + " €";
-    }
+    if (won) tag.textContent = tipo === "exacto" ? "★ Exacto" : "✓ Acierto";
     erow.appendChild(nm);
     erow.appendChild(sc);
     erow.appendChild(tag);
@@ -1073,16 +1033,6 @@ async function loadPartido() {
     const data = await (await fetch(API + "/partido")).json();
     renderPartido(data);
   } catch (e) {}
-}
-
-function renderPrizes() {
-  const ul = $("prizeList");
-  if (!ul) return;
-  ul.innerHTML = "";
-  const perHit = (state && state.prizePerHit) || 150000;
-  const li = document.createElement("li");
-  li.innerHTML = `<span>Cada partido acertado</span><b>${money(perHit)} €</b>`;
-  ul.appendChild(li);
 }
 
 function jornadaChips(cur, lo, hi, pick) {
@@ -1146,10 +1096,8 @@ function renderAll() {
   if (rankMode === "global") loadGlobal();
   else {
     renderRanking();
-    renderSummary();
   }
   renderParticipants();
-  renderPrizes();
   loadPartido();
   adjustAppbar();
 }
@@ -1275,7 +1223,7 @@ async function save() {
     state.myName = apodo;
     picksDirty = false;
     renderAll();
-    msg.textContent = "¡Guardado! Tu prima está en juego.";
+    msg.textContent = "¡Guardado!";
     msg.classList.add("ok");
     $("saveBtn").disabled = false;
   } catch (e) {
@@ -1380,7 +1328,6 @@ $("segJornada").addEventListener("click", () => {
   $("segJornada").classList.add("active");
   $("segGlobal").classList.remove("active");
   renderRanking();
-  renderSummary();
 });
 $("segGlobal").addEventListener("click", () => {
   rankMode = "global";
@@ -1389,20 +1336,6 @@ $("segGlobal").addEventListener("click", () => {
   loadGlobal();
 });
 
-$("copyBtn").addEventListener("click", async () => {
-  const lines = [`La Quiniela - Jornada ${state.matchday}`, ""];
-  state.standings.forEach((s) => {
-    lines.push(`${s.rank}. ${s.name} — ${s.hits} aciertos — prima ${money(s.prize)}`);
-  });
-  const text = lines.join("\n");
-  try {
-    await navigator.clipboard.writeText(text);
-    $("copyBtn").textContent = "¡Copiado!";
-    setTimeout(() => ($("copyBtn").textContent = "Copiar"), 2000);
-  } catch (e) {
-    prompt("Copia el resumen:", text);
-  }
-});
 
 /* ---------- Arranque ---------- */
 
