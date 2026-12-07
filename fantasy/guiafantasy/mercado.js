@@ -4541,7 +4541,7 @@
         t.insertBefore(club, nt || null);
         // Media y valor (Edu, 07/12: sin partidos). El valor con una barra frente al más caro del artículo.
         const st = el("span", "apc-st");
-        const cm = el("span"); cm.appendChild(el("b", null, Number(p.avg) ? String(Math.round(p.avg * 10) / 10).replace(".", ",") : "—")); cm.appendChild(el("small", null, "Media")); st.appendChild(cm);
+        const cm = el("span"); cm.appendChild(el("b", null, Number(p.avg) ? String(Math.round(p.avg * 10) / 10).replace(".", ",") : "—")); cm.appendChild(el("small", null, "Media")); if (!/media/i.test(((r.querySelector(".art-pl-v small") || {}).textContent) || "")) st.appendChild(cm); // nunca la media dos veces
         const cv = el("span", "apc-val"); cv.appendChild(el("b", null, millones(p.value || 0)));
         const tr = el("i"), fl = el("u"); fl.style.width = Math.max(4, Math.round(((p.value || 0) / maxV) * 100)) + "%"; tr.appendChild(fl); cv.appendChild(tr);
         st.appendChild(cv);
