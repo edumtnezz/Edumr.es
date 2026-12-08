@@ -301,6 +301,9 @@ export async function publicarOnces(env, f = fetch, now = Date.now()) {
   const jr = await get("jornada");
   const jn = jr && Number(jr.matchday);
   if (!jn) return { error: "sin jornada" };
+  // 09/12/2026: /jornada devolvió un instante la J15 a las 01:37 con los onces de la J16 ya avisados; "distinta" contaba como nueva y se
+  // publicó y avisó la J15 y luego otra vez la J16. Una jornada menor que la guardada es una lectura mala: nunca es nueva.
+  if (st.jn && jn < st.jn) return { skipped: "jornada anterior a la guardada" };
   const nueva = st.jn !== jn;
   // Segunda edición de la semana (24/11/2026, pedido de Edu: «un par de veces por semana»): el jueves desde las 12:00 se rehacen los tres
   // onces con los datos de ese día (estado, % de jugar, media) y se avisa. Una vez por jornada (st.ed2).
