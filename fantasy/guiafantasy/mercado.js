@@ -2526,13 +2526,18 @@
       if (first) { try { renderMatchDetail(box, m, { __quick: true }, jn, null, "", false, null); box.appendChild(Object.assign(document.createElement("div"), { className: "mpage-skel", innerHTML: '<i></i><i class="s"></i>' })); } catch (e) {} }
       // Todo lo del partido a la vez (antes iba una petición detrás de otra)
       const enc = encodeURIComponent;
-      const pD = getJ(API + "/detallepartido?home=" + enc(m.home) + "&away=" + enc(m.away) + "&jornada=" + enc(jn), (r) => !!r && !r.error);
+      // Aplazado (Rayo–Athletic, J8 jugado en la J16): Comuniate lo guarda en su jornada ORIGINAL, no en la que lo juega.
+      const jDet = Number(m.aplazado) > 0 ? Number(m.aplazado) : jn;
+      const pD = getJ(API + "/detallepartido?home=" + enc(m.home) + "&away=" + enc(m.away) + "&jornada=" + enc(jDet), (r) => !!r && !r.error);
       const pC = fetch(API + "/alineaciones-confirmadas?jornada=" + enc(jn), { cache: "no-store" }).then((r) => r.json()).catch(() => null);
       const pO = fetch(API + "/once?home=" + enc(m.home) + "&away=" + enc(m.away) + "&jornada=" + enc(jn), { cache: "no-store" }).then((r) => r.json()).catch(() => null);
       const pL = (!all || !all.length) ? load().catch(() => {}) : Promise.resolve();
       // Puntos de Futmondo ya guardados por el servidor (se guardan solos al acabar el partido): así llegan con el resto, sin rayas ni esperas
       const pP = fetch(API + "/puntos-jornada?jornada=" + enc(jn)).then((r) => r.json()).catch(() => null);
-      const [d, cPre, oPre, pPre] = await Promise.all([pD, pC, pO, pP, pL]);
+      let [d, cPre, oPre, pPre] = await Promise.all([pD, pC, pO, pP, pL]);
+      // Un aplazado aún sin jugar sale en su jornada original como «FINALIZADO 0-0» con todos a 0: es relleno, no un dato.
+      // Hasta 100 min después del saque se descarta (nunca se enseña un resultado inventado).
+      if (d && Number(m.aplazado) > 0) { const ko0 = kickoffMs(m); if (ko0 && Date.now() < ko0 + 100 * 60000) d = { home: d.home, away: d.away, state: "", score: null, scoreAway: null, stadium: d.stadium, referee: d.referee, goalsHome: [], goalsAway: [], homePlayers: [], awayPlayers: [], url: d.url }; }
       if (pPre && pPre.pts && typeof pPre.pts === "object") mpPtsPre = pPre.pts;
       if (!d) { if (first) box.innerHTML = '<p class="muted small">No se pudo cargar el partido. <a href="" onclick="location.reload();return false">Reintentar</a></p>'; return false; }
       const finalNow = (m.live && m.live.state === "final") || /finaliz/i.test(String(d.state || ""));
