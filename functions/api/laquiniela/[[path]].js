@@ -359,6 +359,9 @@ async function fetchFootballData(env, matchday, hold) {
     // (Rayo–Athletic) no debe dejar la jornada atascada para siempre.
     const lastEndOf = (ms) => {
       const last = Math.max.apply(null, ms.filter((m) => m.status === "FINISHED").map((m) => Date.parse(m.utcDate) || 0).concat([0]));
+      // hold === "q" (Quiniela, pedido de Edu 09/12/2026): se sigue enseñando la jornada hasta las 08:00 (Madrid)
+      // del día siguiente al de su último partido (lunes de noche → martes 08:00); después, la siguiente.
+      if (hold === "q") return last ? madridDayEnd(last) + 8 * 3600 * 1000 + 1 : 0;
       return last ? madridDayEnd(last + 2 * 3600 * 1000) : 0;
     };
     let held = false;
@@ -418,7 +421,7 @@ async function getJornada(env, matchday, hold) {
 }
 async function getJornadaRaw(env, matchday, hold) {
   const kv = env.PORRA;
-  const cacheKey = `jornada:${matchday || (hold ? "currenthold" : "current")}`;
+  const cacheKey = `jornada:${matchday || (hold === "q" ? "currentq" : hold ? "currenthold" : "current")}`;
   let raw = null;
   try { raw = (await edgeGet(cacheKey)) || null; } catch (e) {}
   if (!raw) { try { raw = await kv.get(cacheKey, "json"); } catch (e) {} }
@@ -436,7 +439,7 @@ async function getJornadaRaw(env, matchday, hold) {
   if (!data || !data.matches || !data.matches.length) {
     // football-data falla o limita (10 peticiones/min): se sirve lo último bueno que hubiera.
     // NUNCA datos inventados (antes caía a una jornada falsa Real Madrid–Barcelona).
-    if (!matchday && okRaw && okRaw.data.matches && okRaw.data.matches.length && okRaw.data.matches.every(isMatchDone)) {
+    if (!matchday && hold !== "q" && okRaw && okRaw.data.matches && okRaw.data.matches.length && okRaw.data.matches.every(isMatchDone)) {
       // la copia es una jornada ya terminada: mejor la siguiente si ya la teníamos guardada
       try {
         const nx = await kv.get(`jornada:${Number(okRaw.data.matchday) + 1}`, "json");
@@ -569,7 +572,8 @@ async function savePrediction(env, jornada, key, entry) {
 }
 
 async function buildState(env, matchday, user) {
-  const jornada = await getJornada(env, matchday);
+  // Sin jornada pedida (la que se abre al entrar): la terminada se mantiene hasta el martes a las 08:00 (hold "q").
+  const jornada = await getJornada(env, matchday, matchday ? undefined : "q");
   const matches = jornada.matches || [];
   const lock = lockTimeOf(matches);
   const locked = lock !== null && Date.now() >= lock;
