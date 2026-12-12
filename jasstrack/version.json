@@ -1,7 +1,7 @@
 {
-  "versionCode": 7,
-  "versionName": "1.6",
+  "versionCode": 8,
+  "versionName": "1.7",
   "apkUrl": "https://edumr.es/jasstrack/jasstrack.apk",
-  "tamanoBytes": 15531562,
-  "notas": "· La fila de días de la pantalla Hoy se pinta igual que el calendario de Historial: verde si se tomaron todas las dosis, ámbar si solo algunas y rojo si ninguna"
+  "tamanoBytes": 15547946,
+  "notas": "· Los avisos de Telegram dicen la hora real de la toma y si es de mañana, tarde o noche (esta noche, anoche...)\n· Aviso corto al añadir stock de un medicamento\n· Aviso al crear o cambiar una cita"
 }
