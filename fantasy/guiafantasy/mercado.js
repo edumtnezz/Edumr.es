@@ -2574,9 +2574,8 @@
       mpTeams = { home: m.home, away: m.away };
       mpCambios = []; mpPairs = []; mpReds = []; mpGm = null;
       if (finished) { try { const cj = await (await fetch(API + "/cambios?home=" + encodeURIComponent(m.home) + "&away=" + encodeURIComponent(m.away) + "&jornada=" + encodeURIComponent(jn))).json(); mpCambios = cj.subs || []; mpReds = cj.reds || []; mpGm = cj.gm || null; } catch (e) {} }
-      // Nunca "probable" con % si el partido ya empezó o si todos están al 100% (= confirmada)
-      const sure = (o) => o && o.starters && o.starters.length >= 10 && o.starters.every((p) => p.prob === 100);
-      if (xiKind === "probable" && xi && ((m.live && m.live.state === "live") || (sure(xi.home) && sure(xi.away) && !(kickoffMs(m) && kickoffMs(m) - Date.now() > 3 * 3600 * 1000)))) xiKind = "confirmada";
+      // Nunca "probable" con % si el partido ya empezó. Todos al 100 % NO es confirmada (13/12/2026): solo el once oficial.
+      if (xiKind === "probable" && xi && (m.live && m.live.state === "live")) xiKind = "confirmada";
       if (xiKind === "confirmada" && !finished) {
         const fb = await fmBenchFor(m, jn);
         if (fb) { ffData = ffData || { home: {}, away: {} }; ffData.home = ffData.home || {}; ffData.away = ffData.away || {}; if (fb.home.length) ffData.home.bench = fb.home; if (fb.away.length) ffData.away.bench = fb.away; }
@@ -6202,8 +6201,7 @@
             if (o && o.home && ((o.home.starters || []).length || (o.away.starters || []).length || (o.home.bench || []).length || (o.away.bench || []).length)) ff = o[isHome ? "home" : "away"];
             else if (o && o[isHome ? "home" : "away"] && o[isHome ? "home" : "away"].antes) ff = o[isHome ? "home" : "away"];
           } catch (e) {}
-          const sure = (o) => o && o.starters && o.starters.length >= 10 && o.starters.every((p) => p.prob === 100);
-          if (conf) { side = conf; kind = "confirmada"; } else if (ff && (ff.starters || []).length) { side = ff; kind = sure(ff) && !(kickoffMs(next) && kickoffMs(next) - Date.now() > 3 * 3600 * 1000) ? "confirmada" : "probable"; }
+          if (conf) { side = conf; kind = "confirmada"; } else if (ff && (ff.starters || []).length) { side = ff; kind = "probable"; }
           sec.replaceChildren();
           const h = el("div", "eq-sech");
           h.appendChild(el("h3", null, side ? (kind === "confirmada" ? "Alineación confirmada" : "Alineación probable") : "Alineación"));

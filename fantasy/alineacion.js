@@ -256,8 +256,7 @@
     },
     card: function (side, teamName, crest, subtitle, players, mode, subs, opts) {
       opts = opts || {};
-      // Todos al 100% = once confirmado: nunca se enseñan porcentajes
-      if (!opts.noAuto && (!mode || mode === "probable") && side.starters && side.starters.length >= 10 && side.starters.every(function (p) { return p.prob === 100; })) mode = "confirmed";
+      // 13/12/2026: "todos al 100 %" ya NO vale como confirmada (FutbolFantasy pone 100 a su once previsto). Solo es confirmada si el llamador pasa mode "confirmed" con el once oficial.
       var card = document.createElement("div"); card.className = "al"; card.innerHTML = cardHtml();
       var tt = card.querySelector(".al-title");
       if (mode === "played") tt.innerHTML = "Partido <b>finalizado</b>";
