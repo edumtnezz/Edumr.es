@@ -10,6 +10,7 @@
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
 | TrackerEdu | `/trackeredu/` | `trackeredu/` | PARTE C |
 | EduDownloader | `/edudownloader/` | `edudownloader/` | PARTE C |
+| Fábrica de Shorts | `/youtube/` | `functions/youtube/[[ruta]].js`, `tests/youtube.test.mjs` (el panel está en el repo `fabrica-shorts`) | PARTE E |
 
 Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wrangler.toml`, `build.sh`, `.github/workflows/deploy.yml`, `scripts/` (menos `scripts/palas/`).
 
@@ -229,3 +230,9 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - Captura: navegador del ordenador de Edu (el de la nube no puede con YouTube) → fotogramas del tramo → MediaPipe (`hacer3.py`) → `mov/<golpe>.json` (`{t0,dt,f,p,impacto}`).
 - **Personaje más seco y con zapatillas (07/12/2026, pedido de Edu: «muy gordo, pies y manos mal»)**: `BULTO` en `golpe3d.js` pasa a valores NEGATIVOS pequeños (el modelo base ya es muy musculoso; con +0,03 salía un culturista y con −0,03 un esqueleto). Zapatillas propias (blancas, suela oscura, franja azul) pegadas al hueso del pie. Dedos: la mano derecha se cierra HACIA la palma (eje invertido) y la pala se coloca en el centro del hueco del puño (media de mano, nudillo, falange y punta del dedo corazón); la izquierda, relajada (cierre 0,3). No volver a subir el volumen ni a quitar las zapatillas.
 - **Caché**: `golpe3d.js` y `personaje.js` se importan desde `golpe.js` con la dirección que trae el HTML en `<meta name="g3d">` / `<meta name="g3d-pj">` (el despliegue les pone `?v=` por contenido). No volver a `import("/ayudapadel/golpe3d.js")` a pelo: con `max-age` de un año el móvil se quedaba con el 3D viejo. Los `mov/*.json` van sin caché.
+
+# PARTE E — FÁBRICA DE SHORTS (`/youtube/`)
+
+- El panel NO vive en este repo: es el repo privado `edumtnezz/fabrica-shorts`, que corre en el VPS (`/opt/fabrica`, Docker, puerto 8077 solo en local) junto al bot de Telegram.
+- Aquí solo hay un reenvío: `functions/youtube/[[ruta]].js` manda todo `/youtube/...` a `https://fabrica.edumr.es` (túnel de Cloudflare `bot-miniapp` → `http://localhost:8077`). Variable opcional `FABRICA_ORIGEN` para cambiar el destino.
+- El panel tiene su propia contraseña y su propia cookie (ruta `/youtube`). No añadir nada de la Fábrica a este repo.

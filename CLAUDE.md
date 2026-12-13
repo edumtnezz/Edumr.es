@@ -12,6 +12,7 @@ Edu no sabe programar, escribe en español desde el móvil. Léete también AGEN
 | JassTrack | `/jasstrack/` | `jasstrack/` | PARTE C |
 | TrackerEdu | `/trackeredu/` | `trackeredu/` | PARTE C |
 | EduDownloader | `/edudownloader/` | `edudownloader/` | PARTE C |
+| Fábrica de Shorts | `/youtube/` | `functions/youtube/[[ruta]].js`, `tests/youtube.test.mjs` (el panel está en el repo `fabrica-shorts`) | PARTE E |
 
 Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wrangler.toml`, `build.sh`, `.github/workflows/deploy.yml`, `scripts/` (menos `scripts/palas/`).
 
@@ -354,3 +355,9 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - **Pesos por situación** (`probarPesos`, ruta `/analitica?pesos=1`): cuánto pesa lo nuestro frente a FutbolFantasy según el tipo de jugador (fijo / rotado o vuelve / sin patrón). Probado con 62 equipos (J13–J15 + J23; pesos 0,25–1 por grupo; ajustar con J13–J14 y comprobar con J15+J23): el 50/50 de E7 ya es casi lo mejor (error 0,0978; cualquier otra combinación 0,0978–0,0994). No se cambia.
 - **Zona donde juega** (`zonaDeSlot`, `zonasJugador`, `tests/zonas.test.mjs`; `fm:part:v1.p` = `{jornada: {idJugador: "hueco|formación"}}`, lo rellena `fmPartRellenar` con los 150 partidos): Futmondo da de cada titular su hueco 1–11 y la formación («4231»). Dentro de una línea el primer hueco es la derecha y el último la izquierda (comprobado con Valverde/Cucurella, Hugo Rincón/Yuri, Eric García/Cancelo y el 4-2-3-1). En la línea de tres delanteros el orden NO es fiable (Barça: Yamal, Raphinha, Gordon), por eso ahí todos son «DEL». Diagnóstico: `/analitica?zonas=1&q=<nombre>`.
 - **Relevo por zona** (`relevoZona`): el hueco de un titular que cae va a quien ya ha jugado su zona. Prueba hacia atrás (`?bt=8/10/12`, partidos con un titular de baja, 12–28 por prueba): no mejora al relevo por línea (E2rol) ni al modelo sin relevo; en bt=8 es peor (7,11 frente a 7,36 titulares de 11). Con tan pocos partidos con baja no se puede afirmar nada: se deja guardado y NO se usa. Volver a medir cuando haya más jornadas.
+
+# PARTE E — FÁBRICA DE SHORTS (`/youtube/`)
+
+- El panel NO vive en este repo: es el repo privado `edumtnezz/fabrica-shorts`, que corre en el VPS (`/opt/fabrica`, Docker, puerto 8077 solo en local) junto al bot de Telegram.
+- Aquí solo hay un reenvío: `functions/youtube/[[ruta]].js` manda todo `/youtube/...` a `https://fabrica.edumr.es` (ruta del túnel de Cloudflare `bot-miniapp` → `http://localhost:8077`). Variable opcional `FABRICA_ORIGEN` para cambiar el destino.
+- El panel tiene su propia contraseña y su propia cookie (ruta `/youtube`). No añadir nada de la Fábrica a este repo.
