@@ -28,6 +28,7 @@ test("todo enlace e imagen local de esas páginas existe", () => {
       let u = m[1];
       if (u.startsWith("//")) continue;
       if (rewrites[u]) u = rewrites[u]; // rutas servidas con 200 desde _redirects
+      if (u.startsWith("/youtube/")) u = "/functions/youtube/[[ruta]].js"; // el panel lo sirve una Pages Function
       const f = u.endsWith("/") ? path.join(root, u, "index.html") : path.join(root, u);
       assert.ok(fs.existsSync(f), p + " enlaza a " + u + " y no existe");
     }
@@ -78,4 +79,14 @@ test("los textos de cada proyecto salen de la web anterior (no se inventa nada)"
   ]) assert.ok(h.includes(t), "falta: " + t);
   const home = leer("index.html");
   assert.ok(home.includes("Construyo aplicaciones, automatizaciones y proyectos digitales de principio a fin"));
+});
+
+test("la Fábrica de Shorts está en Inicio y en Proyectos y enlaza al panel /youtube/", () => {
+  for (const f of ["index.html", "proyectos/index.html"]) {
+    const h = leer(f);
+    assert.match(h, /class="[^"]*b-yt[^"]*"/, f + ": falta la franja b-yt");
+    assert.ok(h.includes('href="/youtube/"'), f + ": no enlaza a /youtube/");
+  }
+  assert.match(leer("site.css"), /\.b-yt\s*\{/);
+  assert.ok(fs.existsSync(path.join(root, "img/youtube-icono.svg")));
 });
