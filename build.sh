@@ -14,6 +14,7 @@ done
 [ -d jasstrack ] && cp -r jasstrack dist/
 [ -d trackeredu ] && cp -r trackeredu dist/
 [ -d edudownloader ] && cp -r edudownloader dist/
+[ -d privacidad ] && cp -r privacidad dist/
 # La versión de cada CSS/JS (?v=) sale del contenido del archivo: no hay que subirla a mano.
 node scripts/version-assets.mjs dist
 echo "dist listo:"

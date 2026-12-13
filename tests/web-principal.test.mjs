@@ -6,7 +6,7 @@ import path from "node:path";
 const root = path.resolve(new URL("..", import.meta.url).pathname);
 const leer = (f) => fs.readFileSync(path.join(root, f), "utf8");
 const rewrites = Object.fromEntries([...leer("_redirects").matchAll(/^(\/\S+) (\/\S+) 200$/gm)].map((m) => [m[1], m[2]]));
-const paginas = ["index.html", "404.html", "proyectos/index.html", "jasstrack/index.html", "trackeredu/index.html", "edudownloader/index.html"];
+const paginas = ["index.html", "404.html", "proyectos/index.html", "jasstrack/index.html", "trackeredu/index.html", "edudownloader/index.html", "privacidad/index.html"];
 
 test("las páginas de la web principal no llevan estilos ni scripts en línea (la CSP no los deja)", () => {
   for (const p of paginas) {

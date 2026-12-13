@@ -360,6 +360,14 @@ button { font: inherit; color: inherit; }
 .version { margin: 18px 0 0; font-weight: 700; font-size: 18px; }
 .nota { margin: 16px 0 0; max-width: 28em; font-size: 15px; line-height: 1.5; opacity: 0.92; }
 
+/* ---------- Privacidad ---------- */
+.legal { max-width: 46rem; margin: 0 auto; padding: clamp(34px, 6vw, 80px) var(--x) 60px; line-height: 1.6; }
+.legal h1 { margin: 0 0 6px; font-size: clamp(28px, 5vw, 44px); }
+.legal h2 { margin: 34px 0 8px; font-size: 20px; }
+.legal .fecha { margin: 0; color: var(--mut); font-size: 14px; }
+.legal ul { padding-left: 1.2em; }
+.legal li { margin: 6px 0; }
+
 /* ---------- 404 ---------- */
 .nf {
   max-width: var(--maxw); margin: 0 auto; min-height: calc(100vh - 140px);
