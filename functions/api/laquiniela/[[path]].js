@@ -571,9 +571,48 @@ async function savePrediction(env, jornada, key, entry) {
   await env.PORRA.put(aggKey, JSON.stringify(agg));
 }
 
+/* football-data tarda (a veces mucho) en marcar un partido como FINISHED. La ficha de la jornada (/jornada: Comuniate,
+   Futmondo y football-data juntos, con su defensa de «final» antes de 100 min) ya lo da por terminado: la Quiniela no
+   debe quedarse detrás. Solo se mira si hay un partido sin cerrar cuyo saque fue hace 100 min o más (y menos de 36 h):
+   se toma el «FINALIZADO» y su marcador de esa misma fuente. Si falla, se deja lo que dice football-data. */
+async function cerrarTerminados(env, jornada) {
+  try {
+    if (!jornada || !jornada.matches || !jornada.matches.length) return jornada;
+    const now = Date.now();
+    const lag = jornada.matches.filter((m) => {
+      if (!m || isMatchDone(m)) return false;
+      const ko = Date.parse(m.utcDate) || 0;
+      return ko && now - ko >= FIN_MIN_MS && now - ko < 36 * 3600 * 1000;
+    });
+    if (!lag.length) return jornada;
+    const ck = "qfin:v1:" + jornada.matchday;
+    let c = await edgeGet(ck);
+    if (!c || !c.at || now - c.at > 40000) {
+      const strip = await getJornadaStrip(env, jornada.matchday);
+      const fin = [];
+      for (const x of (strip && strip.matches) || []) {
+        if (!x || x.aplazado || x.adelantado || !x.live || x.live.state !== "final") continue;
+        const mm = String(x.live.score || "").match(/^\s*(\d+)\s*-\s*(\d+)\s*$/);
+        if (mm) fin.push({ home: x.home, away: x.away, h: Number(mm[1]), a: Number(mm[2]) });
+      }
+      c = { at: now, fin };
+      await edgePut(ck, c, 120);
+    }
+    if (!c.fin || !c.fin.length) return jornada;
+    const nm = (t) => (t && (t.shortName || t.name)) || "";
+    const matches = jornada.matches.map((m) => {
+      if (!lag.includes(m)) return m;
+      const f = c.fin.find((x) => x.home === nm(m.homeTeam) && x.away === nm(m.awayTeam));
+      if (!f) return m;
+      return Object.assign({}, m, { status: "FINISHED", score: Object.assign({}, m.score, { fullTime: { home: f.h, away: f.a } }) });
+    });
+    return Object.assign({}, jornada, { matches });
+  } catch (e) { return jornada; }
+}
+
 async function buildState(env, matchday, user) {
   // Sin jornada pedida (la que se abre al entrar): la terminada se mantiene hasta el martes a las 08:00 (hold "q").
-  const jornada = await getJornada(env, matchday, matchday ? undefined : "q");
+  const jornada = await cerrarTerminados(env, await getJornada(env, matchday, matchday ? undefined : "q"));
   const matches = jornada.matches || [];
   const lock = lockTimeOf(matches);
   const locked = lock !== null && Date.now() >= lock;
@@ -722,7 +761,7 @@ async function buildGlobal(env) {
   const cur = curJ.matchday || 1;
   const conPreds = [];
   for (let j = 1; j <= maxJ; j++) if (Object.keys(allPreds[j - 1]).length) conPreds.push(j);
-  const datos = await Promise.all(conPreds.map((j) => getJornada(env, j)));
+  const datos = await Promise.all(conPreds.map((j) => getJornada(env, j).then((jd) => cerrarTerminados(env, jd))));
   const players = {};
   const jornadas = [];
   const ahora = Date.now();
