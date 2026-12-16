@@ -6,7 +6,7 @@ import { backtest as probBacktest } from "../../_lib/probjugar.mjs";
 import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_lib/change.mjs";
 import { etiquetaDe } from "../../_lib/portada-svg.mjs";
 import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
-import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
+import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar, BW_URL } from "../../_lib/estados.mjs";
 import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, FIN_MIN_MS, directoDeFm, marcadorMayor } from "../../_lib/fm-directo.mjs";
 import { onceLado, detalleDeFm, cambiosDeFm, evDeFm } from "../../_lib/fm-partido.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
@@ -2781,6 +2781,101 @@ async function fmPartRellenar(env) {
   return { leidos, cur: st.cur, jornadas: Object.keys(st.r).length };
 }
 
+// EUROPA (16/12/2026, pedido de Edu): partidos de Champions de los equipos de LaLiga, de Futmondo (`/2/match/bydate`
+// trae la Champions; Copa del Rey no). Por cada partido se guarda, de cada equipo de LaLiga, los minutos de cada jugador
+// con su id del MERCADO (los ids de Futmondo en Champions son otros: se emparejan por nombre en modo estricto).
+const FM_EU = "fm:eu:v1";
+async function euRellenar(env) {
+  const st = (await env.PORRA.get(FM_EU, "json")) || { ms: [], hechos: {}, cur: "2026-07-01" };
+  const header = await futbolHeader(env);
+  const mk = await getMarketPlayers(env).catch(() => null);
+  const F = ((mk && mk.players) || []).map((p) => ({ id: p.id, name: p.name, team: p.team, role: p.role }));
+  const ligaK = new Set(F.map((p) => clubKey(p.team)));
+  if (ligaK.size < 18) return { error: "mercado" };
+  let leidos = 0, cambio = false;
+  const hoy = new Date().toISOString().slice(0, 10);
+  for (let vueltas = 0; vueltas < 8 && leidos < 8; vueltas++) {
+    const r = await futbolPost("/2/match/bydate", header, { from: st.cur, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null);
+    const ms = ((r && r.answer && r.answer.matches) || []).filter((m) => m && m.league && m.league.dsc === "champions" && m.h && m.a && (ligaK.has(clubKey(m.h.name)) || ligaK.has(clubKey(m.a.name))));
+    const pend = ms.filter((m) => m.st === "F" && !st.hechos[m._id]);
+    for (const m of pend.slice(0, 8 - leidos)) {
+      const f = await futbolPost("/2/match/fetchmatch", header, { matchId: m._id, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null);
+      const mt = f && f.answer && f.answer.match; if (!mt) continue;
+      const eq = [];
+      for (const lado of ["h", "a"]) {
+        const nm = m[lado].name, k = clubKey(nm); if (!ligaK.has(k)) continue;
+        const ps = ((mt[lado] || {}).ps || []).filter((x) => x && x.p && x.s);
+        const mm = emparejar(ps.map((x, i) => ({ id: i, name: x.p.name, teamID: 1 })), { 1: { name: nm } }, F.filter((p) => clubKey(p.team) === k), { estricto: true });
+        const p = {};
+        ps.forEach((x, i) => { const fm = mm.get(i); if (fm) p[fm.id] = [Number(x.s.data && x.s.data.mins_played) || 0, x.s.st === "st" ? 1 : 0]; });
+        eq.push({ k, p });
+      }
+      st.ms.push({ id: m._id, d: (m.info && m.info.date) || "", eq });
+      st.hechos[m._id] = 1; leidos++; cambio = true;
+    }
+    if (pend.length > leidos) break;
+    const sig = new Date(Date.parse(st.cur) + 7 * 864e5).toISOString().slice(0, 10);
+    if (sig > hoy || ms.some((m) => m.st !== "F" && Date.parse(m.info && m.info.date) < Date.now())) break;
+    st.cur = sig; cambio = true;
+  }
+  // Próximos partidos de Champions (sin jugar) de los equipos de LaLiga, para «juega en Europa justo después»
+  try {
+    const r = await futbolPost("/2/match/bydate", header, { from: hoy, championshipId: FUTMONDO_CHAMPIONSHIP }).catch(() => null);
+    const prox = ((r && r.answer && r.answer.matches) || []).filter((m) => m && m.league && m.league.dsc === "champions" && m.st !== "F" && m.h && m.a)
+      .flatMap((m) => [m.h.name, m.a.name].filter((n) => ligaK.has(clubKey(n))).map((n) => ({ k: clubKey(n), d: (m.info && m.info.date) || "" })));
+    if (JSON.stringify(prox) !== JSON.stringify(st.prox || [])) { st.prox = prox; cambio = true; }
+  } catch (e) {}
+  if (cambio) await env.PORRA.put(FM_EU, JSON.stringify(st));
+  return { leidos, cur: st.cur, partidos: st.ms.length };
+}
+// Rasgos de Europa para el modelo: para el partido de LaLiga del equipo en la jornada r (o el próximo, si r es null):
+// [jugó Champions en los 4,5 días ANTES, minutos de ese jugador ahí /90, fue titular ahí, juega Champions en los 4,5 días DESPUÉS]
+function euRasgos(eu, rondas) {
+  const VENT = 4.5 * 864e5;
+  const fechaLiga = {}; // k → { r: fecha }
+  for (const q of (rondas && rondas.rounds) || []) for (const m of q.ms || []) for (const n of [m.h, m.a]) { const k = clubKey(n); (fechaLiga[k] = fechaLiga[k] || {})[q.n] = { d: Date.parse(m.d), fin: m.st === "F" }; }
+  const porEq = {};
+  for (const m of (eu && eu.ms) || []) for (const e of m.eq || []) (porEq[e.k] = porEq[e.k] || []).push({ d: Date.parse(m.d), p: e.p });
+  for (const x of (eu && eu.prox) || []) (porEq[x.k] = porEq[x.k] || []).push({ d: Date.parse(x.d), p: null });
+  const memo = new Map();
+  return (p, r) => {
+    const k = clubKey(p.t), fl = fechaLiga[k] || {};
+    let rr = r;
+    if (rr == null) { const pend = Object.keys(fl).map(Number).filter((n) => !fl[n].fin).sort((a, b) => fl[a].d - fl[b].d); rr = pend[0]; }
+    const D = rr != null && fl[rr] ? fl[rr].d : NaN; if (!D) return [0, 0, 0, 0];
+    const mk = k + ":" + rr; let t = memo.get(mk);
+    if (!t) { const L = porEq[k] || []; t = { prev: L.filter((e) => e.p && e.d < D && D - e.d <= VENT).sort((a, b) => b.d - a.d)[0] || null, next: L.some((e) => e.d > D && e.d - D <= VENT) }; memo.set(mk, t); }
+    const v = t.prev && t.prev.p[p.id];
+    return [t.prev ? 1 : 0, v ? Math.min(1, v[0] / 90) : 0, v ? v[1] : 0, t.next ? 1 : 0];
+  };
+}
+
+// BIWENGER (16/12/2026, pedido de Edu): de Biwenger SOLO el estado. Su campo `fitness` dice, de los 5 últimos partidos
+// del equipo (el primero es el más reciente), si el jugador faltó por lesión, duda o sanción. Esos partidos no cuentan
+// como «el entrenador no lo puso» (igual que E6, pero con lo que Biwenger ya sabía antes de nuestro registro).
+async function bajasBiwenger(env, cal) {
+  let bw = await edgeGet("bw:data:v1");
+  if (!(bw && bw.at && Date.now() - bw.at < 30 * 60e3)) {
+    try { const r = await fetch(BW_URL, { headers: { "user-agent": "edumr.es (contacto en la web)" } }); if (r.ok) { const j = await r.json(); if (j && j.data && j.data.players) { bw = { at: Date.now(), data: { players: j.data.players, teams: j.data.teams } }; await edgePut("bw:data:v1", bw, 1800); } } } catch (e) {}
+  }
+  const out = new Map();
+  if (!bw || !bw.data || !cal) return out;
+  const mk = await getMarketPlayers(env).catch(() => null);
+  const F = ((mk && mk.players) || []).map((p) => ({ id: p.id, name: p.name, team: p.team, role: p.role }));
+  const m = emparejar(bw.data.players, bw.data.teams, F);
+  const tid = {}; for (const [id, t] of Object.entries(cal.teams || {})) tid[clubKey(t.n)] = Number(id);
+  const ult = {}; // equipo → rondas de sus 5 últimos partidos terminados, el más reciente primero
+  for (const [k, t] of Object.entries(tid)) ult[k] = (cal.matches || []).filter((x) => (x[1] === t || x[2] === t) && x[4] === "FINISHED").sort((a, b) => Date.parse(b[3]) - Date.parse(a[3])).slice(0, 5).map((x) => Number(x[0]));
+  for (const p of Object.values(bw.data.players)) {
+    const f = m.get(p.id); if (!f || !Array.isArray(p.fitness)) continue;
+    const rs = ult[clubKey(f.team)] || []; const set = new Set();
+    p.fitness.forEach((v, i) => { if ((v === "injured" || v === "sanctioned" || v === "doubt") && rs[i] != null) set.add(rs[i]); });
+    if (set.size) out.set(String(f.id), set);
+  }
+  return out;
+}
+const unirBajas = (a, b) => { const o = new Map(a || []); for (const [k, s] of b || []) { const t = new Set(o.get(k) || []); s.forEach((r) => t.add(r)); o.set(k, t); } return o; };
+
 async function analiticaRun(env, reset) {
   const now = Date.now();
   let cur = (await env.PORRA.get(AN_CUR, "json")) || { pend: null, done: 0 };
@@ -2792,6 +2887,7 @@ async function analiticaRun(env, reset) {
     // para que TODOS tengan su probabilidad E. Antes quedaban fuera para siempre (40 de 526: Sancet, Pol Lozano, Bauzà…).
     let rell = { nuevos: 0, faltan: 0 };
     try { if (now - (cur.part || 0) > 4 * 60000) { cur.part = now; cur.partR = await fmPartRellenar(env); await env.PORRA.put(AN_CUR, JSON.stringify(cur)); } } catch (e) {}
+    try { if (now - (cur.eu || 0) > 10 * 60000) { cur.eu = now; cur.euR = await euRellenar(env); await env.PORRA.put(AN_CUR, JSON.stringify(cur)); } } catch (e) {}
     if (Object.keys(ds0).length > 300 && now - (cur.fill || 0) > 4 * 60000) { rell = await analiticaRellenar(env, ds0); cur.fill = now; if (rell.nuevos) await env.PORRA.put(AN_DS, JSON.stringify(ds0)); }
     if (reset === "calc" || rell.nuevos || now - (cur.calc || cur.done) > 30 * 60000) {
       if (Object.keys(ds0).length > 300) { const o = await analiticaCalc(env, ds0, rell.total || Object.keys(ds0).length, now, rell.sin); cur.calc = now; await env.PORRA.put(AN_CUR, JSON.stringify(cur)); return { recalculado: true, comparacion: o.comparacion, rellenados: rell.nuevos, faltan: rell.faltan }; }
@@ -6307,7 +6403,15 @@ async function handleGet({ request, env: env0, params }) {
         const b6 = (jug) => bajasPorJornada(jug, ev, cal);
         const b9 = (jug) => { const b = new Map(b6(jug)); for (const [rn, mp] of Object.entries(part)) for (const p of jug) if (mp[p.id] === "nc") { const k = String(p.id); if (!b.has(k)) b.set(k, new Set()); b.get(k).add(Number(rn)); } return b; };
         const fpz = ((await env.PORRA.get(FM_PART, "json")) || {}).p || {};
-        const r = probarModelo(lista, hasta, { E2: {}, E2rol: { relevo: 1, soloNueva: 1 }, E2zona0: { zona: { eps: 0 }, soloNueva: 1 }, E2zona15: { zona: { eps: 0.15 }, soloNueva: 1 }, E2zona50: { zona: { eps: 0.5 }, soloNueva: 1 } }, b6, fpz);
+        let V = { E2: {}, E2rol: { relevo: 1, soloNueva: 1 }, E2zona0: { zona: { eps: 0 }, soloNueva: 1 }, E2zona15: { zona: { eps: 0.15 }, soloNueva: 1 }, E2zona50: { zona: { eps: 0.5 }, soloNueva: 1 } };
+        if (url.searchParams.has("e12")) {
+          // E12 (16/12/2026): E6 + historial de Biwenger (faltó por lesión/duda/sanción) y/o Champions antes y después del partido
+          const [bwB, eu, rondas] = await Promise.all([bajasBiwenger(env, cal), env.PORRA.get(FM_EU, "json"), fmRondas(env)]);
+          const bBw = (jug) => unirBajas(b6(jug), bwB);
+          const ex = euRasgos(eu, rondas);
+          V = { E2: {}, E6: { bajas: b6, entrenaBajas: 1 }, E6bw: { bajas: bBw, entrenaBajas: 1 }, E6eu: { bajas: b6, entrenaBajas: 1, extra: ex, exN: 4 }, E12: { bajas: bBw, entrenaBajas: 1, extra: ex, exN: 4 } };
+        }
+        const r = probarModelo(lista, hasta, V, b6, fpz);
         return json({ ok: true, hasta, jugadores: lista.length, r });
       } catch (e) { return json({ ok: false, error: String(e && e.message || e).slice(0, 200) }); }
     }
@@ -6320,6 +6424,12 @@ async function handleGet({ request, env: env0, params }) {
       const q = (url.searchParams.get("q") || "").toLowerCase();
       const ej = Object.values(ds || {}).filter((x) => q && String(x.n || x.name || "").toLowerCase().includes(q)).slice(0, 12).map((x) => ({ nombre: x.n || x.name, club: x.t, zonas: zonasJugador(p, x.id, null) }));
       return json({ ok: true, partidosLeidos: Object.keys((fp && fp.hp) || {}).length, de: Object.keys((fp && fp.hechos) || {}).length, jornadas: Object.keys(p).length, jugadores: ids.size, ej });
+    }
+    if (url.searchParams.has("eu")) {
+      // Diagnóstico de los partidos de Champions guardados (?eu=1; con &llenar=1 lee una tanda más)
+      let r = null; if (url.searchParams.has("llenar")) { try { r = await euRellenar(env); } catch (e) { r = { error: String(e && e.message || e).slice(0, 120) }; } }
+      const eu = (await env.PORRA.get(FM_EU, "json")) || {};
+      return json({ ok: true, r, cur: eu.cur, partidos: (eu.ms || []).length, prox: eu.prox || [], ult: (eu.ms || []).slice(-4).map((m) => ({ d: m.d, eq: (m.eq || []).map((e) => ({ k: e.k, jugadores: Object.keys(e.p).length, titulares: Object.values(e.p).filter((v) => v[1]).length })) })) });
     }
     if (url.searchParams.has("pesos")) {
       const duelo = await env.PORRA.get(AN_DUELO, "json");

@@ -217,7 +217,7 @@ export function previsionValor(cambioHoy, cambioAyer, valor) {
 // (`pe2` en el duelo) y solo se enseña si gana en el duelo real. Con menos de 5 partidos del equipo no hay modelo (null).
 const STIT = (c) => catN(c) === "completo" || catN(c) === "sustituido";
 // Filas (una por jugador) con las variables de cada jugador ANTES de la jornada j (null = el próximo partido)
-export function filasModelo(jug, j, bajas, part) {
+export function filasModelo(jug, j, bajas, part, extra) {
   const cnt = {};
   for (const p of jug) for (const x of p.m) if (STIT(x[4])) cnt[x[0]] = (cnt[x[0]] || 0) + 1;
   const games = Object.keys(cnt).map(Number).filter((r) => cnt[r] >= 9).sort((a, b) => a - b);
@@ -239,7 +239,8 @@ export function filasModelo(jug, j, bajas, part) {
     // E10 (06/12/2026): Futmondo distingue «banquillo sin jugar» (b) de «no convocado» (nc)
     let px;
     if (part) { const st = L.slice(0, 5).map((r) => (part[r] || {})[p.id] || ""); px = [st[0] === "nc" ? 1 : 0, st[0] === "b" ? 1 : 0, st.filter((v) => v === "nc").length / 5, st.filter((v) => v === "b").length / 5]; }
-    return { id: p.id, ro: p.ro, s, b, mi, rate: starts / prior.length, streak: streak / 6, sc, px, y: jx && STIT(jx[4]) ? 1 : 0 };
+    // E12 (16/12/2026): rasgos de fuera de LaLiga (Champions antes/después) → extra(p, j) da un array fijo
+    return { id: p.id, ro: p.ro, s, b, mi, rate: starts / prior.length, streak: streak / 6, sc, px, ex: extra ? extra(p, j) : undefined, y: jx && STIT(jx[4]) ? 1 : 0 };
   });
   const slots = {};
   for (const x of pl) if (x.s[0]) slots[x.ro] = (slots[x.ro] || 0) + 1;
@@ -248,12 +249,12 @@ export function filasModelo(jug, j, bajas, part) {
   return pl;
 }
 export const featModelo = (x) => [1, x.s[0] || 0, x.s[1] || 0, x.s[2] || 0, x.s[3] || 0, x.s[4] || 0, x.b[0] || 0, x.b[1] || 0, x.mi[0] || 0, x.mi[1] || 0, x.mi[2] || 0, x.rate, x.streak, x.sc, x.gap, x.ro === "portero" ? 1 : 0];
-const featX = (x, ext) => (ext ? featModelo(x).concat(x.px || [0, 0, 0, 0]) : featModelo(x));
+const featX = (x, ext, exN) => { let f = ext ? featModelo(x).concat(x.px || [0, 0, 0, 0]) : featModelo(x); if (exN) f = f.concat(x.ex || new Array(exN).fill(0)); return f; };
 const sigm = (z) => 1 / (1 + Math.exp(-z));
 // Entrena con todas las jornadas pasadas de todos los equipos (nunca con la jornada que se va a predecir)
 // opts: { part } = registro de Futmondo (rasgos E10); { hasta } = solo jornadas <= hasta (para probar hacia atrás)
 export function entrenarModelo(ds, iter, opts) {
-  const part = opts && opts.part, hasta = opts && opts.hasta, bjF = opts && opts.bajas;
+  const part = opts && opts.part, hasta = opts && opts.hasta, bjF = opts && opts.bajas, extra = opts && opts.extra, exN = (opts && opts.exN) || 0;
   const porEquipo = new Map();
   for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
   const X = [], Y = [];
@@ -261,7 +262,7 @@ export function entrenarModelo(ds, iter, opts) {
     const cnt = {};
     for (const p of jug) for (const x of p.m) if (STIT(x[4])) cnt[x[0]] = (cnt[x[0]] || 0) + 1;
     const games = Object.keys(cnt).map(Number).filter((r) => cnt[r] >= 9).sort((a, b) => a - b);
-    for (let gi = 5; gi < games.length; gi++) { if (hasta != null && games[gi] > hasta) continue; const f = filasModelo(jug, games[gi], bjF ? bjF(jug) : null, part); if (f) for (const x of f) { X.push(featX(x, !!part)); Y.push(x.y); } }
+    for (let gi = 5; gi < games.length; gi++) { if (hasta != null && games[gi] > hasta) continue; const f = filasModelo(jug, games[gi], bjF ? bjF(jug) : null, part, extra); if (f) for (const x of f) { X.push(featX(x, !!part, exN)); Y.push(x.y); } }
   }
   if (X.length < 500) return null;
   const d = X[0].length; const w = new Array(d).fill(0);
@@ -270,7 +271,7 @@ export function entrenarModelo(ds, iter, opts) {
     for (let i = 0; i < X.length; i++) { let z = 0; for (let k = 0; k < d; k++) z += X[i][k] * w[k]; const e = sigm(z) - Y[i]; for (let k = 0; k < d; k++) g[k] += e * X[i][k]; }
     for (let k = 0; k < d; k++) w[k] -= 0.5 * (g[k] / X.length + (k ? 0.001 * w[k] : 0));
   }
-  return { w: w.map((v) => +v.toFixed(4)), n: X.length, ext: part ? 1 : undefined };
+  return { w: w.map((v) => +v.toFixed(4)), n: X.length, ext: part ? 1 : undefined, exN: exN || undefined };
 }
 // RELEVO (06/12/2026, idea de Edu): si un jugador no puede jugar (lesión/sanción), su % se reparte entre los
 // compañeros de su misma línea. Gana más quien está en duda (p·(1-p)): el fijo ya juega y el descartado no entra.
@@ -387,7 +388,7 @@ export function probarModelo(ds, hasta, variantes, ceroF, zonasP) {
   for (const p of ds || []) { const k = clubKey(p.t); if (!porEquipo.has(k)) porEquipo.set(k, []); porEquipo.get(k).push(p); }
   const out = {};
   for (const [nom, v] of Object.entries(variantes)) {
-    const m = entrenarModelo(ds, 3000, { part: v.part, hasta, bajas: v.entrenaBajas ? v.bajas : null }); if (!m) { out[nom] = null; continue; }
+    const m = entrenarModelo(ds, 3000, { part: v.part, hasta, bajas: v.entrenaBajas ? v.bajas : null, extra: v.extra, exN: v.exN }); if (!m) { out[nom] = null; continue; }
     let br = 0, n = 0, ac = 0, part = 0; const cB = { p: 0, ac: 0, br: 0, n: 0 };
     const cero = ceroF ? new Map([...porEquipo.values()].map((jug) => [jug, ceroF(jug)])) : null;
     for (const jug of porEquipo.values()) {
@@ -396,9 +397,9 @@ export function probarModelo(ds, hasta, variantes, ceroF, zonasP) {
       const games = Object.keys(cnt).map(Number).filter((r) => cnt[r] >= 9).sort((a, b) => a - b);
       for (const g of games) {
         if (g <= hasta) continue;
-        const f = filasModelo(jug, g, v.bajas ? v.bajas(jug) : null, v.part); if (!f) continue;
+        const f = filasModelo(jug, g, v.bajas ? v.bajas(jug) : null, v.part, v.extra); if (!f) continue;
         const ce = cero ? cero.get(jug) : null; // lesionado/sancionado ese partido = 0 (como hace la web con el estado del día)
-        let pr0, pr = f.map((x) => ({ id: x.id, y: x.y, ro: x.ro, nueva: v.soloNueva ? !!x.s[0] : undefined, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part).reduce((t, a, k) => t + a * m.w[k], 0)) }));
+        let pr0, pr = f.map((x) => ({ id: x.id, y: x.y, ro: x.ro, nueva: v.soloNueva ? !!x.s[0] : undefined, fuera: !!(ce && ce.get(String(x.id)) && ce.get(String(x.id)).has(g)), p: sigm(featX(x, !!v.part, v.exN).reduce((t, a, k) => t + a * m.w[k], 0)) }));
         pr0 = pr;
         if (v.zona) { const zm = new Map(jug.map((p) => [p.id, zonasJugador(zonasP, p.id, g)])); const np = relevoZona(pr, zm, v.zona.eps); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else if (v.relevo) { const np = relevo(pr, 0.97, v.relevo); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else pr = pr.map((r) => ({ ...r, p: r.fuera ? 0 : r.p }));
         for (const r of pr) { br += (r.p - r.y) ** 2; n++; }
@@ -414,11 +415,12 @@ export function probarModelo(ds, hasta, variantes, ceroF, zonasP) {
 export function probModelo(modelo, jug, estados, bajas, part, opts) {
   if (!modelo || !modelo.w) return null;
   if (modelo.ext && !part) return null;
-  const f = filasModelo(jug, null, bajas, modelo.ext ? part : null); if (!f) return null;
+  if (modelo.exN && !(opts && opts.extra)) return null;
+  const f = filasModelo(jug, null, bajas, modelo.ext ? part : null, modelo.exN ? opts.extra : null); if (!f) return null;
   const out = {}, filas = [];
   for (const x of f) {
     const e = estados ? (estados[x.id] || {}).e : "";
-    let p = sigm(featX(x, !!modelo.ext).reduce((t, v, k) => t + v * modelo.w[k], 0));
+    let p = sigm(featX(x, !!modelo.ext, modelo.exN).reduce((t, v, k) => t + v * modelo.w[k], 0));
     filas.push({ id: x.id, ro: x.ro, p, fuera: e === "lesionado" || e === "sancionado", nueva: !!x.s[0] });
     if (e === "lesionado" || e === "sancionado") p = 0; else if (e === "duda") p *= 0.6;
     out[x.id] = Math.round(p * 100);
