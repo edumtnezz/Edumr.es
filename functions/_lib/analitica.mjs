@@ -389,7 +389,7 @@ export function probarModelo(ds, hasta, variantes, ceroF, zonasP) {
   const out = {};
   for (const [nom, v] of Object.entries(variantes)) {
     const m = entrenarModelo(ds, 3000, { part: v.part, hasta, bajas: v.entrenaBajas ? v.bajas : null, extra: v.extra, exN: v.exN }); if (!m) { out[nom] = null; continue; }
-    let br = 0, n = 0, ac = 0, part = 0; const cB = { p: 0, ac: 0, br: 0, n: 0 };
+    let br = 0, n = 0, ac = 0, part = 0; const cB = { p: 0, ac: 0, br: 0, n: 0 }, cS = { p: 0, ac: 0, br: 0, n: 0 };
     const cero = ceroF ? new Map([...porEquipo.values()].map((jug) => [jug, ceroF(jug)])) : null;
     for (const jug of porEquipo.values()) {
       const cnt = {};
@@ -404,10 +404,11 @@ export function probarModelo(ds, hasta, variantes, ceroF, zonasP) {
         if (v.zona) { const zm = new Map(jug.map((p) => [p.id, zonasJugador(zonasP, p.id, g)])); const np = relevoZona(pr, zm, v.zona.eps); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else if (v.relevo) { const np = relevo(pr, 0.97, v.relevo); pr = pr.map((r, i) => ({ ...r, p: np[i] })); } else pr = pr.map((r) => ({ ...r, p: r.fuera ? 0 : r.p }));
         for (const r of pr) { br += (r.p - r.y) ** 2; n++; }
         const top = pr.slice().sort((a, b) => b.p - a.p).slice(0, 11), ok = top.filter((r) => r.y).length; ac += ok; part++;
+        if (v.sub && v.sub(jug, g)) { cS.p++; cS.ac += ok; for (const r of pr) { cS.br += (r.p - r.y) ** 2; cS.n++; } }
         if (pr0.some((r) => r.fuera && r.p >= 0.6 && (!v.soloNueva || r.nueva))) { cB.p++; cB.ac += ok; for (const r of pr) { cB.br += (r.p - r.y) ** 2; cB.n++; } }
       }
     }
-    out[nom] = { brier: n ? +(br / n).toFixed(4) : null, once: part ? +(ac / part).toFixed(2) : null, partidos: part, filas: m.n, conBaja: cB.p ? { partidos: cB.p, once: +(cB.ac / cB.p).toFixed(2), brier: +(cB.br / cB.n).toFixed(4) } : null };
+    out[nom] = { brier: n ? +(br / n).toFixed(4) : null, once: part ? +(ac / part).toFixed(2) : null, partidos: part, filas: m.n, sub: cS.p ? { partidos: cS.p, once: +(cS.ac / cS.p).toFixed(2), brier: +(cS.br / cS.n).toFixed(4) } : undefined, w: v.exN ? m.w.slice(-v.exN) : undefined, conBaja: cB.p ? { partidos: cB.p, once: +(cB.ac / cB.p).toFixed(2), brier: +(cB.br / cB.n).toFixed(4) } : null };
   }
   return out;
 }

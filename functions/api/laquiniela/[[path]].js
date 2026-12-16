@@ -6409,7 +6409,8 @@ async function handleGet({ request, env: env0, params }) {
           const [bwB, eu, rondas] = await Promise.all([bajasBiwenger(env, cal), env.PORRA.get(FM_EU, "json"), fmRondas(env)]);
           const bBw = (jug) => unirBajas(b6(jug), bwB);
           const ex = euRasgos(eu, rondas);
-          V = { E2: {}, E6: { bajas: b6, entrenaBajas: 1 }, E6bw: { bajas: bBw, entrenaBajas: 1 }, E6eu: { bajas: b6, entrenaBajas: 1, extra: ex, exN: 4 }, E12: { bajas: bBw, entrenaBajas: 1, extra: ex, exN: 4 } };
+          const sub = (jug, g) => { const e = ex(jug[0], g); return url.searchParams.get("e12") === "antes" ? e[0] === 1 : url.searchParams.get("e12") === "despues" ? e[3] === 1 : (e[0] === 1 || e[3] === 1); };
+          V = { E2: { sub }, E6: { bajas: b6, entrenaBajas: 1, sub }, E6bw: { bajas: bBw, entrenaBajas: 1, sub }, E2eu: { extra: ex, exN: 4, sub }, E6eu: { bajas: b6, entrenaBajas: 1, extra: ex, exN: 4, sub }, E12: { bajas: bBw, entrenaBajas: 1, extra: ex, exN: 4, sub } };
         }
         const r = probarModelo(lista, hasta, V, b6, fpz);
         return json({ ok: true, hasta, jugadores: lista.length, r });
