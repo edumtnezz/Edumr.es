@@ -9,6 +9,7 @@ import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar, BW_URL } from "../../_lib/estados.mjs";
 import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, FIN_MIN_MS, directoDeFm, marcadorMayor } from "../../_lib/fm-directo.mjs";
 import { onceLado, detalleDeFm, cambiosDeFm, evDeFm } from "../../_lib/fm-partido.mjs";
+import { COPA, copaMs } from "../../_lib/copa.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
 import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
@@ -2837,16 +2838,17 @@ function euRasgos(eu, rondas) {
   const porEq = {};
   for (const m of (eu && eu.ms) || []) for (const e of m.eq || []) (porEq[e.k] = porEq[e.k] || []).push({ d: Date.parse(m.d), p: e.p });
   for (const x of (eu && eu.prox) || []) (porEq[x.k] = porEq[x.k] || []).push({ d: Date.parse(x.d), p: null });
+  const copa = {}; for (const [d, n] of COPA) (copa[clubKey(n)] = copa[clubKey(n)] || []).push(copaMs(d));
   const memo = new Map();
   return (p, r) => {
     const k = clubKey(p.t), fl = fechaLiga[k] || {};
     let rr = r;
     if (rr == null) { const pend = Object.keys(fl).map(Number).filter((n) => !fl[n].fin).sort((a, b) => fl[a].d - fl[b].d); rr = pend[0]; }
-    const D = rr != null && fl[rr] ? fl[rr].d : NaN; if (!D) return [0, 0, 0, 0];
+    const D = rr != null && fl[rr] ? fl[rr].d : NaN; if (!D) return [0, 0, 0, 0, 0, 0];
     const mk = k + ":" + rr; let t = memo.get(mk);
-    if (!t) { const L = porEq[k] || []; t = { prev: L.filter((e) => e.p && e.d < D && D - e.d <= VENT).sort((a, b) => b.d - a.d)[0] || null, next: L.some((e) => e.d > D && e.d - D <= VENT) }; memo.set(mk, t); }
+    if (!t) { const L = porEq[k] || [], C = copa[k] || []; t = { prev: L.filter((e) => e.p && e.d < D && D - e.d <= VENT).sort((a, b) => b.d - a.d)[0] || null, next: L.some((e) => e.d > D && e.d - D <= VENT), cPrev: C.some((d) => d < D && D - d <= VENT), cNext: C.some((d) => d > D && d - D <= VENT) }; memo.set(mk, t); }
     const v = t.prev && t.prev.p[p.id];
-    return [t.prev ? 1 : 0, v ? Math.min(1, v[0] / 90) : 0, v ? v[1] : 0, t.next ? 1 : 0];
+    return [t.prev ? 1 : 0, v ? Math.min(1, v[0] / 90) : 0, v ? v[1] : 0, t.next ? 1 : 0, t.cPrev ? 1 : 0, t.cNext ? 1 : 0];
   };
 }
 
@@ -6409,8 +6411,10 @@ async function handleGet({ request, env: env0, params }) {
           const [bwB, eu, rondas] = await Promise.all([bajasBiwenger(env, cal), env.PORRA.get(FM_EU, "json"), fmRondas(env)]);
           const bBw = (jug) => unirBajas(b6(jug), bwB);
           const ex = euRasgos(eu, rondas);
-          const sub = (jug, g) => { const e = ex(jug[0], g); return url.searchParams.get("e12") === "antes" ? e[0] === 1 : url.searchParams.get("e12") === "despues" ? e[3] === 1 : (e[0] === 1 || e[3] === 1); };
-          V = { E2: { sub }, E6: { bajas: b6, entrenaBajas: 1, sub }, E6bw: { bajas: bBw, entrenaBajas: 1, sub }, E2eu: { extra: ex, exN: 4, sub }, E6eu: { bajas: b6, entrenaBajas: 1, extra: ex, exN: 4, sub }, E12: { bajas: bBw, entrenaBajas: 1, extra: ex, exN: 4, sub } };
+          const modo = url.searchParams.get("e12");
+          const sub = (jug, g) => { const e = ex(jug[0], g); return modo === "copa" ? (e[4] === 1 || e[5] === 1) : (e[0] === 1 || e[3] === 1); };
+          const soloEu = (p, g) => ex(p, g).slice(0, 4), soloCopa = (p, g) => ex(p, g).slice(4);
+          V = { E2: { sub }, E6bw: { bajas: bBw, entrenaBajas: 1, sub }, E2eu: { extra: soloEu, exN: 4, sub }, E2copa: { extra: soloCopa, exN: 2, sub }, E2euCopa: { extra: ex, exN: 6, sub } };
         }
         const r = probarModelo(lista, hasta, V, b6, fpz);
         return json({ ok: true, hasta, jugadores: lista.length, r });
