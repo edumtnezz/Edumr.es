@@ -5,10 +5,8 @@ import { avisar, colaPuntos, avisarPuntos } from "./avisos.js";
 import { leerAnuncio, K_TOKEN } from "../../functions/_lib/palas.mjs";
 import { vigilarEstados } from "./estados.js";
 import { publicarPartes } from "./partes.js";
-import { vigilarFotmob } from "./fotmob-estados.js";
 import { vigilarConvocatorias } from "./convocatorias.js";
 import { apuntarDiario } from "./diario.js";
-import { apuntarSustituciones } from "./sustituciones.js";
 import { publicarArticulos, publicarOnces, publicarPuntos, rehacerPuntos } from "./articulos.js";
 
 export default {
@@ -20,8 +18,6 @@ export default {
       // Lo de los estados y las noticias va PRIMERO (21/11/2026): los pasos pesados de después a veces tardaban más de un minuto y no llegaban a ejecutarse.
       // Estado físico de los jugadores: apunta cada cambio con su hora (cada 3 min).
       try { await vigilarEstados(env, fetch, event.scheduledTime); } catch (e) { console.error("estados", String(e && e.message || e).slice(0, 180)); }
-      // Segunda fuente de estado (FotMob): cada 6 min, solo apunta cambios; las noticias lo usan si Biwenger aún no lo tiene.
-      try { await vigilarFotmob(env, fetch, event.scheduledTime); } catch (e) { console.error("fotmob-estados", String(e && e.message || e).slice(0, 180)); }
       // Noticias de estado: van justo después de leer los estados (21/11/2026: al final de la cadena no llegaban a ejecutarse).
       try {
         // La hora es la del disparo del cron, no la de cuando llega el turno: si antes se tarda casi un minuto, «cada 3 min» se saltaba el minuto
@@ -47,10 +43,9 @@ export default {
       } catch (e) {}
       // Análisis propios (dificultad de calendario, once propio): una tanda de jugadores por minuto hasta completar la vuelta; luego descansa 6 h.
       try { await fetch("https://edumr.es/api/laquiniela/analitica?run=1", { headers: { "user-agent": "edumr-cron" } }); } catch (e) {}
-      // Registro de formaciones de cada equipo (FotMob): lee 6 partidos terminados por pasada hasta completar la temporada y luego mira cada 30 min
+      // Registro de formaciones, cambios y tarjetas (Futmondo): lee partidos terminados por pasada hasta completar la temporada y luego mira cada 30 min
       try { await fetch("https://edumr.es/api/laquiniela/formaciones?run=1", { headers: { "user-agent": "edumr-cron" } }); } catch (e) {}
       // Diario de LaLiga: cambios en la clasificación (arriba y descenso) y en los goleadores (cada 10 min, nunca con un partido en juego).
-      try { await apuntarSustituciones(env); } catch (e) { console.error("subs", String(e && e.message || e).slice(0, 180)); }
       try { await apuntarDiario(env); } catch (e) { console.error("diario", String(e && e.message || e).slice(0, 180)); }
       // Artículos propios (a vender, a fichar, clausulazos y parón): una edición por jornada.
       try { await publicarArticulos(env); } catch (e) { console.error("articulos", String(e && e.message || e).slice(0, 180)); }

@@ -96,14 +96,11 @@ test("modelo E2: se entrena con las jornadas pasadas y da % por jugador (0-100),
   assert.ok(r.jug.b2 != null && r.jug.n2 === 12);
 });
 
-test("FotMob: once oficial y clave de club (Alavés no se confunde con el Deportivo)", async () => {
-  const { fmKey, titularesFotmob } = await import("../functions/_lib/analitica.mjs");
+test("clave de club (Alavés no se confunde con el Deportivo)", async () => {
+  const { fmKey } = await import("../functions/_lib/analitica.mjs");
   assert.equal(fmKey("Deportivo Alavés"), "alave");
   assert.equal(fmKey("Deportivo A Coruña"), "depor");
   assert.equal(fmKey("Athletic Club"), "athle");
-  const st = Array.from({ length: 11 }, (_, i) => ({ id: i, name: "J" + i }));
-  assert.equal(titularesFotmob({ content: { lineup: { lineupType: "standard", homeTeam: { name: "Athletic Club", formation: "4-2-3-1", starters: st }, awayTeam: { name: "Espanyol", starters: st.slice(0, 10) } } } }).length, 1);
-  assert.equal(titularesFotmob({ content: { lineup: { homeTeam: { name: "X", starters: st } } } }).length, 0);
 });
 
 test("comparativa: cada jugador con E, F, si fue titular y quién acertó", async () => {

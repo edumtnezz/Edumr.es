@@ -236,8 +236,7 @@ function drawH2h(box, d) {
     const when = mk("span", "bq-h2h-d", f);
     if (x.lg && x.lg !== "LaLiga") when.appendChild(mk("i", null, LG[x.lg] || x.lg));
     r.appendChild(when);
-    // Escudo de cada equipo (FotMob). Si la imagen falla, se queda solo el nombre.
-    const escudo = (id) => { if (!id) return null; const im = document.createElement("img"); im.className = "bq-h2h-cr"; im.alt = ""; im.loading = "lazy"; im.src = "https://images.fotmob.com/image_resources/logo/teamlogo/" + id + ".png"; im.addEventListener("error", () => im.remove()); return im; };
+    const escudo = () => null; // 16/12/2026: sin escudos de FotMob
     const lado = (cls, nombre, id, antes) => { const e = mk("span", cls); const t = mk("em", null, nombre); const c = escudo(id); if (c && antes) e.appendChild(c); e.appendChild(t); if (c && !antes) e.appendChild(c); return e; };
     r.appendChild(lado("bq-h2h-h" + (w === "h" ? " win" : w ? " lost" : ""), x.hn, x.hid, false));
     r.appendChild(mk("b", "bq-h2h-s", g[0] + " - " + g[1]));

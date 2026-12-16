@@ -429,40 +429,12 @@ export function probModelo(modelo, jug, estados, bajas, part, opts) {
 }
 
 // ──────────────────────────────────────────────────────────────────────────────────────────────
-// ONCE OFICIAL DE FOTMOB (20/11/2026): después del partido Comuniate ya no da la alineación; FotMob sí.
-// Clave de club con los nombres de FotMob: «Deportivo Alavés» y «Deportivo A Coruña» darían los dos «depor».
+// Clave de club con nombres largos: «Deportivo Alavés» y «Deportivo A Coruña» darían los dos «depor».
 export function fmKey(name) {
   const n = String(name || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   if (/alav/.test(n)) return "alave";
   return clubKey(name);
 }
-// Titulares de cada equipo de un matchDetails de FotMob. Solo con alineación oficial (lineupType) y 11 titulares.
-export function titularesFotmob(det) {
-  const l = det && det.content && det.content.lineup;
-  if (!l || !l.lineupType || l.lineupType === "predicted") return []; // «predicted» es el once previsto de FotMob, no el oficial
-  const out = [];
-  for (const k of ["homeTeam", "awayTeam"]) {
-    const t = l[k];
-    if (!t || !t.name || !Array.isArray(t.starters) || t.starters.length !== 11) continue;
-    out.push({ k: fmKey(t.name), team: t.name, formation: t.formation || "", starters: t.starters.map((x) => ({ id: x.id, name: x.name })) });
-  }
-  return out;
-}
-
-// Once PREVISTO de FotMob (24/11/2026): FotMob publica su once probable antes del partido (lineupType «predicted»).
-// Es otra previsión (como la de FutbolFantasy), nunca el once oficial. Se guarda en el duelo para medirla.
-export function previstoFotmob(det) {
-  const l = det && det.content && det.content.lineup;
-  if (!l || l.lineupType !== "predicted") return [];
-  const out = [];
-  for (const k of ["homeTeam", "awayTeam"]) {
-    const t = l[k];
-    if (!t || !t.name || !Array.isArray(t.starters) || t.starters.length !== 11) continue;
-    out.push({ k: fmKey(t.name), team: t.name, starters: t.starters.map((x) => ({ id: x.id, name: x.name })) });
-  }
-  return out;
-}
-
 // COMPARATIVA (página privada de Edu): para un resultado del duelo, cada jugador con su E, su F, si fue titular y POR QUÉ
 // tenía nuestra E (su situación y sus últimos 5 partidos antes de esa jornada, de Futmondo). Nada se calcula a ojo.
 export const SIT_TXT = {

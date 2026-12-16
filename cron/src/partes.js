@@ -24,7 +24,7 @@ export function proximo(jor, team) {
 }
 
 // Edu (20/11/2026): manda Biwenger; FotMob solo publica lo que Biwenger NO tiene (lo ve como disponible). Si no coinciden, gana Biwenger.
-export const FOTMOB_PUBLICA = true;
+export const FOTMOB_PUBLICA = false; // 16/12/2026: FotMob fuera (pedido de Edu)
 // 22/11/2026: Biwenger a veces quita la sanción 24 min y la vuelve a poner (Fermín y Pau Navarro, tras ver la roja). Un ALTA que viene de
 // una baja/duda/sanción solo se publica si el estado «disponible» lleva 45 min o más sin cambiar.
 export const ESPERA_ALTA = 45 * 60000;

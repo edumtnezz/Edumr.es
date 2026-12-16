@@ -7,16 +7,15 @@ import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_li
 import { etiquetaDe } from "../../_lib/portada-svg.mjs";
 import { promptFondo, grupoTipo } from "../../_lib/portada-prompt.mjs";
 import { partirInfo, tituloCambio, catCambio, NOMBRE_ESTADO, ajustarOnce, clubKey, emparejar } from "../../_lib/estados.mjs";
-import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, FIN_MIN_MS, directoDeFm, marcadorMayor, liveMinuteLabel } from "../../_lib/fm-directo.mjs";
+import { estadoFm, liveDeFm, soloLaLiga, FRESCO_MS, FIN_MIN_MS, directoDeFm, marcadorMayor } from "../../_lib/fm-directo.mjs";
+import { onceLado, detalleDeFm, cambiosDeFm, evDeFm } from "../../_lib/fm-partido.mjs";
 import { itemsMercado, lideresFD, rachasFD, rachasDe, medianasPos } from "../../_lib/diario.mjs";
 import { agregarSubs, riesgoCambio, subsDeFutmondo, sumarTarjetas } from "../../_lib/sustituciones.mjs";
 import { parseEquipos, parseJugadores, slugEquipo, slugJugador, parseLesionesFichajes, marcarLesiones } from "../../_lib/lesiones.mjs";
-import { FM_MATCHES, FM_DETAIL, FM_LIGA } from "../../_lib/fotmob-estados.mjs";
 import { formacionesDe, sumar as sumarFormacion, terminados as terminadosFm, publico as formacionesPublico, registroFutmondo } from "../../_lib/formaciones.mjs";
-import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, probarPesos, zonasJugador, fmKey, titularesFotmob, previstoFotmob, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
+import { compacto, dificultad, calendarioDificultad, oncePropio, aciertoOnces, compararOnce, probInterna, puntuarDuelo, entrenarModelo, probModelo, probarModelo, probarPesos, zonasJugador, fmKey, situacion, detalleDuelo, aprendizaje, marcadorFormulas, conConvocatoria, bajasPorJornada } from "../../_lib/analitica.mjs";
 import { cuerpoAHtml } from "../../_lib/noticia-cuerpo.mjs";
 import { partidosPasados, jornadaDeArchivo } from "../../_lib/porra-historial.mjs";
-import { minutosEnAlineacion, partidoDelDia } from "../../_lib/fotmob-min.mjs";
 const COMPETITION = "PD";
 const CACHE_TTL_MS = 60 * 1000;
 const FORM_TTL_MS = 10 * 60 * 1000;
@@ -237,7 +236,7 @@ async function fetchMatchday(headers, md) {
   );
   if (!res.ok) throw new Error("matches " + res.status);
   const data = await res.json();
-  return patchStaleWithFotMob((data.matches || []).map((m) => ({
+  return patchStale((data.matches || []).map((m) => ({
     id: m.id,
     utcDate: m.utcDate,
     status: m.status,
@@ -260,39 +259,22 @@ async function fetchMatchday(headers, md) {
 }
 
 // football-data a veces tarda días en pasar un partido a FINISHED (visto con el Deportivo–Levante) y entonces
-// la quiniela lo deja "Por jugar" sin resultado. Si un partido lleva >3 h empezado y sigue sin cerrar, se
-// consulta FotMob (fuente real) y SOLO si dice que terminó, con marcador, se corrige estado y resultado.
-async function patchStaleWithFotMob(matches) {
+// la quiniela lo deja "Por jugar" sin resultado. Si un partido lleva >3 h empezado y sigue sin cerrar, se consulta
+// Futmondo (16/12/2026; antes FotMob) y SOLO si lo da terminado («F», final creíble) con marcador, se corrige.
+async function patchStale(matches) {
   try {
+    const env = globalThis.__lqEnv;
+    if (!env) return matches;
     const now = Date.now();
     const stale = matches.filter((m) => !["FINISHED", "POSTPONED", "SUSPENDED", "CANCELLED", "AWARDED"].includes(m.status) && now - new Date(m.utcDate).getTime() > 3 * 3600 * 1000);
-    if (!stale.length) return matches;
-    const STOP = new Set(["de", "la", "el", "club", "fc", "cf", "ud", "cd", "rcd", "sd", "rc", "ca", "real"]);
-    const toks = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").split(" ").filter((w) => w && !STOP.has(w));
-    const ov = (a, b) => { const tb = new Set(b); return a.filter((w) => tb.has(w)).length; };
-    const days = {};
-    for (const m of stale) {
+    for (const m of stale.slice(0, 6)) {
       const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(m.utcDate)).replace(/-/g, "");
-      if (!days[ymd]) {
-        try {
-          const r = await fetch("https://www.fotmob.com/api/data/matches?date=" + ymd + "&timezone=Europe%2FMadrid&ccode3=ESP", { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } });
-          const j = await r.json();
-          days[ymd] = [].concat(...((j.leagues || []).map((lg) => lg.matches || [])));
-        } catch (e) { days[ymd] = []; }
-      }
-      const th = toks((m.homeTeam.name || "") + " " + (m.homeTeam.shortName || "")), ta = toks((m.awayTeam.name || "") + " " + (m.awayTeam.shortName || ""));
-      let best = null, bs = 0;
-      for (const x of days[ymd]) {
-        const sh = ov(th, toks((x.home || {}).longName || (x.home || {}).name)), sa = ov(ta, toks((x.away || {}).longName || (x.away || {}).name));
-        if (sh > 0 && sa > 0 && sh + sa > bs) { bs = sh + sa; best = x; }
-      }
-      const st = best && best.status;
-      const mm = st && st.finished && !st.cancelled ? String(st.scoreStr || "").match(/^(\d+)\s*-\s*(\d+)$/) : null;
-      if (mm) {
-        const h = Number(mm[1]), a = Number(mm[2]);
-        m.status = "FINISHED";
-        m.score = { winner: h > a ? "HOME_TEAM" : h < a ? "AWAY_TEAM" : "DRAW", fullTime: { home: h, away: a } };
-      }
+      const fm = await fmPartidoDia(env, ymd, m.homeTeam.shortName || m.homeTeam.name, m.awayTeam.shortName || m.awayTeam.name).catch(() => null);
+      if (!fm || estadoFm(fm.st) !== "final") continue;
+      const h = Number(fm.h && fm.h.score), a = Number(fm.a && fm.a.score);
+      if (!Number.isFinite(h) || !Number.isFinite(a)) continue;
+      m.status = "FINISHED";
+      m.score = { winner: h > a ? "HOME_TEAM" : h < a ? "AWAY_TEAM" : "DRAW", fullTime: { home: h, away: a } };
     }
   } catch (e) {}
   return matches;
@@ -1768,91 +1750,12 @@ function madridDM(ts) {
   const g = (t) => (p.find((x) => x.type === t) || {}).value || "";
   return { date: g("day") + "/" + g("month"), time: g("hour") + ":" + g("minute") };
 }
-async function getCmNoticias() {
-  const out = [];
-  try {
-    const res = await fetch("https://www.comuniate.com/noticias/comunio", { headers: cmHeaders() });
-    if (!res.ok) return out;
-    const html = await res.text();
-    const now = Date.now();
-    const seen = new Set();
-    for (const m of html.matchAll(/<article class="cm-row-card[^"]*">([\s\S]*?)<\/article>/g)) {
-      const b = m[1];
-      const tag = b.match(/<a[^>]*href="(https:\/\/www\.comuniate\.com\/noticias\/(\d+)\/[^"]+)"[^>]*>/);
-      if (!tag || seen.has(tag[2])) continue;
-      const lk = [tag[0], tag[1], tag[2]];
-      const title = decodeEntities(((tag[0].match(/title="([^"]*)"/) || [])[1]) || stripHtml((b.match(/<h3[^>]*class="[^"]*cm-title[^"]*"[^>]*>([\s\S]*?)<\/h3>/) || [])[1] || ""));
-      if (!title) continue;
-      const age = b.match(/HACE\s+(\d+)\s+(MINUTOS?|HORAS?|D[ÍI]AS?)/i);
-      if (!age) continue;
-      const unit = /^M/i.test(age[2]) ? 60e3 : /^H/i.test(age[2]) ? 3600e3 : 86400e3;
-      const ts = now - Number(age[1]) * unit;
-      if (EXT_SKIP.test(title.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))) continue;
-      let thumb = "";
-      for (const im of b.matchAll(/<img[^>]+src="([^"]+)"/g)) { if (/intranet\/noticias\/fotos/.test(im[1])) { thumb = im[1]; break; } }
-      if (thumb && thumb.startsWith("/")) thumb = "https://www.comuniate.com" + thumb;
-      seen.add(lk[2]);
-      out.push(Object.assign({ src: "Comuniate", link: lk[1], title, thumb, ts }, madridDM(ts)));
-    }
-  } catch (e) {}
-  return out;
-}
-async function getJpNoticias() {
-  const out = [];
-  try {
-    const res = await fetch("https://www.jornadaperfecta.com/", { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } });
-    if (!res.ok) return out;
-    const html = await res.text();
-    const now = Date.now();
-    const seen = new Set();
-    for (const m of html.matchAll(/<a href="(https:\/\/www\.jornadaperfecta\.com\/blog\/[a-z0-9-]+\/)">\s*<img[^>]*?src="([^"]+)"[^>]*>\s*<div class="text"><span class="title">([\s\S]*?)<\/span>\s*(?:<br\s*\/?>)?\s*<span class="author">([^<]*)<\/span>/g)) {
-      if (seen.has(m[1])) continue;
-      const title = stripHtml(m[3]);
-      const dm = m[4].match(/(\d{2})\/(\d{2})\/(\d{2})/);
-      if (!title || !dm) continue;
-      if (EXT_SKIP.test(title.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""))) continue;
-      seen.add(m[1]);
-      const hoy = madridDM(now).date;
-      const date = dm[1] + "/" + dm[2];
-      // Solo trae el día, sin hora: la hora de la noticia se desconoce (no se inventa)
-      out.push({ src: "Jornada Perfecta", link: m[1], title, thumb: m[2], ts: date === hoy ? now : ffWhenAt(date, "12:00"), date, time: "", dateOnly: true, hoy: date === hoy });
-    }
-  } catch (e) {}
-  return out;
-}
-// FutbolFantasy + Comuniate + Jornada Perfecta en una sola lista, sin historias repetidas (gana FutbolFantasy, luego Comuniate)
+// 16/12/2026: solo FutbolFantasy (fuera Comuniate y Jornada Perfecta: sus avisos legales prohíben extraer su contenido).
 async function getNoticiasMulti(ff) {
-  const [cm, jp] = await Promise.all([getCmNoticias(), getJpNoticias()]);
-  const base = (ff || []).map((x) => Object.assign({ src: "FutbolFantasy" }, x));
-  const kept = [];
-  for (const x of cm.concat(jp)) {
-    // Solo se compara con noticias de OTRAS fuentes (dos seguidas de la misma fuente son distintas)
-    if (base.slice(0, 40).some((y) => y.src !== x.src && sameStory(x.title, y.title)) || kept.some((y) => y.src !== x.src && sameStory(x.title, y.title))) continue;
-    kept.push(x);
-  }
-  kept.sort((a, b) => (b.ts || 0) - (a.ts || 0));
-  // Mezcla por hora manteniendo el orden de FutbolFantasy
-  const out = [];
-  let i = 0, j = 0;
-  while (i < base.length || j < kept.length) {
-    const a = base[i], b = kept[j];
-    const ta = a ? (ffWhenAt(a.date, a.time) || 0) : -1;
-    if (a && (!b || !ta || ta >= (b.ts || 0))) { out.push(a); i++; } else { out.push(b); j++; }
-  }
-  return out;
+  return (ff || []).map((x) => Object.assign({ src: "FutbolFantasy" }, x));
 }
 
 async function getNoticia(url) {
-  const ext = String(url || "").match(/^https:\/\/www\.(comuniate\.com\/noticias\/\d+\/|jornadaperfecta\.com\/blog\/)[a-z0-9-]+\/?$/);
-  if (ext) {
-    // Otras fuentes: solo titular, foto y resumen; el texto completo se lee en su web
-    try {
-      const h = await (await fetch(url, { headers: cmHeaders() })).text();
-      const meta = (p) => { const a = h.match(new RegExp('<meta[^>]+(?:property|name)="' + p + '"[^>]+content="([^"]*)"', "i")) || h.match(new RegExp('<meta[^>]+content="([^"]*)"[^>]+(?:property|name)="' + p + '"', "i")); return a ? decodeEntities(a[1]) : ""; };
-      const src = /comuniate/.test(url) ? "Comuniate" : "Jornada Perfecta";
-      return { external: true, src, url, title: meta("og:title").replace(/\s*[|\-–]\s*(Comuniate|Jornada Perfecta).*$/i, "").trim(), lead: meta("og:description") || meta("description"), image: meta("og:image") };
-    } catch (e) { return { external: true, error: "no disponible" }; }
-  }
   if (!/^https:\/\/www\.futbolfantasy\.com\//.test(String(url || ""))) return { error: "no permitido" };
   const res = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } });
   const html = await res.text();
@@ -1946,36 +1849,27 @@ function leagueMatchPoints(po, d, role) {
   return Math.round((as + mc + ss) / 2 + b);
 }
 
-// Partidos de su equipo de los que Futmondo no da detalle: los minutos se toman de la alineación de FotMob.
-// Antes se comprueba, con un partido que Futmondo SÍ tiene, que el nombre del jugador se encuentra en FotMob;
-// si no se encuentra, no se rellena nada (no se da por «fuera de la convocatoria» a quien solo se llama distinto).
-// Un partido terminado no cambia: se guarda para siempre en KV (fmmin:v1:<id>). Con soloCache no se sale a FotMob.
-const FM_UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
-// Memoria corta de lo pedido a FotMob (lista del día y alineación de cada partido): varios jugadores del mismo partido
-// comparten la misma petición en vez de repetirla. Un partido terminado no cambia.
-const fmMemo = new Map();
-function fmJson(u) {
-  if (fmMemo.has(u)) return fmMemo.get(u);
-  if (fmMemo.size > 400) fmMemo.clear();
-  const p = fetch(u, { headers: FM_UA }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
-  fmMemo.set(u, p);
-  p.then((v) => { if (!v) fmMemo.delete(u); });
-  return p;
-}
-async function fotmobEquipo(ymd, home, away, casa) {
-  const lista = await fmJson("https://www.fotmob.com/api/data/matches?date=" + ymd + "&timezone=Europe%2FMadrid&ccode3=ESP");
-  const hit = partidoDelDia(lista, home, away);
-  if (!hit) return null;
-  const j = await fmJson("https://www.fotmob.com/api/data/matchDetails?matchId=" + hit.id);
-  const lu = ((j && j.content) || {}).lineup || {};
-  return (casa ? lu.homeTeam : lu.awayTeam) || null;
+// Partidos de su equipo de los que la ficha del jugador de Futmondo no da detalle: los minutos salen de la ficha
+// del PARTIDO de Futmondo, buscando al jugador por su id (16/12/2026; antes FotMob por nombre). Nunca puntos.
+// Un partido terminado no cambia: se guarda para siempre en KV (fmmin:v2:<id>). Con soloCache no se sale a Futmondo.
+function minutosDeFicha(match, id) {
+  if (!match || estadoFm(match.st) !== "final") return null;
+  for (const T of [match.h, match.a]) for (const x of (T && T.ps) || []) {
+    if (!x || !x.p || x.p._id !== id || !x.s) continue;
+    const mins = Number(x.s.data && x.s.data.mins_played) || 0;
+    if (x.s.st === "st") return { c: "t", mins };
+    if (x.s.st === "bc") return { c: "s", mins: Math.max(1, mins) };
+    if (x.s.st === "b") return { c: "b", mins: 0 };
+    return { c: "x", mins: 0 };
+  }
+  return null;
 }
 const ymdMadrid = (v) => { const d = new Date(v); return isNaN(d) ? "" : new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(d).replace(/-/g, ""); };
 async function minutosQueFaltan(env, id, nombre, equipo, matches, soloCache) {
-  const key = "fmmin:v1:" + id;
+  const key = "fmmin:v2:" + id;
   let st = null;
   try { st = await env.PORRA.get(key, "json"); } catch (e) {}
-  st = st && typeof st === "object" ? st : { ok: null, j: {} };
+  st = st && typeof st === "object" ? st : { j: {} };
   const cal = await getCalendario(env);
   const tk = clubKey(equipo);
   const tid = Object.keys(cal.teams || {}).find((k) => clubKey(cal.teams[k].n) === tk);
@@ -1985,28 +1879,13 @@ async function minutosQueFaltan(env, id, nombre, equipo, matches, soloCache) {
   if (!faltan.length) return [];
   let cambio = false;
   if (!soloCache && faltan.some((m) => !st.j[m[0]])) {
-    // 1) ¿Se encuentra su nombre en FotMob? Se prueba con su último partido jugado según Futmondo.
-    if (st.ok == null) {
-      const ref = matches.filter((m) => m.finished && m.mins > 0 && m.date).sort((x, y) => y.r - x.r)[0];
-      if (ref) {
-        try {
-          const eq = await fotmobEquipo(ymdMadrid(ref.date), ref.home, ref.away, clubKey(ref.home) === tk);
-          const r = eq ? minutosEnAlineacion(eq, nombre) : null;
-          if (eq) { st.ok = !!(r && (r.c === "t" || r.c === "s")); cambio = true; }
-        } catch (e) {}
-      }
-    }
-    // 2) Los que faltan, a la vez (como mucho 8 por visita)
-    if (st.ok === true) {
-      await Promise.all(faltan.filter((m) => !st.j[m[0]]).slice(0, 8).map(async (m) => {
-        try {
-          const home = cal.teams[m[1]].n, away = cal.teams[m[2]].n, casa = String(m[1]) === tid;
-          const eq = await fotmobEquipo(ymdMadrid(m[3]), home, away, casa);
-          const r = eq ? minutosEnAlineacion(eq, nombre) : null;
-          if (r) { st.j[m[0]] = { ...r, home, away, date: m[3], hs: m[5], as: m[6] }; cambio = true; }
-        } catch (e) {}
-      }));
-    }
+    await Promise.all(faltan.filter((m) => !st.j[m[0]]).slice(0, 8).map(async (m) => {
+      try {
+        const home = cal.teams[m[1]].n, away = cal.teams[m[2]].n;
+        const r = minutosDeFicha(await fmPartidoDia(env, ymdMadrid(m[3]), home, away), id);
+        if (r) { st.j[m[0]] = { ...r, home, away, date: m[3], hs: m[5], as: m[6] }; cambio = true; }
+      } catch (e) {}
+    }));
     if (cambio) { try { await env.PORRA.put(key, JSON.stringify(st)); } catch (e) {} }
   }
   return faltan.filter((m) => st.j[m[0]]).map((m) => {
@@ -2157,7 +2036,7 @@ async function playerFicha(env, id, fast, raw) {
     } catch (e) {}
   }
   const fitArr = (mp && mp.fitness && mp.fitness.length) ? mp.fitness : ((pl.average && pl.average.fitness) || []);
-  // Partidos sin detalle en Futmondo: minutos de FotMob (los puntos y medias de arriba NO los cuentan: siguen siendo solo de Futmondo)
+  // Partidos sin detalle en la ficha del jugador: minutos de la ficha del partido de Futmondo (los puntos y medias de arriba NO los cuentan: siguen siendo solo de Futmondo)
   let extra = [];
   try {
     const eqN = (a.team && a.team.name) || pl.team || (mp && mp.team) || "";
@@ -2984,27 +2863,8 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
     const duelo = (await env.PORRA.get(AN_DUELO, "json")) || {};
     duelo.previos = duelo.previos || {}; duelo.hechos = duelo.hechos || {}; duelo.resultados = duelo.resultados || [];
     const dbg = out.comparacion = { partidos: 0, sinOnce: 0, sinEquipo: [] };
-    // Once PREVISTO de FotMob (24/11/2026): se lee para los partidos de las próximas 30 h y se guarda en la previsión del duelo (pfm)
-    const fmPrevCache = {}, fmDia = {}, UAF = { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } };
-    const prevFmDe = async (m, k) => {
-      try {
-        const ko = ffWhenAt(m.date, m.time); if (!ko || ko - now > 30 * 3600e3) return undefined;
-        const mk = m.home + "|" + m.away;
-        if (!(mk in fmPrevCache)) fmPrevCache[mk] = (async () => {
-          const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ko)).replace(/-/g, "");
-          if (!fmDia[dia]) fmDia[dia] = fetch(FM_MATCHES(dia), UAF).then((r) => r.json()).catch(() => null);
-          const lista = await fmDia[dia]; let fm = null;
-          for (const lg of ((lista && lista.leagues) || [])) if (lg.id === FM_LIGA || lg.primaryId === FM_LIGA) for (const x of lg.matches || []) if (x && x.home && fmKey(x.home.name) === clubKey(m.home) && fmKey(x.away.name) === clubKey(m.away)) fm = x;
-          if (!fm) return [];
-          return previstoFotmob(await fetch(FM_DETAIL(fm.id), UAF).then((r) => r.json()).catch(() => null));
-        })();
-        const t = (await fmPrevCache[mk]).find((x) => x.k === k); if (!t) return undefined;
-        const jugs = porEquipo.get(k) || [];
-        const mm = emparejar(t.starters.map((x, i) => ({ id: i, name: x.name, teamID: 1 })), { 1: { name: t.team } }, jugs.map((p) => ({ id: p.id, name: p.n, team: p.t, role: p.ro })));
-        const ids = [...new Set([...mm.values()].map((f) => f.id))];
-        return ids.length >= 9 ? ids : undefined;
-      } catch (e) { return undefined; }
-    };
+    // Once previsto de FotMob: quitado el 16/12/2026 (FotMob fuera). pfm queda vacío.
+    const prevFmDe = async () => undefined;
     for (const m of (jor && jor.matches) || []) {
       if (m.live && m.live.state === "final") continue;
       let o = null;
@@ -3045,8 +2905,8 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
     // Duelo: cuando Futmondo ya da los titulares reales de esa jornada, se puntúa a los dos y se guarda el resultado
     // Once real al instante (20/11/2026): en cuanto sale la alineación confirmada se puntúa, sin esperar a que Futmondo publique la jornada.
     // Solo vale si se emparejan los 11 con jugadores de Futmondo; si no, se espera a Futmondo (nunca se completa a ojo).
-    // El once oficial se GUARDA (KV `an:conf:v1`, 20/11/2026): Comuniate lo da antes del partido pero lo quita al acabar,
-    // así que se apunta en cuanto se ve. Si no se vio, se lee de FotMob (mantiene el once oficial después del partido).
+    // El once oficial se GUARDA (KV `an:conf:v1`). Desde el 16/12/2026 sale de Futmondo (ids directos, 11 titulares con su hueco).
+    // Si Futmondo no los da completos, se espera (nunca se completa a ojo).
     // Solo vale si se emparejan los 11 con jugadores de Futmondo; si no, se espera a Futmondo (nunca se completa a ojo).
     const confKV = (await env.PORRA.get(AN_CONF, "json")) || {};
     const empar11 = (k, nombres, eqName) => {
@@ -3063,33 +2923,11 @@ async function analiticaCalc(env, ds, deMercado, now, sinFicha) {
       for (const mt of (conf && conf.matches) || []) for (const lado of ["home", "away"]) {
         const sd = mt[lado]; if (!sd) continue;
         const k = clubKey(sd.name), ck = jn + ":" + k; if (confKV[ck]) continue;
-        const ids = empar11(k, ["portero", "defensas", "medios", "delanteros"].flatMap((x) => sd[x] || []).map((x) => x.name), sd.name);
-        if (ids) confKV[ck] = { ids, src: "comuniate", forma: sd.formation || "", at: now };
+        const ids0 = [...new Set(["portero", "defensas", "medios", "delanteros"].flatMap((x) => sd[x] || []).map((x) => x.id).filter(Boolean))];
+        const ids = ids0.length === 11 ? ids0 : empar11(k, ["portero", "defensas", "medios", "delanteros"].flatMap((x) => sd[x] || []).map((x) => x.name), sd.name);
+        if (ids) confKV[ck] = { ids, src: "futmondo", forma: sd.forma || sd.formation || "", at: now };
       }
     } catch (e) { dbg.errConf = String(e && e.message || e).slice(0, 120); }
-    // FotMob: partidos ya empezados (o terminados) de la jornada sin once guardado
-    try {
-      const faltan = ((jor && jor.matches) || []).filter((m) => {
-        const ko = ffWhenAt(m.date, m.time); if (!ko || now < ko) return false;
-        return !confKV[jn + ":" + clubKey(m.home)] || !confKV[jn + ":" + clubKey(m.away)];
-      });
-      const porDia = {};
-      for (const m of faltan.slice(0, 6)) {
-        const ko = ffWhenAt(m.date, m.time);
-        const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ko)).replace(/-/g, "");
-        if (!porDia[dia]) porDia[dia] = fetch(FM_MATCHES(dia), { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } }).then((r) => r.json()).catch(() => null);
-        const lista = await porDia[dia];
-        let fm = null;
-        for (const lg of ((lista && lista.leagues) || [])) if (lg.id === FM_LIGA || lg.primaryId === FM_LIGA) for (const x of lg.matches || []) if (x && x.home && fmKey(x.home.name) === clubKey(m.home) && fmKey(x.away.name) === clubKey(m.away)) fm = x;
-        if (!fm) continue;
-        const det = await fetch(FM_DETAIL(fm.id), { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } }).then((r) => r.json()).catch(() => null);
-        for (const t of titularesFotmob(det)) {
-          const ck = jn + ":" + t.k; if (confKV[ck]) continue;
-          const ids = empar11(t.k, t.starters.map((x) => x.name), t.team);
-          if (ids) confKV[ck] = { ids, src: "fotmob", forma: t.formation, at: now };
-        }
-      }
-    } catch (e) { dbg.errFotmob = String(e && e.message || e).slice(0, 120); }
     for (const ck of Object.keys(confKV)) if (Number(ck.split(":")[0]) < jn - 3) delete confKV[ck];
     await env.PORRA.put(AN_CONF, JSON.stringify(confKV));
     const realesConf = new Map(Object.entries(confKV).map(([ck, v]) => [ck, new Set(v.ids)]));
@@ -3253,38 +3091,6 @@ async function getCambios(env) {
     }
   } catch (e) {}
   return data;
-}
-
-/* ---------- Alineaciones probables (Comuniate) ---------- */
-function cmHeaders(extra) {
-  return Object.assign({ "user-agent": "Mozilla/5.0 (compatible; edumr)", "x-requested-with": "XMLHttpRequest" }, extra || {});
-}
-function parseOnceLines(r) {
-  const out = {};
-  const parts = r.split(/<div id="(delanteros|medios|centrocampistas|defensas|portero|entrenador)"/);
-  for (let i = 1; i < parts.length; i += 2) {
-    const seg = parts[i + 1] || "";
-    const blocks = seg.split(/class="[^"]*\bjugador\b[^"]*"/).slice(1);
-    const players = [];
-    for (const b of blocks) {
-      const nm = (b.match(/nombre_jugador">\s*([^<]+?)\s*</) || [])[1] || "";
-      const ph = (b.match(/caras3\/(\d+)\.png/) || [])[1] || "";
-      const pid = (b.match(/ver_observaciones\('(\d+)'\)/) || [])[1] || ph;
-      if (nm) players.push({ name: stripHtml(nm), photo: ph ? "https://www.comuniate.com/caras3/" + ph + ".png" : "", pid });
-    }
-    if (players.length) out[parts[i] === "centrocampistas" ? "medios" : parts[i]] = players;
-  }
-  return out;
-}
-async function cmPct(id) {
-  if (!id) return null;
-  try {
-    const r = await (await fetch("https://www.comuniate.com/ajax/observaciones_jugador.php", { method: "POST", headers: cmHeaders({ "content-type": "application/x-www-form-urlencoded" }), body: "id_jugador=" + encodeURIComponent(id) })).text();
-    const m = r.match(/player-start-meter__value">(\d{1,3})%/);
-    if (m) return Number(m[1]);
-    if (/player-start-card is-success/.test(r)) return 100;
-    return null;
-  } catch (e) { return null; }
 }
 
 // Caché en el edge (Cache API): no gasta el límite diario de escrituras de KV
@@ -3451,26 +3257,8 @@ async function getOnce(env, home, away, jornada) {
   const j = Number(jornada) || 0;
   const key = "once:v13:" + j + ":" + normKey(String(home).toLowerCase()) + "-" + normKey(String(away).toLowerCase());
   try { const c = await env.PORRA.get(key, "json"); if (c && c.at && Date.now() - c.at < 30 * 60 * 1000) return c.data; } catch (e) {}
-  let stadium = "", kickoff = "", referee = "";
-  try {
-    const body = "id_jornada=" + encodeURIComponent(j) + "&modo_alineaciones=jornada_actual";
-    const mh = await (await fetch("https://www.comuniate.com/ajax/partidos_jornada.php", { method: "POST", headers: cmHeaders({ "content-type": "application/x-www-form-urlencoded" }), body })).text();
-    const links = [...mh.matchAll(/href="(\/partido\/[^"]+)"/g)].map((m) => m[1]);
-    const sHome = (normKey(String(home).toLowerCase()).split(" ")[0]) || "";
-    const sAway = (normKey(String(away).toLowerCase()).split(" ")[0]) || "";
-    let href = "";
-    for (const l of links) { const slug = stripAccents(l.split("/").pop().toLowerCase()); if (sHome && sAway && slug.indexOf(sHome) >= 0 && slug.indexOf(sAway) >= 0) { href = l; break; } }
-    if (!href) for (const l of links) { const slug = stripAccents(l.split("/").pop().toLowerCase()); if ((sHome && slug.indexOf(sHome) >= 0) || (sAway && slug.indexOf(sAway) >= 0)) { href = l; break; } }
-    if (href) {
-      const ph = await (await fetch("https://www.comuniate.com" + href, { headers: cmHeaders() })).text();
-      stadium = (ph.match(/"location":\{"@type":"Place","name":"([^"]+)"/) || [])[1] || "";
-      kickoff = (ph.match(/"startDate":"([^"]+)"/) || [])[1] || "";
-      referee = (ph.match(/cronista\.png[^>]*>[\s\S]*?<span>([^<]+)<\/span>/) || [])[1] || "";
-    }
-    await clearScrape(env, "comuniate");
-  } catch (e) {
-    await flagScrape(env, "comuniate", "No se pudo consultar comuniate.com para el estadio/hora/árbitro del partido.");
-  }
+  // 16/12/2026: sin Comuniate. Estadio y árbitro no se inventan; la hora va en la jornada (football-data).
+  const stadium = "", kickoff = "", referee = "";
   let data = null;
   try {
     const [hT, aT] = await Promise.all([getFFTeam(env, home), getFFTeam(env, away)]);
@@ -3480,134 +3268,114 @@ async function getOnce(env, home, away, jornada) {
   return data || { home: { name: home, starters: [], bench: [] }, away: { name: away, starters: [], bench: [] }, stadium, kickoff, referee };
 }
 
-/* ---------- Alineaciones CONFIRMADAS (copia tal cual de Comuniate) ----------
-   A diferencia de "Alineaciones probables" (getOnce, arriba), que mezcla datos
-   de futbolfantasy.com con un % calculado, esto es un volcado literal del
-   once YA CONFIRMADO que publica comuniate.com en la ficha de cada partido
-   (solo nombre, foto y posición en el campo — nada de porcentajes ni
-   banquillo, porque esa página no los trae). Edu pidió explícitamente que
-   fuera "tal cual" como sale ahí, sin tocar nada. */
-async function getComuniateMatches(env, jornada) {
-  const key = "cm:matches:v2:" + jornada;
-  try { const c = await env.PORRA.get(key, "json"); if (c && Date.now() - (c.at || 0) < 30 * 60 * 1000) return c.list; } catch (e) {}
-  let list = [];
-  try {
-    const body = "id_jornada=" + encodeURIComponent(jornada) + "&modo_alineaciones=jornada_actual";
-    const mh = await (await fetch("https://www.comuniate.com/ajax/partidos_jornada.php", { method: "POST", headers: cmHeaders({ "content-type": "application/x-www-form-urlencoded" }), body })).text();
-    // El título de cada enlace trae los nombres completos de los dos
-    // equipos (p.ej. title="Alineaciones probables Málaga  y Espanyol
-    // Jornada 8"), que son los que de verdad hacen falta para emparejar
-    // con los nombres cortos que usa Futmondo (p.ej. "Real Betis",
-    // "Atleti", "Barça"): la propia URL (href) va en slugs tipo
-    // "betis-osasuna" y comparar solo por la primera palabra del nombre
-    // fallaba con casi todos los equipos de nombre compuesto.
-    const re = /<a href="(\/partido\/[^"]+)" title="Alineaciones \S+ (.+?)\s+y\s+(.+?)\s+Jornada \d+"/g;
-    let m;
-    while ((m = re.exec(mh))) list.push({ href: m[1], home: stripHtml(m[2]).trim(), away: stripHtml(m[3]).trim() });
-  } catch (e) {}
-  try { if (list.length) await env.PORRA.put(key, JSON.stringify({ at: Date.now(), list }), { expirationTtl: 1800 }); } catch (e) {}
-  return list;
-}
-function findComuniateMatch(list, home, away) {
-  let best = null, bs = 0;
-  for (const it of list) {
-    const s = teamScore(it.home, home) + teamScore(it.away, away);
-    if (s > bs) { bs = s; best = it; }
+/* ---------- Partido, cambios y once OFICIAL desde Futmondo (16/12/2026) ----------
+   Edu quitó Comuniate y FotMob. Todo sale de la ficha del partido de Futmondo
+   (`/2/match/fetchmatch`): el once oficial son los 11 «st» con su hueco y la
+   formación, solo si están los dos equipos completos. Nada se completa a ojo. */
+const FMT_LIGA = "504e4f584d8bec9a67000079";
+async function fmRondas(env) {
+  const memo = (globalThis.__fmrond = globalThis.__fmrond || {});
+  if (memo.at && Date.now() - memo.at < 5 * 60e3) return memo.r;
+  let r = await edgeGet("fm:rondas:v1");
+  if (!(r && r.at && Date.now() - r.at < 5 * 60e3)) {
+    try {
+      const header = await futbolHeader(env);
+      const x = await futbolPost("/2/league/matches", header, { leagueId: FMT_LIGA, championshipId: FUTMONDO_CHAMPIONSHIP });
+      const rounds = x && x.answer && x.answer.rounds;
+      if (Array.isArray(rounds) && rounds.length) { r = { at: Date.now(), rounds: rounds.map((q) => ({ n: q.number, ms: (q.matches || []).map((m) => ({ id: m._id, h: (m.h && m.h.name) || "", a: (m.a && m.a.name) || "", d: (m.info && m.info.date) || "", st: m.st || "" })) })) }; await edgePut("fm:rondas:v1", r, 600); }
+    } catch (e) {}
   }
-  return bs >= 4 ? best : null;
+  if (r && r.rounds) { memo.at = Date.now(); memo.r = r; }
+  return r || { rounds: [] };
 }
-// Comuniate pinta el campo de un partido confirmado como UN solo bloque: el
-// once local (portero→defensas→medios→delanteros) seguido, sin separación
-// especial en el HTML, del once visitante en orden inverso (delanteros→
-// portero) porque visualmente queda reflejado en el otro lado del campo.
-// Cada bloque de posición cierra siempre con el mismo comentario
-// "<!-- fin XXX-->", así que separarlos así es fiable pase lo que pase con
-// la alineación (formación, número de jugadores, etc). Si no salen los 8
-// bloques (4 del equipo local + 4 del visitante) es que uno de los dos
-// onces todavía no está confirmado del todo, y entonces no se muestra nada
-// de ese partido en esta sección (solo onces 100% confirmados, tal y como
-// pidió Edu).
-function parseConfirmedPitch(html) {
-  const re = /<div id="(portero|defensas|medios|delanteros)"[^>]*>([\s\S]*?)<!--\s*fin\s+\w+\s*-->/g;
-  const blocks = [...html.matchAll(re)];
-  if (blocks.length < 8) return null;
-  const parsePlayers = (seg) => {
-    const chunks = seg.split('class="jugador jugador_campo').slice(1);
-    const players = [];
-    for (const c of chunks) {
-      const nm = (c.match(/nombre_jugador">\s*([^<]+?)\s*</) || [])[1] || "";
-      const ph = (c.match(/caras3\/(\d+)\.png/) || [])[1] || "";
-      const pid = (c.match(/ver_observaciones\('(\d+)'\)/) || [])[1] || ph;
-      if (nm) players.push({ name: stripHtml(nm), photo: ph ? "https://www.comuniate.com/caras3/" + ph + ".png" : "", pid });
-    }
-    return players;
-  };
-  const side = (arr) => {
-    const out = { portero: [], defensas: [], medios: [], delanteros: [] };
-    for (const b of arr) out[b[1]] = parsePlayers(b[2]);
-    return out;
-  };
-  const home = side(blocks.slice(0, 4));
-  const away = side(blocks.slice(4, 8));
-  const fmt = (o) => o.defensas.length + "-" + o.medios.length + "-" + o.delanteros.length;
-  home.formation = fmt(home);
-  away.formation = fmt(away);
-  return { home, away };
+// Partido de Futmondo de esa jornada (o, si es un aplazado/adelantado, el de esos dos equipos en otra jornada).
+async function fmPartidoId(env, jornada, home, away) {
+  const R = (await fmRondas(env)).rounds || [];
+  const sc = (m) => teamScore(m.h, home) + teamScore(m.a, away);
+  const j = Number(jornada) || 0;
+  const r = R.find((q) => q.n === j);
+  let hit = r ? r.ms.filter((m) => sc(m) >= 4).sort((x, y) => sc(y) - sc(x))[0] : null;
+  if (!hit) for (const q of R) { const h = q.ms.find((m) => sc(m) >= 4); if (h) { hit = h; break; } }
+  return hit || null;
+}
+async function fmFicha(env, id, ttl) {
+  const k = "fm:ficha:v1:" + id;
+  const c = await edgeGet(k);
+  if (c && c.at && Date.now() - c.at < (ttl || 60) * 1000) return c.m;
+  try {
+    const header = await futbolHeader(env);
+    const f = await futbolPost("/2/match/fetchmatch", header, { matchId: id, championshipId: FUTMONDO_CHAMPIONSHIP });
+    const m = f && f.answer && f.answer.match;
+    if (m) { await edgePut(k, { at: Date.now(), m }, Math.max(60, ttl || 60)); return m; }
+  } catch (e) {}
+  return c ? c.m : null;
+}
+async function fotosMercado(env) {
+  const fotos = {};
+  try { const mk = await getMarketPlayers(env); ((mk && mk.players) || []).forEach((p) => { if (p && p.id) fotos[p.id] = p.photo || p.photoFm || ""; }); } catch (e) {}
+  return fotos;
+}
+// Partido de LaLiga de un día (aaaammdd) en Futmondo por los nombres de los equipos → su ficha completa.
+async function fmPartidoDia(env, ymd, home, away) {
+  const from = ymd.slice(0, 4) + "-" + ymd.slice(4, 6) + "-" + ymd.slice(6, 8);
+  const k = "fm:dia:v1:" + ymd;
+  let list = await edgeGet(k);
+  if (!(list && list.at && Date.now() - list.at < 10 * 60e3)) {
+    try {
+      const header = await futbolHeader(env);
+      const r = await futbolPost("/2/match/bydate", header, { from, championshipId: FUTMONDO_CHAMPIONSHIP });
+      const ms = soloLaLiga(r && r.answer && r.answer.matches).map((x) => ({ id: x._id, h: (x.h && x.h.name) || "", a: (x.a && x.a.name) || "", st: x.st || "" }));
+      if (ms.length) { list = { at: Date.now(), ms }; await edgePut(k, list, 600); }
+    } catch (e) {}
+  }
+  const hit = ((list && list.ms) || []).find((x) => teamScore(x.h, home) + teamScore(x.a, away) >= 4);
+  return hit ? await fmFicha(env, hit.id, hit.st === "F" ? 3600 : 60) : null;
 }
 async function getAlineacionesConfirmadas(env, matchdayParam, fresh) {
-  const cacheKey = "cm:confirmadas:v3:" + (matchdayParam || "current");
-  if (!fresh) { try { const c = await env.PORRA.get(cacheKey, "json"); if (c && Date.now() - (c.at || 0) < 10 * 60 * 1000) return c.data; } catch (e) {} }
+  const cacheKey = "fm:confirmadas:v1:" + (matchdayParam || "current");
+  if (!fresh) { try { const c = await env.PORRA.get(cacheKey, "json"); if (c && Date.now() - (c.at || 0) < 3 * 60 * 1000) return c.data; } catch (e) {} }
   let jd = null;
   try { jd = await getJornada(env, matchdayParam || null); } catch (e) {}
-  const out = { matchday: (jd && jd.matchday) || 0, updatedAt: Date.now(), matches: [] };
+  const out = { matchday: (jd && jd.matchday) || 0, updatedAt: Date.now(), matches: [], src: "Futmondo" };
   if (jd && jd.matches && jd.matches.length) {
-    const links = await getComuniateMatches(env, out.matchday || matchdayParam || "");
-  const wdF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "short" });
+    const wdF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "short" });
     const dtF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", day: "2-digit", month: "2-digit" });
     const tF = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit", hour12: false });
+    const now = Date.now();
+    let fotos = null;
     const results = await Promise.all(jd.matches.map(async (m) => {
       const home = (m.homeTeam && (m.homeTeam.shortName || m.homeTeam.name)) || "";
       const away = (m.awayTeam && (m.awayTeam.shortName || m.awayTeam.name)) || "";
       if (!home || !away) return null;
-      const found = findComuniateMatch(links, home, away);
-      if (!found) return null;
-      let html = "";
-      try { html = await (await fetch("https://www.comuniate.com" + found.href, { headers: cmHeaders() })).text(); } catch (e) { return null; }
-      const pitch = parseConfirmedPitch(html);
-      if (!pitch) return null;
-      const stadium = (html.match(/"location":\{"@type":"Place","name":"([^"]+)"/) || [])[1] || "";
-      const referee = (html.match(/cronista\.png[^>]*>[\s\S]*?<span>([^<]+)<\/span>/) || [])[1] || "";
-      const d = new Date(m.utcDate);
+      // Solo partidos a menos de 3 h de empezar o jugados hace menos de 4 días (el once oficial sale ~1 h antes)
+      const d = new Date(m.utcDate), ko = d.getTime();
+      if (!ko || ko - now > 3 * 3600e3 || now - ko > 4 * 86400e3) return null;
+      const pm = await fmPartidoId(env, out.matchday || matchdayParam, home, away);
+      if (!pm) return null;
+      const fm = await fmFicha(env, pm.id, now < ko ? 60 : 300);
+      if (!fm) return null;
+      if (!fotos) fotos = await fotosMercado(env);
+      const H = onceLado(fm.h, fotos), A = onceLado(fm.a, fotos);
+      if (!H || !A) return null;
       let day = "", date = "", time = "";
-      if (!isNaN(d.getTime())) {
-        let w = wdF.format(d).replace(".", "");
-        day = w.charAt(0).toUpperCase() + w.slice(1);
-        date = dtF.format(d);
-        time = tF.format(d);
-      }
+      if (!isNaN(ko)) { const w = wdF.format(d).replace(".", ""); day = w.charAt(0).toUpperCase() + w.slice(1); date = dtF.format(d); time = tF.format(d); }
       return {
-        home: { name: home, crest: (m.homeTeam && m.homeTeam.crest) || "", formation: pitch.home.formation, portero: pitch.home.portero, defensas: pitch.home.defensas, medios: pitch.home.medios, delanteros: pitch.home.delanteros },
-        away: { name: away, crest: (m.awayTeam && m.awayTeam.crest) || "", formation: pitch.away.formation, portero: pitch.away.portero, defensas: pitch.away.defensas, medios: pitch.away.medios, delanteros: pitch.away.delanteros },
-        day, date, time, stadium, referee,
+        home: Object.assign({ name: home, crest: (m.homeTeam && m.homeTeam.crest) || "" }, H),
+        away: Object.assign({ name: away, crest: (m.awayTeam && m.awayTeam.crest) || "" }, A),
+        day, date, time, stadium: "", referee: "",
       };
     }));
     out.matches = results.filter(Boolean);
-    // Lista persistente de partidos ya confirmados (la sigue usando la ficha de la
-    // jornada aunque la caché de arriba se vacíe por un fallo puntual de Comuniate).
     if (out.matches.length && out.matchday) {
       try {
         const sk = "cm:confset:v1:" + out.matchday;
         const prev = (await env.PORRA.get(sk, "json")) || [];
-        const add = out.matches.map((x) => [x.home.name, x.away.name]);
         const merged = prev.slice();
-        add.forEach((p) => { if (!merged.some((q) => q[0] === p[0] && q[1] === p[1])) merged.push(p); });
+        out.matches.map((x) => [x.home.name, x.away.name]).forEach((p) => { if (!merged.some((q) => q[0] === p[0] && q[1] === p[1])) merged.push(p); });
         if (merged.length !== prev.length) await env.PORRA.put(sk, JSON.stringify(merged), { expirationTtl: 7 * 24 * 3600 });
       } catch (e) {}
     }
-    // Hora en que se detectó por primera vez cada alineación confirmada.
-    // Se guarda fuera de la caché (que dura 10 min) para poder fechar los
-    // avisos de la cinta de "Última hora" de la portada: una vez fijada,
-    // no se vuelve a pisar.
+    // Hora en que se vio por primera vez cada once oficial (para fechar los avisos); una vez fijada no se pisa.
     await Promise.all(out.matches.map(async (mm) => {
       const ck = "cm:confat:v1:" + (out.matchday || 0) + ":" + normKey(String((mm.home && mm.home.name) || "").toLowerCase()) + "-" + normKey(String((mm.away && mm.away.name) || "").toLowerCase());
       try {
@@ -3617,88 +3385,17 @@ async function getAlineacionesConfirmadas(env, matchdayParam, fresh) {
       } catch (e) { mm.confirmedAt = Date.now(); }
     }));
   }
-  if (!fresh) { try { await env.PORRA.put(cacheKey, JSON.stringify({ at: Date.now(), data: out }), { expirationTtl: 600 }); } catch (e) {} }
+  if (!fresh) { try { await env.PORRA.put(cacheKey, JSON.stringify({ at: Date.now(), data: out }), { expirationTtl: 180 }); } catch (e) {} }
   return out;
 }
-
-function cmParseGoals(seg) {
-  // El último gol de cada columna puede venir sin su </div> de cierre dentro
-  // del trozo capturado (el corte de la columna se come ese cierre), así que
-  // además de <div>...</div> se acepta un <div> final abierto hasta el final.
-  const out = [];
-  const re = /<div>\s*([\s\S]*?)(?:<\/div>|$)/g;
-  let m;
-  while ((m = re.exec(seg))) {
-    const txt = m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-    if (txt) out.push({ text: txt });
-    if (re.lastIndex >= seg.length) break;
-  }
-  return out;
-}
-function cmParseMatch(h) {
-  const sc = [...h.matchAll(/score-num[^>]*>\s*(\d+)\s*</g)].map((m) => Number(m[1]));
-  const state = ((h.match(/estado-bottom[^>]*>\s*([^<]*?)\s*</) || [])[1] || "").trim();
-  const stadium = ((h.match(/🏟️\s*([^<]+)</) || [])[1] || "").trim();
-  const referee = ((h.match(/arbitro_silbato\.svg"[^>]*>\s*<span>([^<]+)</) || [])[1] || "").trim();
-  const cronista = ((h.match(/cronista\.png"[^>]*>\s*<span>([^<]+)</) || [])[1] || "").trim();
-  const sofa = (h.match(/id_sofascore=(\d+)/) || [])[1] || "";
-  const gl = (h.match(/goleadores-col local">([\s\S]*?)(?:goleadores-icon|goleadores-col visit)/) || [])[1] || "";
-  const gv = (h.match(/goleadores-col visit">([\s\S]*?)<\/div>\s*<\/div>\s*<\/div>/) || [])[1] || "";
-  return {
-    score: sc.length >= 1 ? sc[0] : null, scoreAway: sc.length >= 2 ? sc[1] : null,
-    state, stadium, referee, cronista, sofa,
-    goalsHome: cmParseGoals(gl), goalsAway: cmParseGoals(gv),
-  };
-}
-function cmParsePoints(h) {
-  const tables = h.split(/<table/i).slice(1);
-  const parse = (t) => {
-    const out = [];
-    const rows = (t || "").split('class="playerRow"').slice(1);
-    for (const r of rows) {
-      const seg = r.slice(0, 1500);
-      const pos = ((seg.match(/playerPosBig[^>]*>\s*([A-Z]{2})/) || [])[1] || "");
-      const name = ((seg.match(/playerName[^>]*>\s*([^<]+?)\s*</) || [])[1] || "").trim();
-      const pts = (seg.match(/playerPoints[^>]*>\s*(-?\d+)\s*</) || [])[1];
-      const hl = [...seg.matchAll(/<span class="hl ([^"]*)">\s*<i class="fa ([a-z-]+)/g)].map((m) => ({ cls: m[1], ico: m[2] }));
-      const hlMin = (seg.match(/hlMin">(\d+)'/) || [])[1] || "";
-      if (name) out.push({ pos, name, pts: pts != null ? Number(pts) : null, hl, min: hlMin });
-    }
-    return out;
-  };
-  return { home: parse(tables[0]), away: parse(tables[1]) };
-}
+// Ficha del partido (/detallepartido): marcador, estado, goles y jugadores con puntos, de Futmondo.
 async function getPartidoFF(env, home, away, jornada) {
-  const j = Number(jornada) || 0;
-  const key = "partido:v4:" + j + ":" + normKey(String(home || "").toLowerCase()) + "-" + normKey(String(away || "").toLowerCase());
-  try { const c = await env.PORRA.get(key, "json"); if (c && c.data && Date.now() - (c.at || 0) < 10 * 60 * 1000) return c.data; } catch (e) {}
-  let data = null;
-  try {
-    let cmHref = "";
-    try {
-      const body = "id_jornada=" + encodeURIComponent(j) + "&modo_alineaciones=jornada_actual";
-      const mh = await (await fetch("https://www.comuniate.com/ajax/partidos_jornada.php", { method: "POST", headers: cmHeaders({ "content-type": "application/x-www-form-urlencoded" }), body })).text();
-      const links = [...mh.matchAll(/href="(\/partido\/[^"]+)"/g)].map((m) => m[1]);
-      const wH = wkey(home), wA = wkey(away);
-      let best = 0;
-      for (const l of links) { const slug = stripAccents(l.split("/").pop().toLowerCase()); let s = 0; wH.forEach((w) => { if (slug.indexOf(w) >= 0) s++; }); wA.forEach((w) => { if (slug.indexOf(w) >= 0) s++; }); if (wH.some((w) => slug.indexOf(w) >= 0) && wA.some((w) => slug.indexOf(w) >= 0) && s > best) { best = s; cmHref = l; } }
-    } catch (e) {}
-    if (cmHref) {
-      const mh = await (await fetch("https://www.comuniate.com" + cmHref, { headers: cmHeaders() })).text();
-      const base = cmParseMatch(mh);
-      let hp = [], ap = [];
-      if (base.sofa) {
-        try {
-          const aj = await (await fetch("https://www.comuniate.com/ajax/partidos/carga_puntos_futmondo.php?modo=PRENSA", { method: "POST", headers: cmHeaders({ "content-type": "application/x-www-form-urlencoded" }), body: "id_sofascore=" + base.sofa + "&temporada=26" })).text();
-          const pts = cmParsePoints(aj);
-          hp = pts.home; ap = pts.away;
-        } catch (e) {}
-      }
-      data = { home, away, ...base, homePlayers: hp, awayPlayers: ap, url: "https://www.comuniate.com" + cmHref };
-    }
-  } catch (e) {}
-  if (data) { try { await env.PORRA.put(key, JSON.stringify({ at: Date.now(), data }), { expirationTtl: 600 }); } catch (e) {} }
-  return data || { error: "No se encontró el partido." };
+  const pm = await fmPartidoId(env, jornada, home, away);
+  if (!pm) return { error: "No se encontró el partido." };
+  const ko = Date.parse(pm.d) || 0;
+  const fm = await fmFicha(env, pm.id, pm.st === "F" && Date.now() - ko > 6 * 3600e3 ? 3600 : 30);
+  const d = detalleDeFm(fm, home, away, leagueMatchPoints);
+  return d || { error: "No se encontró el partido." };
 }
 
 /* ---------- Franja de jornada (escudos, día/hora y TV) ---------- */
@@ -3850,121 +3547,6 @@ async function fltvMap(env) {
   return out;
 }
 
-/* ---------- Extras de Comuniate para la franja de jornada: canal de TV,
-   si el once ya está confirmado, y el marcador/estado en vivo ----------
-   futbolenlatv.es y futbolfantasy.com (arriba) solo enseñan partidos de
-   HOY en adelante: en cuanto un partido ya se ha jugado (aunque sea el
-   mismo día, unas horas antes) desaparece de su listado y la franja se
-   queda diciendo "Canal por confirmar" aunque el canal llevara anunciado
-   toda la semana (le pasó con Barcelona-Getafe y Real Madrid-Villarreal).
-   Comuniate, en cambio, enseña el canal en la ficha de cada partido pase
-   lo que pase (jugado o no), así que se usa como fuente principal y las
-   otras dos quedan de apoyo para cuando Comuniate aún no lo sepa. */
-function cmTvIcon(src, alt) {
-  const a = String(alt || "").toLowerCase();
-  if (/dazn/.test(a)) return { name: "DAZN", logo: "/img/dazn.svg?v=3" };
-  if (/movistar|^m\+/.test(a)) return { name: "Movistar LaLiga", logo: "/img/movistar.png?v=2" };
-  if (!src) return null;
-  const abs = src.indexOf("http") === 0 ? src : "https://www.comuniate.com" + src;
-  return { name: alt ? alt.toUpperCase() : "TV", logo: abs };
-}
-async function getComuniateExtras(env, jornada) {
-  const cacheKey = "cm:extras:v2:" + jornada;
-  try { const c = await env.PORRA.get(cacheKey, "json"); if (c && Date.now() - (c.at || 0) < 10 * 60 * 1000) return c.data; } catch (e) {}
-  let data = [];
-  try {
-    const links = await getComuniateMatches(env, jornada);
-    data = await Promise.all(links.map(async (l) => {
-      try {
-        const html = await (await fetch("https://www.comuniate.com" + l.href, { headers: cmHeaders() })).text();
-        // Comuniate no es consistente con las comillas del <img> (a veces
-        // comillas simples, a veces dobles), así que primero se acota el
-        // trocito del div "tv-compact" (hasta su propio cierre) y luego se
-        // sacan src/alt sueltos, sin asumir ni el orden ni el tipo de comilla.
-        const divM = html.match(/class="tv-compact">([\s\S]*?)<\/div>/);
-        let tv = null;
-        if (divM) {
-          const srcM = divM[1].match(/src=['"]([^'"]+)['"]/);
-          const altM = divM[1].match(/alt=['"]([^'"]*)['"]/);
-          if (srcM) tv = cmTvIcon(srcM[1], altM ? altM[1] : "");
-        }
-        const confirmed = !!parseConfirmedPitch(html);
-        return { home: l.home, away: l.away, tv, confirmed };
-      } catch (e) { return { home: l.home, away: l.away, tv: null, confirmed: false }; }
-    }));
-  } catch (e) {}
-  try { if (data.length) await env.PORRA.put(cacheKey, JSON.stringify({ at: Date.now(), data }), { expirationTtl: 600 }); } catch (e) {}
-  return data;
-}
-// La franja de "resultados en directo" (marcador, minuto, FINAL/DIRECTO/
-// PREVIA) que Comuniate pinta arriba de CADA ficha de partido enseña, en
-// realidad, TODOS los partidos de la jornada a la vez (es un carrusel), así
-// que basta con pedir UNA sola ficha para sacar el estado de los demás.
-function parseComuniateSwiper(html) {
-  const out = [];
-  const parts = html.split('class="partido-link"');
-  for (let i = 1; i < parts.length; i++) {
-    const seg = parts[i].slice(0, 1600);
-    const imgs = [...seg.matchAll(/team-logo__img"\s+src="([^"]+)"\s+alt="([^"]*)"/g)];
-    if (imgs.length < 2) continue;
-    const scoreM = seg.match(/partido-score">\s*([^<]*)</);
-    const clsM = seg.match(/class="(badge-esquina[^"]*)"/);
-    const badgeM = seg.match(/badge-esquina[^>]*>\s*([^<]*?)\s*</);
-    const subM = seg.match(/partido-sub">\s*([^<]*)</);
-    out.push({
-      home: stripHtml(imgs[0][2]).trim(), away: stripHtml(imgs[1][2]).trim(),
-      score: scoreM ? scoreM[1].trim() : "",
-      statusCls: clsM ? clsM[1] : "",
-      statusText: badgeM ? stripHtml(badgeM[1]).trim() : "",
-      sub: subM ? stripHtml(subM[1]).trim() : "",
-    });
-  }
-  return out;
-}
-async function getComuniateStrip(env, jornada) {
-  const cacheKey = "cm:strip:v1:" + jornada;
-  // Caché corta: es en vivo (marcador y minuto van cambiando).
-  try { const c = await env.PORRA.get(cacheKey, "json"); if (c && Date.now() - (c.at || 0) < 3 * 60 * 1000) return c.data; } catch (e) {}
-  let data = [];
-  try {
-    const links = await getComuniateMatches(env, jornada);
-    if (links.length) {
-      const html = await (await fetch("https://www.comuniate.com" + links[0].href, { headers: cmHeaders() })).text();
-      data = parseComuniateSwiper(html);
-    }
-  } catch (e) {}
-  try { if (data.length) await env.PORRA.put(cacheKey, JSON.stringify({ at: Date.now(), data }), { expirationTtl: 180 }); } catch (e) {}
-  return data;
-}
-// Minuto REAL de los partidos en juego: el widget de jornada de Comuniate pinta
-// <span class='live-dot'></span><span class='danger'>29' </span> bajo el marcador.
-async function getComuniateLiveMinutes(env, jornada) {
-  const key = "cm:livemin:v1:" + jornada;
-  try { const c = await env.PORRA.get(key, "json"); if (c && Date.now() - (c.at || 0) < 40 * 1000) return c.data; } catch (e) {}
-  const data = [];
-  try {
-    const body = "id_jornada=" + encodeURIComponent(jornada) + "&modo_alineaciones=jornada_actual";
-    const mh = await (await fetch("https://www.comuniate.com/ajax/partidos_jornada.php", { method: "POST", headers: cmHeaders({ "content-type": "application/x-www-form-urlencoded" }), body })).text();
-    const parts = mh.split('<a href="/partido/');
-    for (let i = 1; i < parts.length; i++) {
-      const seg = parts[i].slice(0, 2600);
-      const mm = seg.match(/live-dot'?"?><\/span>\s*<span[^>]*>([^<]*)</);
-      if (!mm) continue;
-      const alts = [...seg.matchAll(/alt=['"]([^'"]+)['"]/g)].map((x) => stripHtml(x[1]).trim());
-      if (alts.length < 2) continue;
-      data.push({ home: alts[0], away: alts[1], text: stripHtml(mm[1]).trim() });
-    }
-  } catch (e) { return []; }
-  try { await env.PORRA.put(key, JSON.stringify({ at: Date.now(), data }), { expirationTtl: 60 }); } catch (e) {}
-  return data;
-}
-function cmLiveState(cls) {
-  if (/label-success/.test(cls)) return "final";
-  if (/label-info/.test(cls)) return "live";
-  if (/label-danger/.test(cls)) return "suspended";
-  return "previa";
-}
-// liveMinuteLabel (etiqueta «1ª parte · Min. 23» con el texto REAL de Comuniate) vive en _lib/fm-directo.mjs.
 // Marcador/estado en directo desde football-data (ya viene dentro de la
 // jornada, es el mismo equipo que el resto de datos, y se actualiza al
 // minuto). Se usa como fuente principal y Comuniate queda de respaldo, así
@@ -4090,15 +3672,7 @@ async function getJornadaStrip(env, matchday) {
   try { ffc = await ffTvMap(env); } catch (e) {}
   const list = (fl.list || []).concat(ffc.list || []);
   const jnum = jd.matchday || matchday || "";
-  let cmExtras = [], cmStrip = [], cmMin = [];
-  try { cmExtras = await getComuniateExtras(env, jnum); } catch (e) {}
-  try { cmStrip = await getComuniateStrip(env, jnum); } catch (e) {}
-  try { cmMin = await getComuniateLiveMinutes(env, jnum); } catch (e) {}
-  for (const aj of adelJ) {
-    try { cmExtras = cmExtras.concat(await getComuniateExtras(env, aj)); } catch (e) {}
-    try { cmStrip = cmStrip.concat(await getComuniateStrip(env, aj)); } catch (e) {}
-    try { cmMin = cmMin.concat(await getComuniateLiveMinutes(env, aj)); } catch (e) {}
-  }
+  // 16/12/2026: sin Comuniate (canal, franja en vivo y minuto). Directo: football-data + Futmondo.
   let cambiosCache = null;
   // Solo si hay un aplazado en la rejilla (leer y analizar el feed completo es costoso)
   // El resultado se recuerda 2 min por partido para no repetir el análisis en cada visita
@@ -4158,7 +3732,7 @@ async function getJornadaStrip(env, matchday) {
     try { cfList = cfList.concat(((await getAlineacionesConfirmadas(env, aj)) || {}).matches || []); } catch (e) {}
     try { ((await env.PORRA.get("cm:confset:v1:" + aj, "json")) || []).forEach((p) => cfList.push({ home: { name: p[0] }, away: { name: p[1] } })); } catch (e) {}
   }
-  // Futmondo: lo más fresco para partidos que están jugándose ahora (la lista de Comuniate/football-data va con retraso).
+  // Futmondo: lo más fresco para partidos que están jugándose ahora (football-data va con retraso).
   // Sustituye a FotMob (401 desde el 1/12/2026). Un «en juego» solo vale si su ficha se actualizó hace poco.
   let fmList = [];
   try {
@@ -4170,15 +3744,12 @@ async function getJornadaStrip(env, matchday) {
     let tv = [];
     // 1) Canal: primero la guía de TV real (futbolenlatv / futbolfantasy), SOLO si es el mismo partido y el mismo día
     //    (02/12/2026: Comuniate daba Movistar al Barça–Atleti y era DAZN). Un partido ya jugado desaparece de esas
-    //    guías: entonces manda Comuniate, que lo enseña siempre, y después la memoria.
+    //    guías: entonces manda la memoria.
     if (p.bs >= 4 && p.bi >= 0 && list[p.bi].date === p.date && list[p.bi].tv && list[p.bi].tv.length) tv = list[p.bi].tv;
     else {
       const i = list.findIndex((e, idx) => !used[idx] && e.date && (e.date + "|" + e.time) === p.dt && e.tv && e.tv.length && teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 2);
       if (i >= 0) { tv = list[i].tv; used[i] = true; }
     }
-    // 2) si no, Comuniate.
-    const cmE = cmExtras.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4);
-    if (!tv.length && cmE && cmE.tv) tv = [cmE.tv];
     // 3) memoria: si ahora se sabe, se guarda; si no se sabe ahora mismo
     // pero se supo antes, se usa lo último conocido en vez de "por confirmar".
     if (tv.length) {
@@ -4188,44 +3759,23 @@ async function getJornadaStrip(env, matchday) {
     }
 
     // Marcador y estado: primero football-data (en directo de verdad);
-    // si aún no lo tiene, se usa Comuniate como respaldo.
+    // si aún no lo tiene, Futmondo.
     let live = flLive(p.m);
     // Ningún partido acaba antes de 100 min desde su saque: un «final» de cualquier fuente antes de eso no es creíble (06/12/2026).
     const koP0 = new Date(p.m && p.m.utcDate).getTime();
     const finCreible = !koP0 || Date.now() - koP0 >= FIN_MIN_MS || (p.m && p.m.status === "AWARDED");
     if (live && live.state === "final" && !finCreible) live = null;
-    const cmM = cmStrip.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4);
-    if (!live && cmM && (cmM.score || cmM.statusCls)) {
-      const state = cmLiveState(cmM.statusCls);
-      if (cmM.score && ((state === "final" && finCreible) || state === "live")) {
-        live = { state, label: cmM.statusText || "", minute: state === "live" ? (liveMinuteLabel([(cmMin.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4) || {}).text, cmM.sub], koP0 ? Date.now() - koP0 : null) || "EN JUEGO") : "", score: cmM.score };
-      }
-    }
-    // football-data a veces se queda con el partido "en juego" mucho después de acabar:
-    // si Comuniate ya lo da por finalizado, manda Comuniate; y si han pasado más de 3 h
-    // del saque inicial, un "en juego" no es creíble.
-    if (live && live.state === "live") {
-      const cmState = cmM ? cmLiveState(cmM.statusCls) : "";
-      if (cmState !== "final" && live.label !== "Descanso") {
-        const lm = cmMin.find((e) => teamScore(e.home, p.home) + teamScore(e.away, p.away) >= 4);
-        const lab = lm ? liveMinuteLabel([lm.text], koP0 ? Date.now() - koP0 : null) : "";
-        if (lab) live.minute = lab;
-      }
-      if (cmState === "final" && cmM.score && finCreible) live = { state: "final", label: "FINALIZADO", minute: "", score: cmM.score };
-      else {
-        const ko = new Date(p.m && p.m.utcDate).getTime();
-        if (ko && Date.now() - ko > 3 * 3600 * 1000) live = null;
-      }
-    }
+    // football-data a veces se queda con el partido «en juego» mucho después de acabar: más de 3 h del saque no es creíble.
+    if (live && live.state === "live") { const ko = new Date(p.m && p.m.utcDate).getTime(); if (ko && Date.now() - ko > 3 * 3600 * 1000) live = null; }
     try {
       const koP = new Date(p.m && p.m.utcDate).getTime();
       const fmM = (koP && koP > Date.now() + 120000) ? null : fmList.find((x) => teamScore(x.h.name, p.home) + teamScore(x.a.name, p.away) >= 4);
       const fl = fmM ? liveDeFm(fmM, fmM._fresco) : null;
       if (fl && fl.state === "final") { if (finCreible) { if (!live || live.state !== "final") live = fl; else live.score = fl.score; } }
-      // Futmondo en juego: no pisa el minuto de Comuniate ni el marcador más adelantado (Futmondo va con retraso).
+      // Futmondo en juego: no pisa el «en juego» de football-data ni el marcador más adelantado (Futmondo va con retraso).
       else if (fl && !(live && live.state === "final")) { if (live && live.state === "live") live.score = marcadorMayor(live.score, fl.score); else live = fl; }
     } catch (e) {}
-    const confirmed = !!(cmE && cmE.confirmed) || cfList.some((c) => teamScore(c.home.name, p.home) + teamScore(c.away.name, p.away) >= 4);
+    const confirmed = cfList.some((c) => teamScore(c.home.name, p.home) + teamScore(c.away.name, p.away) >= 4);
 
     // Partido aplazado: su once no está en las listas de la jornada actual, así que se lee del feed de últimas actualizaciones
     // (solo de hoy o el día anterior al partido, para no arrastrar onces de otros partidos del mismo equipo).
@@ -4638,26 +4188,10 @@ function tableFind(teams, name) {
   return bs >= 0.5 ? best : null;
 }
 
-// Clasificación de LaLiga de FotMob (la misma de la página de cada partido); si falla, la calculada con resultados reales
+// Clasificación de LaLiga calculada con los resultados reales (16/12/2026: sin FotMob, cuya copia ya era vieja).
 async function getLeagueTable(env) {
-  let teams = null;
-  const ck = "fmtable:v1";
-  try { const c = await env.PORRA.get(ck, "json"); if (c && c.at && Date.now() - c.at < 20 * 60000 && c.teams && c.teams.length) teams = c.teams; } catch (e) {}
-  if (!teams) {
-    try {
-      const tr = await fetch("https://www.fotmob.com/api/data/tltable?leagueId=87", { headers: { "user-agent": "Mozilla/5.0 (compatible; edumr)" } });
-      const tj = await tr.json();
-      const all = tj[0].data.table.all || [];
-      const t2 = all.map((x) => ({ pos: x.idx, id: x.id, name: x.shortName || x.name, pj: x.played, w: x.wins, d: x.draws, l: x.losses, gf: String(x.scoresStr || ""), dg: x.goalConDiff, pts: x.pts, q: x.qualColor || "" }));
-      if (t2.length) { teams = t2; try { await env.PORRA.put(ck, JSON.stringify({ at: Date.now(), teams })); } catch (e) {} }
-    } catch (e) {}
-  }
-  if (!teams) { try { const c = await env.PORRA.get(ck, "json"); if (c && c.teams) teams = c.teams; } catch (e) {} }
-  if (!teams) {
-    const ts = await getTableStats(env);
-    teams = (ts || []).map((t) => ({ pos: t.pos, id: null, name: t.name, pj: t.pj, w: t.w, d: t.d, l: t.l, gf: t.gf + "-" + t.ga, dg: t.gf - t.ga, pts: t.pts, q: "" }));
-  }
-  return teams;
+  const ts = await getTableStats(env);
+  return (ts || []).map((t) => ({ pos: t.pos, id: null, name: t.name, pj: t.pj, w: t.w, d: t.d, l: t.l, gf: t.gf + "-" + t.ga, dg: t.gf - t.ga, pts: t.pts, q: "" }));
 }
 
 // Dificultad estimada del rival para un jugador. Atacantes (CEN/DEL): cuánto encaja el rival;
@@ -6122,6 +5656,7 @@ async function snapPut(env, k, txt) {
   } catch (e) {}
 }
 export async function onRequestGet(ctx) {
+  globalThis.__lqEnv = ctx.env; // para patchStale (Futmondo) sin cambiar todas las llamadas
   const path = (ctx.params.path || []).join("/");
   const ttl = EDGE_TTL[path];
   const url = new URL(ctx.request.url);
@@ -6364,74 +5899,29 @@ async function handleGet({ request, env: env0, params }) {
   // minuto a minuto de la página del partido. Cada frase se lee con varios
   // patrones; lo que no encaje se ignora (el cliente lo cruza por eliminación).
   if (path === "notas-fotmob") {
-    // Nota de FotMob de un jugador en cada partido ya jugado (de la alineación de cada partido en FotMob). Sin KV: caché de borde.
-    const UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
-    const norm = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-    const STOP = new Set(["de", "la", "el", "club", "fc", "cf", "ud", "cd", "rcd", "sd", "rc", "real"]);
-    const ALIAS = { atleti: "atletico madrid", barca: "barcelona", athletic: "athletic club" };
-    const toks = (n) => { let k = norm(n); if (ALIAS[k]) k = ALIAS[k]; return k.split(" ").filter((w) => w && !STOP.has(w)); };
-    const same = (a0, b0) => { const a = toks(a0), b = toks(b0); return a.length && b.length && a.some((w) => b.indexOf(w) >= 0); };
+    // Nota de un jugador en cada partido ya jugado. 16/12/2026: de Futmondo (antes FotMob). Solo si el nombre identifica a UN jugador.
+    const norm = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
     const pname = norm(url.searchParams.get("name") || "");
     const items = String(url.searchParams.get("ms") || "").split(";").map((x) => x.split("|")).filter((x) => /^\d{8}$/.test(x[0]) && x[1] && x[2]).slice(0, 20);
     if (!pname || !items.length) return json({ notas: {} });
-    const dayCache = {};
-    const dayList = (d) => (dayCache[d] = dayCache[d] || fetch("https://www.fotmob.com/api/data/matches?date=" + d + "&timezone=Europe%2FMadrid&ccode3=ESP", { headers: UA }).then((r) => r.json()).catch(() => null));
     const notas = {};
     await Promise.all(items.map(async (it) => {
       try {
-        const lj = await dayList(it[0]);
-        let hit = null;
-        for (const lg of ((lj && lj.leagues) || [])) {
-          for (const m of (lg.matches || [])) { if (same(it[1], m.home && (m.home.longName || m.home.name)) && same(it[2], m.away && (m.away.longName || m.away.name))) { hit = m; break; } }
-          if (hit) break;
-        }
-        if (!hit || !hit.status || !hit.status.finished) return;
-        const j = await (await fetch("https://www.fotmob.com/api/data/matchDetails?matchId=" + hit.id, { headers: UA })).json();
-        const lu = ((j.content || {}).lineup) || {};
+        const match = await fmPartidoDia(env, it[0], it[1], it[2]);
+        const ev = evDeFm(match);
+        if (!ev) return;
         const found = [];
-        [lu.homeTeam, lu.awayTeam].forEach((t) => { if (!t) return; (t.starters || []).concat(t.subs || []).forEach((x) => { const n = norm(x.name); if (n && (n === pname || n.split(" ").indexOf(pname) >= 0 || (" " + n + " ").indexOf(" " + pname + " ") >= 0)) found.push(x); }); });
-        if (found.length !== 1) return;
-        const rt = found[0].performance && found[0].performance.rating;
-        if (rt && Number(rt) > 0) notas[it[0] + "|" + it[1] + "|" + it[2]] = Number(rt);
+        [ev.home, ev.away].forEach((t) => t.st.concat(t.sb).forEach((x) => { const n = norm(x[1]); if (n && (n === pname || n.split(" ").indexOf(pname) >= 0 || pname.split(" ").indexOf(n) >= 0)) found.push(x); }));
+        if (found.length === 1 && found[0][2]) notas[it[0] + "|" + it[1] + "|" + it[2]] = found[0][2];
       } catch (e) {}
     }));
-    return json({ notas });
+    return json({ notas, src: "Futmondo" });
   }
   if (path === "fm-partido") {
-    // Eventos reales de un partido TERMINADO en FotMob (goles, asistencias, tarjetas, cambios y alineaciones, con minuto).
-    // Un partido terminado no cambia: caché de borde larga. Sin KV. No inventa nada: si FotMob no lo tiene, devuelve ev:null.
-    const UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
-    const norm = (n) => String(n || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-    const STOP = new Set(["de", "la", "el", "club", "fc", "cf", "ud", "cd", "rcd", "sd", "rc", "real"]);
-    const ALIAS = { atleti: "atletico madrid", barca: "barcelona", athletic: "athletic club" };
-    const toks = (n) => { let k = norm(n); if (ALIAS[k]) k = ALIAS[k]; return k.split(" ").filter((w) => w && !STOP.has(w)); };
-    const same = (a0, b0) => { const a = toks(a0), b = toks(b0); return a.length && b.length && a.some((w) => b.indexOf(w) >= 0); };
+    // Eventos reales de un partido TERMINADO (goles, asistencias, tarjetas, cambios y alineaciones, con minuto). 16/12/2026: de Futmondo.
     const d = url.searchParams.get("d") || "", hn = url.searchParams.get("h") || "", an = url.searchParams.get("a") || "";
     if (!/^\d{8}$/.test(d) || !hn || !an) return json({ ev: null });
-    try {
-      const lj = await (await fetch("https://www.fotmob.com/api/data/matches?date=" + d + "&timezone=Europe%2FMadrid&ccode3=ESP", { headers: UA })).json();
-      let hit = null;
-      for (const lg of ((lj && lj.leagues) || [])) {
-        for (const m of (lg.matches || [])) { if (same(hn, m.home && (m.home.longName || m.home.name)) && same(an, m.away && (m.away.longName || m.away.name))) { hit = m; break; } }
-        if (hit) break;
-      }
-      if (!hit || !hit.status || !hit.status.finished) return json({ ev: null });
-      const j = await (await fetch("https://www.fotmob.com/api/data/matchDetails?matchId=" + hit.id, { headers: UA })).json();
-      const lu = ((j.content || {}).lineup) || {};
-      const side = (t) => {
-        const pl = (x) => [String(x.id), x.name, x.performance && Number(x.performance.rating) > 0 ? Number(x.performance.rating) : null];
-        return { st: ((t && t.starters) || []).map(pl), sb: ((t && t.subs) || []).map(pl) };
-      };
-      const evs = ((((j.content || {}).matchFacts || {}).events || {}).events) || [];
-      const g = [], c = [], s = [];
-      evs.forEach((e) => {
-        if (!e) return;
-        if (e.type === "Goal" && !e.isPenaltyShootoutEvent) g.push({ m: Number(e.time) || 0, x: Number(e.overloadTime) || 0, p: e.playerId != null ? String(e.playerId) : "", as: e.assistPlayerId != null ? String(e.assistPlayerId) : "", og: e.ownGoal ? 1 : 0, h: e.isHome ? 1 : 0 });
-        else if (e.type === "Card") c.push({ m: Number(e.time) || 0, x: Number(e.overloadTime) || 0, p: e.playerId != null ? String(e.playerId) : "", k: String(e.card || "") });
-        else if (e.type === "Substitution" && Array.isArray(e.swap) && e.swap.length >= 2) s.push({ m: Number(e.time) || 0, x: Number(e.overloadTime) || 0, o: String(e.swap[0].id), i: String(e.swap[1].id), h: e.isHome ? 1 : 0 });
-      });
-      return json({ ev: { id: hit.id, home: side(lu.homeTeam), away: side(lu.awayTeam), g, c, s } });
-    } catch (e) { return json({ ev: null }); }
+    try { return json({ ev: evDeFm(await fmPartidoDia(env, d, hn, an)) }); } catch (e) { return json({ ev: null }); }
   }
   if (path === "fm-prueba") {
     // TEMPORAL (06/12/2026): ver qué da Futmondo de los partidos (directo/eventos). Solo lectura y solo estas rutas.
@@ -6443,57 +5933,16 @@ async function handleGet({ request, env: env0, params }) {
     try { const header = await futbolHeader(env); const r = await futbolPost(pp, header, q); if (r && typeof r === "object") { delete r.header; delete r.query; } return json(r); } catch (e) { return json({ error: String(e && e.message || e) }); }
   }
   if (path === "h2h") {
-    // Últimos enfrentamientos entre dos equipos (FotMob, ficha del partido). Solo partidos terminados, con su resultado real.
-    // Si la fuente falla devuelve "error" para que el borde no guarde una respuesta vacía (y sirva la última buena).
-    const hh = url.searchParams.get("home") || "", aa = url.searchParams.get("away") || "";
-    const dd = /^\d{8}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : "";
-    if (!hh || !aa || !dd) return json({ error: "Faltan datos." }, 400);
-    try {
-      const UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
-      const STOP = new Set(["de", "la", "el", "club", "fc", "cf", "ud", "cd", "rcd", "sd", "rc", "real"]);
-      const ALIAS = { atleti: "atletico madrid", barca: "barcelona", athletic: "athletic club" };
-      const toks = (n) => { let k = String(n || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(); if (ALIAS[k]) k = ALIAS[k]; return k.split(" ").filter((w) => w && !STOP.has(w)); };
-      const same = (ours, theirs) => { const a = toks(ours), b = toks(theirs); if (!a.length || !b.length) return false; return a.some((w) => b.indexOf(w) >= 0); };
-      const lj = await (await fetch("https://www.fotmob.com/api/data/matches?date=" + dd + "&timezone=Europe%2FMadrid&ccode3=ESP", { headers: UA })).json();
-      let hit = null;
-      for (const lg of (lj.leagues || [])) {
-        for (const m of (lg.matches || [])) {
-          if (same(hh, m.home && (m.home.longName || m.home.name)) && same(aa, m.away && (m.away.longName || m.away.name))) { hit = m; break; }
-        }
-        if (hit) break;
-      }
-      if (!hit) return json({ error: "Partido no encontrado en la fuente." });
-      const j = await (await fetch("https://www.fotmob.com/api/data/matchDetails?matchId=" + hit.id, { headers: UA })).json();
-      const h2o = (j.content || {}).h2h || null;
-      if (!h2o || !Array.isArray(h2o.matches)) return json({ error: "Sin datos de enfrentamientos." });
-      const m = h2o.matches
-        .filter((x) => x && x.status && x.status.finished && /^\d+\s*-\s*\d+$/.test(String(x.status.scoreStr || "").trim()) && (x.time || {}).utcTime)
-        .sort((x, y) => Date.parse(y.time.utcTime) - Date.parse(x.time.utcTime))
-        .slice(0, 5)
-        .map((x) => ({ d: x.time.utcTime, lg: (x.league || {}).name || "", hn: (x.home || {}).name || "", an: (x.away || {}).name || "", hid: /^\d+$/.test(String((x.home || {}).id || "")) ? String(x.home.id) : "", aid: /^\d+$/.test(String((x.away || {}).id || "")) ? String(x.away.id) : "", sc: String(x.status.scoreStr).replace(/\s+/g, "") }));
-      return json({ m, src: "FotMob" });
-    } catch (e) { return json({ error: "No se pudo consultar la fuente." }); }
+    // 16/12/2026: FotMob fuera. Los últimos enfrentamientos salen de la copia fija /fantasy/h2h.json (fantasy/h2h.js).
+    return json({ error: "Sin datos de enfrentamientos." });
   }
   if (path === "directo") {
-    // Directo de un partido: crónica de Comuniate + eventos, alineaciones y estadísticas de Futmondo. Sin KV: caché de borde de 30 s.
+    // Directo de un partido: eventos, alineaciones y estadísticas de Futmondo. Sin KV: caché de borde de 30 s.
     const hh = url.searchParams.get("home") || "", aa = url.searchParams.get("away") || "", jj = url.searchParams.get("jornada") || "";
     const dd = /^\d{8}$/.test(url.searchParams.get("date") || "") ? url.searchParams.get("date") : "";
     const out = { entries: [], fm: null };
     const UA = { "user-agent": "Mozilla/5.0 (compatible; edumr)" };
-    const cron = (async () => {
-      try {
-        const d = await getPartidoFF(env, hh, aa, jj);
-        if (!(d && d.url)) return;
-        const html = await (await fetch(d.url, { headers: cmHeaders() })).text();
-        const texts = [...new Set([...html.matchAll(/"articleBody":"([^"]*)"/g)].map((m) => m[1]))];
-        for (const raw of texts) {
-          const mm = raw.match(/^(\d+)(?:\+(\d+))?'\s*[—-]\s*(.*)$/);
-          if (!mm) continue;
-          out.entries.push({ min: Number(mm[1]), x: Number(mm[2]) || 0, t: mm[3].replace(/\s+/g, " ").trim() });
-        }
-        out.entries.sort((a, b) => (a.min + a.x / 100) - (b.min + b.x / 100));
-      } catch (e) {}
-    })();
+    const cron = Promise.resolve(); // 16/12/2026: sin crónica (era de Comuniate).
     // Datos del partido de Futmondo (06/12/2026; antes FotMob, que nos bloquea desde el 1/12/2026).
     const fot = (async () => {
       try {
@@ -6520,68 +5969,13 @@ async function handleGet({ request, env: env0, params }) {
   }
   if (path === "cambios") {
     const hh = url.searchParams.get("home") || "", aa = url.searchParams.get("away") || "", jj = url.searchParams.get("jornada") || "";
-    const ck = (url.searchParams.get("raw") ? "x" : "") + "cambios:v5:" + jj + ":" + normKey(hh.toLowerCase()) + "-" + normKey(aa.toLowerCase());
+    const ck = (url.searchParams.get("raw") ? "x" : "") + "cambios:v6:" + jj + ":" + normKey(hh.toLowerCase()) + "-" + normKey(aa.toLowerCase());
     try { const c = await env.PORRA.get(ck, "json"); if (c && Date.now() - (c.at || 0) < 10 * 60 * 1000) return json(c.data); } catch (e) {}
-    const out = { subs: [] };
+    let out = { subs: [] };
+    // 16/12/2026: cambios, rojas y minuto de cada gol con la ficha de Futmondo (antes, crónica de Comuniate).
     try {
-      const d = await getPartidoFF(env, hh, aa, jj);
-      if (d && d.url) {
-        const html = await (await fetch(d.url, { headers: cmHeaders() })).text();
-        const texts = [...new Set([...html.matchAll(/"articleBody":"([^"]*)"/g)].map((m) => m[1]))];
-        const clean = (t) => String(t || "").replace(/\([^)]*\)/g, "").replace(/^(?:del campo|del terreno de juego)\s+/i, "").replace(/\s+abandona el terreno de juego(?: y)?$/i, "").replace(/\s+y$/i, "").replace(/[.¡!]+\s*$/g, "").replace(/\s+/g, " ").trim();
-        if (url.searchParams.get("raw")) out.raw = texts.filter((x) => /^\d+/.test(x));
-        const goalLines = [];
-        for (const raw of texts) {
-          const mm = raw.match(/^(\d+)(?:\+(\d+))?'\s*[—-]\s*(.*)$/);
-          if (!mm) continue;
-          const min = Number(mm[1]), x = Number(mm[2]) || 0, t = mm[3];
-          if (/¡\s*gol\b|golazo/i.test(t) && !/anulad|malogr|ocasi[oó]n|fuera de juego/i.test(t)) goalLines.push({ min, x, t });
-          let rj = t.match(/tarjeta roja a ([^(!.]+?)\s*\(/i) || t.match(/expulsa(?:do)? a ([^(!.]+?)\s*\(/i);
-          if (!rj && /expulsi[oó]n|expulsad|doble amarilla|segunda amarilla|tarjeta roja/i.test(t) && !/le muestra tarjeta amarilla|tarjeta amarilla a/i.test(t)) rj = t.match(/^([^.()!¡]+?)\s*\(/);
-          if (rj) { (out.reds = out.reds || []).push({ min, x, name: rj[1].trim() }); continue; }
-          if (!/entr|sustitu|cambio|sale\b/i.test(t)) continue;
-          let a = null, b = null, m2;
-          if ((m2 = t.match(/sale (.+?) y entra (.+?)(?:\s*\(|\.|$)/i))) { b = m2[1]; a = m2[2]; }
-          else if ((m2 = t.match(/(?:^|\. |, que |\s)(?:es|ha sido) sustituido por (.+?)(?:\s*\(|\.|$)/i)) && (m2[0])) {
-            const pre = t.slice(0, m2.index).replace(/^.*?(?:para|\. )\s*/i, "");
-            b = pre; a = m2[1];
-          }
-          else if ((m2 = t.match(/(.+?) sale del terreno de juego,? y (.+?) entra en su lugar/i))) { b = m2[1].replace(/^.*\. /, ""); a = m2[2]; }
-          else if ((m2 = t.match(/dar entrada a (.+?) por (.+?)(?:\s*\(|\.|$)/i))) { a = m2[1]; b = m2[2]; }
-          else if ((m2 = t.match(/sustituir a (.+?) por (.+?)(?:\s*\(|\.|$)/i))) { b = m2[1]; a = m2[2]; }
-          else if ((m2 = t.match(/(.+?) (?:ha )?entra(?:do)?(?: en el (?:terreno de juego|campo))? (?:en sustituci[oó]n de|en lugar de|por|como sustituto de) (.+?)(?:\s*\(|\.|$)/i))) { a = m2[1].replace(/^.*\. /, ""); b = m2[2]; }
-          else if ((m2 = t.match(/entra (.+?) en sustituci[oó]n de (.+?)(?:\s*\(|\.|$)/i))) { a = m2[1]; b = m2[2]; }
-          if (a && b) out.subs.push({ min, x, in: clean(a), out: clean(b) });
-        }
-        // Minuto exacto de cada gol (con descuento) cruzando la crónica con la lista de goleadores
-        try {
-          const nrm = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-          const hk = nrm(hh).split(/\s+/)[0], ak = nrm(aa).split(/\s+/)[0];
-          const sideOf = (t) => { const m3 = [...t.matchAll(/\(([^)]+)\)/g)].map((q) => nrm(q[1])); for (const q of m3) { if (hk.length >= 3 && q.indexOf(hk) >= 0) return "home"; if (ak.length >= 3 && q.indexOf(ak) >= 0) return "away"; } return ""; };
-          const bySide = { home: [], away: [] };
-          goalLines.forEach((g) => { const sd = sideOf(g.t); if (sd) bySide[sd].push(g); });
-          const gm = { home: [], away: [] }; let okAll = true;
-          [["home", d.goalsHome], ["away", d.goalsAway]].forEach(([sd, gl]) => {
-            gl = gl || []; const lines = bySide[sd].slice();
-            if (gl.length !== lines.length) { okAll = false; return; }
-            const used = new Array(lines.length).fill(false), res = new Array(gl.length).fill(null);
-            gl.forEach((g, i) => {
-              const name = nrm(String(g.text || "").replace(/\([^)]*\)/g, " ")); const toks = name.split(/[^a-z]+/).filter((w) => w.length >= 4);
-              const k = lines.findIndex((l, li) => !used[li] && toks.some((w) => nrm(l.t).indexOf(w) >= 0));
-              if (k >= 0) { used[k] = true; res[i] = lines[k]; }
-            });
-            gl.forEach((g, i) => { if (!res[i]) { const k = used.indexOf(false); if (k >= 0) { used[k] = true; res[i] = lines[k]; } } });
-            gm[sd] = res.map((l) => l ? { m: l.min, x: l.x } : null);
-          });
-          if (url.searchParams.get("raw")) out.dbg = { gl: goalLines.map((g) => g.min + "+" + g.x + " " + sideOf(g.t)), gh: (d.goalsHome || []).length, ga: (d.goalsAway || []).length, hk, ak };
-          if (okAll) {
-            const all2 = []; ["home", "away"].forEach((sd) => gm[sd].forEach((q) => { if (q) all2.push({ sd, q }); }));
-            all2.sort((a, b) => (a.q.m + a.q.x / 100) - (b.q.m + b.q.x / 100));
-            let h = 0, a2 = 0; all2.forEach((e) => { if (e.sd === "home") h++; else a2++; e.q.sc = h + " - " + a2; });
-            out.gm = gm;
-          }
-        } catch (e) {}
-      }
+      const pm = await fmPartidoId(env, jj, hh, aa);
+      if (pm) out = cambiosDeFm(await fmFicha(env, pm.id, pm.st === "F" ? 3600 : 60));
     } catch (e) { out.err = String(e).slice(0, 120); }
     try { if (out.subs.length || out.reds || out.gm) await env.PORRA.put(ck, JSON.stringify({ at: Date.now(), data: out }), { expirationTtl: 3600 }); } catch (e) {}
     return json(out);

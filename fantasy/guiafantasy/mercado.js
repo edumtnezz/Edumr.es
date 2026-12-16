@@ -1052,7 +1052,7 @@
       b.addEventListener("keydown", (e) => { if (e.key === "Enter") go(e); });
     });
   }
-  // "Estadísticas Fantasy del X - Y" al final de las noticias → "Estadísticas FotMob", que lleva al partido en nuestra web (Edu 02/11)
+  // "Estadísticas Fantasy del X - Y" al final de las noticias → "Estadísticas del partido", que lleva al partido en nuestra web (Edu 02/11)
   function wireStatsLinks(root) {
     const re = /^Estad[ií]sticas\s+Fantasy\s+del\s+(.+?)\s+[-–]\s+(.+)$/i;
     const hit = (n) => re.test((n.textContent || "").replace(/\s+/g, " ").trim());
@@ -1061,7 +1061,7 @@
       const m = (n.textContent || "").replace(/\s+/g, " ").trim().match(re);
       if (!m) return;
       const h = m[1].trim(), a = m[2].trim();
-      const link = el("a", "fm-stats-link", "Estadísticas FotMob");
+      const link = el("a", "fm-stats-link", "Estadísticas del partido");
       link.href = "/fantasy/guiafantasy/directo/" + matchSlug(h, a);
       link.addEventListener("click", async (e) => {
         e.preventDefault(); e.stopPropagation();
@@ -1878,7 +1878,7 @@
       const pp = {}; new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(ko)).forEach((x) => { pp[x.type] = x.value; });
       const r = await (await fetch(API + "/directo?home=" + encodeURIComponent(m.home) + "&away=" + encodeURIComponent(m.away) + "&jornada=" + encodeURIComponent(jn || "") + "&date=" + pp.year + pp.month + pp.day)).json();
       const ln = r && r.fm && r.fm.lineup; if (!ln) return null;
-      const mk = (t) => ((t && t.sb) || []).map((q) => ({ name: q.n, full: q.n, last: String(q.n || "").split(" ").slice(-1)[0], photo: "https://images.fotmob.com/image_resources/playerimages/" + q.id + ".png", pos: "", prob: null }));
+      const mk = (t) => ((t && t.sb) || []).map((q) => ({ name: q.n, full: q.n, last: String(q.n || "").split(" ").slice(-1)[0], photo: q.img || "", pos: "", prob: null }));
       const h = mk(ln.h), a = mk(ln.a);
       return (h.length || a.length) ? { home: h, away: a } : null;
     } catch (e) { return null; }
@@ -2099,7 +2099,7 @@
           pl.style.setProperty("left", ((home ? q.x : 1 - q.x) * 100) + "%");
           pl.style.setProperty("top", ((home ? 6 + q.y * 40 : 94 - q.y * 40)) + "%");
           const ph = el("div", "pl-ph");
-          const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = q.fid ? (q.img || "/img/avatar.svg") : "https://images.fotmob.com/image_resources/playerimages/" + q.id + ".png";
+          const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = q.img || "/img/avatar.svg";
           im.addEventListener("error", () => { im.src = "/img/avatar.svg"; });
           ph.appendChild(im);
           if (q.r) ph.appendChild(el("span", "pl-pts" + (fm.potm && fm.potm.id === q.id ? " mvp" : rcls(q.r)), String(q.r.toFixed ? q.r.toFixed(1) : q.r).replace(".", ",") + (fm.potm && fm.potm.id === q.id ? " ★" : "")));
@@ -2120,7 +2120,7 @@
             const hrf2 = q.fid ? "/jugador/" + encodeURIComponent(q.fid) + "/" + nameSlug(q.n) : ourHrefG(q.n, t.name);
             const pl = el(hrf2 ? "a" : "div", "pl" + (q.si ? "" : " lv-unused")); if (hrf2) pl.href = hrf2;
             const ph = el("div", "pl-ph");
-            const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = q.fid ? (q.img || "/img/avatar.svg") : "https://images.fotmob.com/image_resources/playerimages/" + q.id + ".png";
+            const im = el("img"); im.loading = "lazy"; im.alt = ""; im.src = q.img || "/img/avatar.svg";
             im.addEventListener("error", () => { im.src = "/img/avatar.svg"; });
             ph.appendChild(im);
             if (q.r) ph.appendChild(el("span", "pl-pts" + rcls(q.r), String(q.r.toFixed ? q.r.toFixed(1) : q.r).replace(".", ",")));
@@ -2166,7 +2166,7 @@
           const k = card("Jugador del partido");
           const phref = (ourHrefG && ourHrefG(potm.n, potm.team)) || "";
           const row = el(phref ? "a" : "div", "lv-potm"); if (phref) row.href = phref;
-          const im = el("img"); im.alt = ""; im.src = "https://images.fotmob.com/image_resources/playerimages/" + potm.id + ".png"; im.addEventListener("error", () => { im.src = "/img/avatar.svg"; });
+          const im = el("img"); im.alt = ""; im.src = potm.img || "/img/avatar.svg"; im.addEventListener("error", () => { im.src = "/img/avatar.svg"; });
           row.appendChild(im);
           const tx = el("div", "lv-potm-tx"); tx.appendChild(el("b", null, potm.n)); tx.appendChild(el("span", null, potm.team)); row.appendChild(tx);
           if (potm.r) row.appendChild(el("span", "lv-potm-r", String(potm.r).replace(".", ",") + " ★"));
@@ -2206,7 +2206,7 @@
         kEv.appendChild(list);
         }
         const inf = fm && fm.info;
-        const FM_CREST = (id) => "https://images.fotmob.com/image_resources/logo/teamlogo/" + id + ".png";
+        const FM_CREST = (id, nm) => clubLogo(nm || "", "/img/avatar.svg"); // 16/12/2026: escudo de Futmondo por nombre (sin FotMob)
         const fdate = (iso) => { try { return new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "long", day: "numeric", month: "long" }).format(new Date(iso)); } catch (e) { return ""; } };
         const fhour = (iso) => { try { return new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)); } catch (e) { return ""; } };
         const fshort = (iso) => { try { return new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", weekday: "short", day: "numeric", month: "short" }).format(new Date(iso)).replace(/\./g, ""); } catch (e) { return ""; } };
@@ -2347,7 +2347,7 @@
           const k = card("Partido siguiente");
           nx.forEach((x) => {
             const r = el("div", "lv-next");
-            const side = (id, nm) => { const d = el("div", "lv-ns"); const im = el("img"); im.alt = ""; im.src = FM_CREST(id); d.appendChild(im); d.appendChild(el("span", null, nm)); clubLink(d, nm); return d; };
+            const side = (id, nm) => { const d = el("div", "lv-ns"); const im = el("img"); im.alt = ""; im.src = FM_CREST(id, nm); d.appendChild(im); d.appendChild(el("span", null, nm)); clubLink(d, nm); return d; };
             const tp = el("div", "lv-next-lg"); tp.appendChild(el("span", "lv-lgchip", COMP[x.lg] || x.lg || "")); tp.appendChild(el("span", null, fshort(x.d))); r.appendChild(tp);
             const row = el("div", "lv-next-row");
             row.appendChild(side(x.hid, x.hn));
@@ -2392,7 +2392,7 @@
           list.appendChild(row);
         });
         c.appendChild(list);
-        srcTag(c, "Estadísticas: FotMob");
+        srcTag(c, "Estadísticas: Futmondo");
       }
       if (!secs.length) box.appendChild(el("p", "muted small lv-note", ok ? "Todavía no hay datos del partido." : "No se pudo cargar el directo."));
       // 5) Clasificación
@@ -2407,12 +2407,12 @@
           const r = el("div", "lv-trow" + (hl ? " me" : ""));
           const pos = el("span", "lv-tp", String(x.i)); if (x.q) pos.style.setProperty("box-shadow", "inset 3px 0 0 " + x.q);
           r.appendChild(pos);
-          const tn = el("span", "lv-tn"); const ci = el("img"); ci.alt = ""; ci.loading = "lazy"; ci.src = "https://images.fotmob.com/image_resources/logo/teamlogo/" + x.id + ".png"; tn.appendChild(ci); tn.appendChild(el("em", null, x.n)); clubLink(tn, x.n); r.appendChild(tn);
+          const tn = el("span", "lv-tn"); const ci = el("img"); ci.alt = ""; ci.loading = "lazy"; ci.src = clubLogo(x.n || x.name || "", ""); tn.appendChild(ci); tn.appendChild(el("em", null, x.n)); clubLink(tn, x.n); r.appendChild(tn);
           [x.p, x.w, x.d, x.l, x.gf, x.dg, x.pt].forEach((v, i) => r.appendChild(el("span", i === 6 ? "lv-pts" : "", String(v))));
           tb.appendChild(r);
         });
         c.appendChild(tb);
-        srcTag(c, "Clasificación: FotMob");
+        srcTag(c, "Clasificación");
       }
       const h2 = null; // «Cara a cara» quitado (FotMob bloqueado, 05/12/2026)
       if (h2 && h2.m && h2.m.length) {
@@ -2420,7 +2420,7 @@
         const k = el("div", "lv-card");
         const sum = el("div", "lv-h2sum");
         const hid = fm.hid, aid = fm.aid;
-        const crest = (id) => { const im = el("img"); im.alt = ""; im.src = "https://images.fotmob.com/image_resources/logo/teamlogo/" + id + ".png"; return im; };
+        const crest = () => { const im = el("img"); im.alt = ""; return im; };
         sum.appendChild(crest(hid));
         [["h", h2.sum[0], "Victorias"], ["d", h2.sum[1], "Empates"], ["a", h2.sum[2], "Victorias"]].forEach(([cl, n, lb]) => { const d = el("div", "lv-h2c"); d.appendChild(el("span", "lv-h2n " + cl, String(n))); d.appendChild(el("b", null, lb)); sum.appendChild(d); });
         sum.appendChild(crest(aid));
@@ -4810,14 +4810,14 @@
     const head = el("div", "nw-head"); head.appendChild(el("h2", "nw-h nw-h-s", "Líderes de LaLiga")); box.appendChild(head);
     const grid = el("div", "ld-grid");
     const num = (v) => String(v).replace(".", ",");
-    const escudo = (tid) => { const im = el("img", "ld-cr"); im.alt = ""; im.loading = "lazy"; im.src = "https://images.fotmob.com/image_resources/logo/teamlogo/" + tid + ".png"; im.addEventListener("error", () => im.remove()); return im; };
+    const escudo = (tid, team) => { const im = el("img", "ld-cr"); im.alt = ""; im.loading = "lazy"; im.src = clubLogo(team || "", "") || "/img/avatar.svg"; im.addEventListener("error", () => im.remove()); return im; };
     const card = (titulo, lista, unidad) => {
       if (!lista || !lista.length) return;
       const c = el("div", "ld-card");
       c.appendChild(el("div", "ld-k", titulo));
       lista.forEach((p, i) => {
         const r = el("div", "ld-r" + (i === 0 ? " top" : ""));
-        if (p.tid) r.appendChild(escudo(p.tid));
+        if (p.tid || p.team) r.appendChild(escudo(p.tid, p.team));
         r.appendChild(el("span", "ld-n", p.n));
         r.appendChild(el("b", "ld-v", num(p.v)));
         clubLink(r, p.team);
@@ -4838,7 +4838,7 @@
         lst.innerHTML = "";
         (todos ? am : am.slice(0, 6)).forEach((p) => {
           const r = el("div", "ld-r");
-          if (p.tid) r.appendChild(escudo(p.tid));
+          if (p.tid || p.team) r.appendChild(escudo(p.tid, p.team));
           r.appendChild(el("span", "ld-n", p.n));
           r.appendChild(el("b", "ld-v", num(p.v)));
           const pf = jugadorDeFotmob(p.n, p.team);
@@ -5404,7 +5404,7 @@
     box.appendChild(one);
     // Fichaje tardío: Futmondo no da el detalle de los primeros partidos y estas cifras no los incluyen (Pablo García, 11/11/2026).
     { const faltan = (Number(jDen) || 0) - ((par.byJornada || []).length || 0);
-      if (par.byJornada && faltan > 0) box.appendChild(el("div", "dash-note", (faltan === 1 ? "Falta 1 partido" : "Faltan " + faltan + " partidos") + " en esta cuenta: ni Futmondo ni FotMob dan sus minutos con seguridad.")); }
+      if (par.byJornada && faltan > 0) box.appendChild(el("div", "dash-note", (faltan === 1 ? "Falta 1 partido" : "Faltan " + faltan + " partidos") + " en esta cuenta: Futmondo no da sus minutos con seguridad.")); }
 
     box.appendChild(el("div", "dash-sect", "Disponibilidad & disciplina"));
     const av = el("div", "dash-avail");
@@ -5645,7 +5645,7 @@
             else { tg = "▼ salió · " + mn + "'"; tgCls = "fm-out"; }
             chips.appendChild(el("span", "fm-min " + tgCls, tg));
           } else chips.appendChild(el("span", "fm-min fm-out", m.fot === "x" ? "No convocado" : m.fot === "b" ? "No jugó · banquillo" : m.finished ? "No jugó · 0'" : "0'"));
-          if (m.fot) { const fo = el("span", "fm-src", "Minutos de FotMob"); fo.title = "Futmondo no da el detalle de este partido: los minutos son de la alineación de FotMob"; chips.appendChild(fo); }
+          if (m.fot) { const fo = el("span", "fm-src", "Minutos del partido"); fo.title = "La ficha del jugador no da el detalle de este partido: los minutos son de la ficha del partido de Futmondo"; chips.appendChild(fo); }
           body.appendChild(chips);
           // Qué pasó en el partido (datos reales del partido): goles, asistencias, portería a cero, tarjetas, penaltis, nota.
           const E = m.ev || {};
@@ -5728,7 +5728,7 @@
           const nt = (jn && jn.notas) || {};
           notaRows.forEach((x) => {
             if (nt[x.key] == null || x.chips.querySelector(".ev-rt")) return;
-            const sp = el("span", "fm-ev ev-rt"); sp.appendChild(el("small", null, "Nota FotMob")); sp.appendChild(el("b", null, String(nt[x.key].toFixed ? nt[x.key].toFixed(1) : nt[x.key]).replace(".", ",")));
+            const sp = el("span", "fm-ev ev-rt"); sp.appendChild(el("small", null, "Nota")); sp.appendChild(el("b", null, String(nt[x.key].toFixed ? nt[x.key].toFixed(1) : nt[x.key]).replace(".", ",")));
             x.chips.appendChild(sp);
             // La nota es un dato más de la línea: si no cabe, que baje a la siguiente en vez de
             // solaparse con el número de puntos (antes se salía por delante del círculo).
@@ -6144,7 +6144,7 @@
             const pos = el("span", "lv-tp", String(x.pos)); if (x.q) pos.style.setProperty("box-shadow", "inset 3px 0 0 " + x.q);
             r.appendChild(pos);
             const tn = el("span", "lv-tn");
-            const lg = x.id ? "https://images.fotmob.com/image_resources/logo/teamlogo/" + x.id + ".png" : clubLogo(x.name, "");
+            const lg = clubLogo(x.name, "");
             if (lg) { const ci = el("img"); ci.alt = ""; ci.loading = "lazy"; ci.src = lg; tn.appendChild(ci); }
             tn.appendChild(el("em", null, x.name));
             if (k !== i) clubLink(tn, x.name);
@@ -6153,7 +6153,7 @@
             tb.appendChild(r);
           });
           tbSec.appendChild(tb);
-          tbSec.appendChild(el("div", "eq-tb-src", "Clasificación: FotMob"));
+          tbSec.appendChild(el("div", "eq-tb-src", "Clasificación con los resultados reales"));
         } catch (e) { tbSec.remove(); }
       })();
       let stx0 = null;
