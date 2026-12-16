@@ -2825,7 +2825,7 @@ async function euRellenar(env) {
       .flatMap((m) => [m.h.name, m.a.name].filter((n) => ligaK.has(clubKey(n))).map((n) => ({ k: clubKey(n), d: (m.info && m.info.date) || "" })));
     if (JSON.stringify(prox) !== JSON.stringify(st.prox || [])) { st.prox = prox; cambio = true; }
   } catch (e) {}
-  if (cambio) await env.PORRA.put(FM_EU, JSON.stringify(st));
+  if (cambio) { const vistos = new Set(); st.ms = st.ms.filter((m) => !vistos.has(m.id) && vistos.add(m.id)); await env.PORRA.put(FM_EU, JSON.stringify(st)); }
   return { leidos, cur: st.cur, partidos: st.ms.length };
 }
 // Rasgos de Europa para el modelo: para el partido de LaLiga del equipo en la jornada r (o el próximo, si r es null):
@@ -6429,7 +6429,8 @@ async function handleGet({ request, env: env0, params }) {
       // Diagnóstico de los partidos de Champions guardados (?eu=1; con &llenar=1 lee una tanda más)
       let r = null; if (url.searchParams.has("llenar")) { try { r = await euRellenar(env); } catch (e) { r = { error: String(e && e.message || e).slice(0, 120) }; } }
       const eu = (await env.PORRA.get(FM_EU, "json")) || {};
-      return json({ ok: true, r, cur: eu.cur, partidos: (eu.ms || []).length, prox: eu.prox || [], ult: (eu.ms || []).slice(-4).map((m) => ({ d: m.d, eq: (m.eq || []).map((e) => ({ k: e.k, jugadores: Object.keys(e.p).length, titulares: Object.values(e.p).filter((v) => v[1]).length })) })) });
+      const porEq = {}; for (const m of eu.ms || []) for (const e of m.eq || []) porEq[e.k] = (porEq[e.k] || 0) + 1;
+      return json({ ok: true, r, cur: eu.cur, partidos: (eu.ms || []).length, distintos: new Set((eu.ms || []).map((m) => m.id)).size, porEq, prox: eu.prox || [], ult: (eu.ms || []).slice(-4).map((m) => ({ d: m.d, eq: (m.eq || []).map((e) => ({ k: e.k, jugadores: Object.keys(e.p).length, titulares: Object.values(e.p).filter((v) => v[1]).length })) })) });
     }
     if (url.searchParams.has("pesos")) {
       const duelo = await env.PORRA.get(AN_DUELO, "json");
