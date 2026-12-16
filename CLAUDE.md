@@ -44,7 +44,7 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 ## Técnico
 - JS puro: fantasy/guiafantasy/mercado.js, chrome.js, alineacion.js + CSS.
 - Backend: functions/api/laquiniela/[[path]].js (Cloudflare Pages Functions). **Plan de pago de Cloudflare (Workers Paid, 5 $/mes) contratado el 01/11/2026**: 30 s de CPU, miles de llamadas por petición, 1 M de escrituras KV al mes.
-- Fuentes: Futmondo (todos los números), Biwenger (solo estado físico), FutbolFantasy (alineaciones probables y % de jugar), Comuniate, FotMob, football-data.org.
+- Fuentes: Futmondo (todos los números, partido, once oficial, cambios, Champions), Biwenger (solo estado físico), FutbolFantasy (alineaciones probables y % de jugar), football-data.org. **Comuniate y FotMob FUERA desde el 16/12/2026 (decisión de Edu): no volver a usarlos.**
 - Liga "Con Permisoo": Futmondo Social, AS 50 %, Marca 50 %, SofaScore 50 %, capitán sí, multiposición sí. La jornada acaba el lunes; a las 00:00 de ese lunes pasa a la siguiente.
 
 ## Análisis propios (13/11/2026)
@@ -361,3 +361,17 @@ Compartido por todas: `functions/_middleware.js`, `_redirects`, `_headers`, `wra
 - El panel NO vive en este repo: es el repo privado `edumtnezz/fabrica-shorts`, que corre en el VPS (`/opt/fabrica`, Docker, puerto 8077 solo en local) junto al bot de Telegram.
 - Aquí solo hay un reenvío: `functions/youtube/[[ruta]].js` manda todo `/youtube/...` a `https://fabrica.edumr.es` (ruta del túnel de Cloudflare `bot-miniapp` → `http://localhost:8077`). Variable opcional `FABRICA_ORIGEN` para cambiar el destino.
 - El panel tiene su propia contraseña y su propia cookie (ruta `/youtube`). No añadir nada de la Fábrica a este repo.
+
+## Fuera Comuniate y FotMob (16/12/2026, decisión de Edu)
+- Comuniate: su robots.txt cierra `/ajax/` y su aviso legal prohíbe reproducir. FotMob: 401 y términos. Jornada Perfecta: su aviso legal prohíbe extraer datos (también fuera de noticias). Todo lo que daban sale ahora de Futmondo (`functions/_lib/fm-partido.mjs`, `tests/fm-partido.test.mjs`):
+  - **Once oficial** (`getAlineacionesConfirmadas`): `/2/match/fetchmatch` → los 11 «st» con su hueco 1–11 + formación (`onceLado`), solo si están los DOS equipos completos; con ids del mercado (el duelo ya no empareja por nombre, `src: "futmondo"`). Solo se mira de 3 h antes a 4 días después del saque. Antes del partido Futmondo da `ps: []`; **falta comprobar en un partido real cuánto antes del saque lo rellena** (primer partido: Valencia–Espanyol, sáb 19/12 16:15).
+  - **Ficha** (`/detallepartido` → `detalleDeFm`): marcador, estado, goles, jugadores con iconos (mismo formato `hl` que antes) y puntos de la liga (`leagueMatchPoints`). Sin estadio ni árbitro (no se inventan).
+  - **Cambios** (`/cambios` → `cambiosDeFm`), **eventos de partido terminado** (`/fm-partido` → `evDeFm`, ids de Futmondo), **notas** (`/notas-fotmob` ahora da la nota de Futmondo, rótulo «Nota»), **minutos de partidos sin detalle** (`minutosDeFicha`, por id del jugador, KV `fmmin:v2`), **partidos atascados en football-data** (`patchStale`), **clasificación** (solo la calculada con resultados reales).
+  - Quitados: crónica y minuto del directo, canal de TV de Comuniate, noticias externas de Comuniate/Jornada Perfecta, `h2h` en vivo (queda la copia fija `h2h.json`), estados de FotMob (`FOTMOB_PUBLICA = false`), once previsto de FotMob (E8), imágenes de images.fotmob.com (escudos por nombre con `clubLogo`). Archivos borrados: `cron/src/fotmob-estados.js`, `cron/src/sustituciones.js`, `functions/_lib/fotmob-estados.mjs`, `fotmob-min.mjs` y sus tests. El redactor antiguo (apagado) aún nombra Comuniate: no se llama.
+
+## E12 en prueba: Biwenger, Champions y Copa (16/12/2026, pedido de Edu) — SIN MEJORA
+- **Biwenger `fitness`** (`bajasBiwenger`): de los 5 últimos partidos del equipo (el primero, el más reciente) marca si faltó por lesión/duda/sanción; se suman a las bajas de E6. Prueba hacia atrás (`/analitica?bt=10|12&e12=1`): PEOR (Brier 0,1362 → 0,1388; 8,61 → 8,56 de 11). Ojo: E6 (quitar partidos perdidos por baja) tampoco mejora a E2 en la prueba hacia atrás.
+- **Champions** (`euRellenar`, KV `fm:eu:v1`; Futmondo `/2/match/bydate` trae `league.dsc === "champions"`; ids de jugador distintos a LaLiga → `emparejar` estricto): 30 partidos (Barça, Madrid, Atleti, Betis y Villarreal, 6 cada uno). Rasgos `euRasgos`: jugó Champions ≤ 4,5 días antes, minutos y titular ahí, juega ≤ 4,5 días después. El modelo aprende que el titular en Champions juega menos en liga (peso −0,6/−0,7), pero en los partidos con Champions cerca (20–27) no mejora: Brier 0,1426 → 0,1433 (bt=10), 0,1408 → 0,1420 (bt=12).
+- **Copa del Rey** (`functions/_lib/copa.mjs`, fechas copiadas de las notas oficiales de la RFEF; Futmondo y football-data gratis no la traen): peso ~0, sin efecto. **Ronda nueva = añadirla a mano desde la nota de la RFEF.**
+- Nada de esto va a la web. Se sigue guardando Champions (cron cada 10 min) para volver a medir con más jornadas. Diagnóstico: `/analitica?eu=1`.
+
