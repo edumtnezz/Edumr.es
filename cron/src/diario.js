@@ -2,7 +2,7 @@
 // guardada y apunta lo que cambia (nuevo líder, tres primeros, descenso, goles de los máximos goleadores).
 // Fuente: FotMob, a través de la web (/tabla y /lideres). Con un partido en juego no se compara: la tabla baila en directo.
 import { publicarChollo, cholloSinArticulo } from "./articulos.js";
-import { eventosTabla, eventosGoles, eventosRachas, cholloDe, cholloValido, medianasPos } from "../../functions/_lib/diario.mjs";
+import { eventosTabla, limpiarTablaFalsa, eventosGoles, eventosRachas, cholloDe, cholloValido, medianasPos } from "../../functions/_lib/diario.mjs";
 
 const K_FOTO = "diario:foto:v1", K_EV = "diario:v1";
 
@@ -51,8 +51,10 @@ export async function apuntarDiario(env, f = fetch, now = Date.now()) {
   // Si una fuente falla en esta pasada, se conserva su foto anterior (no se pierde la comparación).
   const foto = { at: now, tabla: tabla || prev.tabla || null, goles: goles || prev.goles || null, golesSrc: goles ? golesSrc : (prev.golesSrc || ""), rachas: fotoR, chollo };
   if (JSON.stringify([prev.tabla, prev.goles, prev.golesSrc, prev.rachas, prev.chollo]) !== JSON.stringify([foto.tabla, foto.goles, foto.golesSrc, foto.rachas, foto.chollo])) await env.PORRA.put(K_FOTO, JSON.stringify(foto));
-  if (nuevos.length) {
-    const ev = ((await env.PORRA.get(K_EV, "json")) || []).filter((e) => e && now - e.at < 15 * 86400000);
+  const evAntes = (await env.PORRA.get(K_EV, "json")) || [];
+  const evLimpios = limpiarTablaFalsa(evAntes); // borra los «sale del descenso» falsos del 17/12/2026 (tabla sin id)
+  if (nuevos.length || evLimpios.length !== evAntes.length) {
+    const ev = evLimpios.filter((e) => e && now - e.at < 15 * 86400000);
     await env.PORRA.put(K_EV, JSON.stringify(ev.concat(nuevos.map((e) => Object.assign({}, e, { at: e.at || now }))).slice(-120)));
   }
   return { eventos: nuevos.length, primera: !prev.at };

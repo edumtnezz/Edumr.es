@@ -10,9 +10,16 @@ export function eventosTabla(prev, cur) {
   const out = [];
   if (!Array.isArray(prev) || !Array.isArray(cur) || prev.length < 18 || cur.length !== prev.length) return out;
   const n = cur.length, zona = n - 3; // con 20 equipos: desciende del 18.º en adelante
-  const antes = new Map(prev.map((t) => [String(t.id), t]));
+  // /tabla da id null (football-data): con ids vacíos todos los equipos compartían la clave «null» y cada uno se
+  // comparaba con el último (Málaga, 20.º) → «Barça sale del descenso» (17/12/2026). Si falta algún id, se empareja por nombre.
+  const sinId = (t) => t.id == null || t.id === "";
+  const porNombre = prev.some(sinId) || cur.some(sinId);
+  const clave = (t) => (porNombre ? String(t.name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim() : String(t.id));
+  const antes = new Map(prev.map((t) => [clave(t), t]));
+  // Claves repetidas o vacías = foto no fiable: ningún evento (nunca se inventa).
+  if (antes.size !== prev.length || antes.has("") || new Set(cur.map(clave)).size !== cur.length) return out;
   for (const t of cur) {
-    const a = antes.get(String(t.id));
+    const a = antes.get(clave(t));
     if (!a || a.pos === t.pos) continue;
     const base = { tid: t.id, team: t.name };
     if (t.pos === 1) out.push({ ...base, cat: "clasificacion", k: "lider", title: t.name + ", nuevo líder de LaLiga", sub: "Antes era " + ord(a.pos) });
@@ -21,7 +28,18 @@ export function eventosTabla(prev, cur) {
     if (t.pos > zona && a.pos <= zona) out.push({ ...base, cat: "clasificacion", k: "baja", title: t.name + " cae a la zona de descenso", sub: "Ahora es " + ord(t.pos) + " · antes " + ord(a.pos) });
     else if (t.pos <= zona && a.pos > zona) out.push({ ...base, cat: "clasificacion", k: "sube", title: t.name + " sale del descenso", sub: "Ahora es " + ord(t.pos) + " · antes " + ord(a.pos) });
   }
+  // Solo hay 3 plazas de descenso y 3 de arriba: más cambios de zona en una pasada es una foto rota, no un hecho.
+  if (out.filter((e) => e.k === "sube").length > 3 || out.filter((e) => e.k === "baja").length > 3 || out.filter((e) => e.k === "top3").length > 3) return [];
   return out;
+}
+
+// Quita del registro las filas de clasificación falsas de una pasada rota (más de 3 «sube»/«baja»/«top3» a la vez).
+export function limpiarTablaFalsa(ev) {
+  if (!Array.isArray(ev)) return ev;
+  const cuenta = new Map();
+  for (const e of ev) if (e && e.cat === "clasificacion" && (e.k === "sube" || e.k === "baja" || e.k === "top3")) { const c = e.at + ":" + e.k; cuenta.set(c, (cuenta.get(c) || 0) + 1); }
+  const malas = new Set([...cuenta].filter(([, n]) => n > 3).map(([c]) => c.split(":")[0]));
+  return ev.filter((e) => !(e && e.cat === "clasificacion" && malas.has(String(e.at))));
 }
 
 // Goleadores: nuevo máximo goleador, un jugador nuevo entre los cinco primeros y goles de los cinco primeros.

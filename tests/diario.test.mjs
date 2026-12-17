@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { eventosTabla, eventosGoles, itemsMercado, lideres, rachasDe, eventosRachas, cholloDe } from "../functions/_lib/diario.mjs";
+import { eventosTabla, limpiarTablaFalsa, eventosGoles, itemsMercado, lideres, rachasDe, eventosRachas, cholloDe } from "../functions/_lib/diario.mjs";
 
 const tabla = (ids) => ids.map((id, i) => ({ pos: i + 1, id, name: "E" + id }));
 const base = Array.from({ length: 20 }, (_, i) => i + 1);
@@ -13,6 +13,21 @@ test("clasificación: nuevo líder, entra/sale de los tres primeros y descenso",
   const cur = base.slice(); [cur[0], cur[1]] = [cur[1], cur[0]]; [cur[2], cur[3]] = [cur[3], cur[2]]; [cur[16], cur[17]] = [cur[17], cur[16]];
   const ks = eventosTabla(tabla(base), tabla(cur)).map((e) => e.k + ":" + e.tid).sort();
   assert.deepEqual(ks, ["baja:17", "lider:2", "sale3:3", "sube:18", "top3:4"]);
+});
+test("clasificación: tabla sin id (football-data) se empareja por nombre y no inventa «sale del descenso»", () => {
+  const sinId = (ids) => ids.map((id, i) => ({ pos: i + 1, id: null, name: "Equipo " + id }));
+  assert.deepEqual(eventosTabla(sinId(base), sinId(base)), []);
+  const cur = base.slice(); [cur[0], cur[1]] = [cur[1], cur[0]];
+  assert.deepEqual(eventosTabla(sinId(base), sinId(cur)).map((e) => e.k + ":" + e.team), ["lider:Equipo 2"]);
+});
+test("clasificación: foto rota (ids o nombres repetidos) no da eventos", () => {
+  const rota = base.map((id, i) => ({ pos: i + 1, id: null, name: "Igual" }));
+  assert.deepEqual(eventosTabla(rota, rota.slice().reverse().map((t, i) => ({ ...t, pos: i + 1 }))), []);
+});
+test("limpiarTablaFalsa borra la pasada con más de 3 «sube» y deja las buenas", () => {
+  const mala = Array.from({ length: 17 }, (_, i) => ({ at: 100, cat: "clasificacion", k: "sube", team: "T" + i })).concat([{ at: 100, cat: "clasificacion", k: "lider", team: "Barça" }]);
+  const buena = [{ at: 200, cat: "clasificacion", k: "sube", team: "Getafe" }, { at: 50, cat: "goleadores", k: "gol" }];
+  assert.deepEqual(limpiarTablaFalsa(mala.concat(buena)), buena);
 });
 test("clasificación: los movimientos de la zona media no cuentan", () => {
   const cur = base.slice(); [cur[8], cur[9]] = [cur[9], cur[8]];
