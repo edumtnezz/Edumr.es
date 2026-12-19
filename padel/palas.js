@@ -52,14 +52,23 @@
     return '<div class="aviso-b"><label>Avísame si baja de <input type="number" inputmode="decimal" min="1" value="' + sugerido + '" data-aviso-precio="' + esc(p.i) + '"> €</label><button type="button" data-aviso="' + esc(p.i) + '">Activar aviso</button></div>';
   }
 
-  /* ---------- Chollos reales para revender ----------
-     Criterio transparente y sin inventar precio de segunda mano: precio de hoy en tienda
-     española, 40 % o más bajo el precio de salida, 150 € o menos, nota 80+ y año 2024+.
-     El margen mostrado es frente al precio de salida, NO beneficio garantizado. */
-  function chollosReales() {
-    return L.filter(function (p) {
-      return p.h != null && p.p && p.h <= 150 && p.h / p.p <= 0.6 && (p.s || 0) >= 80 && (p.y || 0) >= 2024;
-    }).sort(function (a, b) { return (a.h / a.p) - (b.h / b.p) || a.h - b.h; }).slice(0, 20);
+  /* ---------- Para revender (segunda mano) ----------
+     No es comprar nueva para revenderla: nadie paga más que en tienda.
+     El precio nuevo de hoy solo sirve de referencia para estimar la venta usada:
+     venta estimada = 60 % del precio nuevo de hoy, redondeada a 5 €.
+     Compra máxima = venta estimada − beneficio que quieres − gastos (envío y tasas).
+     Solo entran palas con compra máxima de 35 a 80 €, nota 80+ y año 2024+. */
+  var REV = store.get("palas:reventa", { ben: 50, gas: 8 });
+  function reventa(p) {
+    if (p.h == null) return null;
+    var venta = Math.round(p.h * 0.6 / 5) * 5;
+    var compra = venta - (+REV.ben || 0) - (+REV.gas || 0);
+    return { venta: venta, compra: compra };
+  }
+  function paraRevender() {
+    return L.map(function (p) { return { p: p, r: reventa(p) }; }).filter(function (x) {
+      return x.r && x.r.compra >= 35 && x.r.compra <= 80 && (x.p.s || 0) >= 80 && (x.p.y || 0) >= 2024;
+    }).sort(function (a, b) { return b.r.compra - a.r.compra || (b.p.s || 0) - (a.p.s || 0); }).slice(0, 20);
   }
 
   /* ---------- Iconos (dibujados a mano: cabeza, puente y mango) ---------- */
@@ -229,7 +238,7 @@
       if (s2 && tmp.children[0]) s2.replaceWith(tmp.children[0]);
     }
     if (st.v === "comparar" && !$("#v-comparar").hidden) pintaComparar();
-    if (st.l === "chollos-reales" && !$("#v-lista").hidden) pintaLista("chollos-reales");
+    if ((st.l === "reventa" || st.l === "chollos-reales") && !$("#v-lista").hidden) pintaLista("reventa");
     if (!$("#v-catalogo").hidden && pintado) pintaListas();
     compruebaAvisos();
   }
@@ -285,7 +294,7 @@
     var u = new URLSearchParams(location.search);
     if (u.get("c")) { var ids = u.get("c").split(",").filter(function (x) { return BY[x]; }); if (ids.length) { cmp = ids.slice(0, 4); store.set("palas:cmp2", { ids: cmp, t: Date.now() }); } }
     if (u.get("p") && BY[u.get("p")]) return { p: u.get("p") };
-    if (u.get("l") && (u.get("l") === "elegir" || u.get("l") === "mapa" || u.get("l") === "chollos-reales" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
+    if (u.get("l") && (u.get("l") === "elegir" || u.get("l") === "mapa" || u.get("l") === "reventa" || u.get("l") === "chollos-reales" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
     var v = u.get("v");
     return { v: v === "analizar" || v === "comparar" ? v : "catalogo" };
   }
@@ -305,7 +314,7 @@
     if (v === "comparar") pintaComparar();
     pintaBarra();
     var lt = st.l && st.l !== "elegir" && st.l !== "mapa" ? LISTAS.filter(function (l) { return l.id === st.l; })[0] : null;
-    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "lista" ? (lt ? lt.t : st.l === "chollos-reales" ? "Chollos reales" : st.l === "mapa" ? "Mapa de palas" : "Encuentra tu pala") + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Pádel · edumr.es";
+    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "lista" ? (lt ? lt.t : (st.l === "reventa" || st.l === "chollos-reales") ? "Para revender" : st.l === "mapa" ? "Mapa de palas" : "Encuentra tu pala") + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Pádel · edumr.es";
   }
   window.addEventListener("popstate", function (e) { pinta(e.state || leeUrl()); });
   document.addEventListener("click", function (e) {
@@ -353,12 +362,20 @@
     }
   });
 
+  document.addEventListener("change", function (e) {
+    var b = e.target.closest("[data-rev-ben]"), g = e.target.closest("[data-rev-gas]");
+    if (!b && !g) return;
+    if (b) REV.ben = Math.max(0, +b.value || 0);
+    if (g) REV.gas = Math.max(0, +g.value || 0);
+    store.set("palas:reventa", REV); pintaLista("reventa");
+  });
+
   /* ---------- Catálogo ---------- */
   function pintaListas() {
     var h = '<a class="guia" href="' + url({ l: "elegir" }) + '" data-lista="elegir"><span class="guia-t"><b>Encuentra tu pala</b><span>' + PREG.length + ' preguntas rápidas y te digo qué palas te encajan</span></span><span class="guia-btn">Empezar' + I_IR + "</span></a>";
     h += '<a class="mapa-bt" href="' + url({ l: "mapa" }) + '" data-lista="mapa"><span class="mapa-mini" aria-hidden="true">' + miniMapa() + '</span><span class="mapa-bt-t"><b>Mapa de palas</b><span>Control contra potencia, de un vistazo</span></span>' + I_IR + "</a>";
-    var ch = chollosReales();
-    if (ch.length) h += '<a class="bd bd-chollos" href="' + url({ l: "chollos-reales" }) + '" data-lista="chollos-reales"><span class="bd-f">' + foto(ch[0], 256) + '</span><span class="bd-t"><b>Chollos reales</b><span>' + ch.length + ' para revender · −40 % o más</span></span></a>';
+    var ch = paraRevender();
+    if (ch.length) h += '<a class="bd bd-chollos" href="' + url({ l: "reventa" }) + '" data-lista="reventa"><span class="bd-f">' + foto(ch[0].p, 256) + '</span><span class="bd-t"><b>Para revender</b><span>Usada máx. 80 € y gana ' + eur(+REV.ben || 0) + '</span></span></a>';
     h += '<div class="baldosas">' + LISTAS.map(function (l, k) {
       var it = l.items[0], p = it.i && BY[it.i];
       var im = p ? foto(p, 256) : it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy">' : SIL;
@@ -427,12 +444,14 @@
   function pintaLista(id) {
     if (id === "elegir") return pintaElegir();
     if (id === "mapa") return pintaMapa();
-    if (id === "chollos-reales") {
-      var ch = chollosReales();
-      var hh = BK() + '<h1 class="h-vista">Chollos reales</h1><p class="sub">Precio de hoy en tienda, 40 % o más bajo el precio de salida, 150 € o menos y nota 80+. El margen es frente al precio de salida, no beneficio garantizado: resta envío, tasas y el precio real de segunda mano.</p>';
-      hh += ch.length ? '<ol class="ranking">' + ch.map(function (p, k) {
-        return '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-nota">−' + Math.round((1 - p.h / p.p) * 100) + ' % vs salida (' + eur(p.p) + ') · margen bruto ' + eur(p.p - p.h) + '</span><span class="pc-p">' + precioCorto(p) + '</span></span></a>' + btnCmp(p).replace('class="add"', 'class="add add-rk"') + "</li>";
-      }).join("") + "</ol>" : '<p class="vacio">Hoy ninguna pala cumple el criterio. Mejor vacío que un falso chollo.</p>';
+    if (id === "reventa" || id === "chollos-reales") {
+      var ch = paraRevender();
+      var hh = BK() + '<h1 class="h-vista">Para revender</h1><p class="sub">Palas para buscar de <b>segunda mano</b>: a qué precio máximo comprarlas usadas para venderlas ganando lo que pongas abajo, ya restados envío y tasas. La venta se estima en el 60 % del precio nuevo de hoy; si está golpeada o fisurada, no vale.</p>';
+      hh += '<div class="aviso-b"><label>Quiero ganar <input type="number" inputmode="numeric" min="0" value="' + esc(REV.ben) + '" data-rev-ben> €</label><label>Gastos <input type="number" inputmode="numeric" min="0" value="' + esc(REV.gas) + '" data-rev-gas> €</label></div>';
+      hh += ch.length ? '<ol class="ranking">' + ch.map(function (x, k) {
+        var p = x.p;
+        return '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-nota">Usada máx. ' + eur(x.r.compra) + ' → véndela ' + eur(x.r.venta) + '</span><span class="pc-p"><b>+' + eur(+REV.ben || 0) + '</b><span class="sd">tras gastos · nueva ' + eur(p.h) + '</span></span></span></a>' + btnCmp(p).replace('class="add"', 'class="add add-rk"') + "</li>";
+      }).join("") + "</ol>" : '<p class="vacio">Con ese beneficio ninguna pala entra en 80 € de compra máxima. Baja el beneficio o sube el tope en tu cabeza, no en la web.</p>';
       $("#v-lista").innerHTML = hh; return;
     }
     var l = LISTAS.filter(function (x) { return x.id === id; })[0];
