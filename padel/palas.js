@@ -429,11 +429,19 @@
     if (id === "mapa") return pintaMapa();
     if (id === "chollos-reales") {
       var ch = chollosReales();
-      var hh = BK() + '<h1 class="h-vista">Chollos reales</h1><p class="sub">Precio de hoy en tienda, 40 % o más bajo el precio de salida, 150 € o menos y nota 80+. El margen es frente al precio de salida, no beneficio garantizado: resta envío, tasas y el precio real de segunda mano.</p>';
+      var rv = store.get("palas:reventa", { pct: 55, envio: 6, tasas: 5 });
+      var beneficio = function (p) { var venta = p.p * rv.pct / 100; return venta - venta * rv.tasas / 100 - rv.envio - p.h; };
+      var hh = BK() + '<h1 class="h-vista">Chollos reales</h1><p class="sub">Precio de hoy en tienda, 40 % o más bajo el precio de salida, 150 € o menos y nota 80+.</p>' +
+        '<section class="reventa"><h2>Calculadora de reventa</h2><p>Supuesto editable, no beneficio garantizado. Venta estimada como % del precio de salida.</p>' +
+        '<label>Vendo al <input id="rv-pct" type="number" min="10" max="100" value="' + rv.pct + '"> % de salida</label>' +
+        '<label>Envío <input id="rv-envio" type="number" min="0" step="0.5" value="' + rv.envio + '"> €</label>' +
+        '<label>Tasas <input id="rv-tasas" type="number" min="0" max="30" step="0.5" value="' + rv.tasas + '"> %</label></section>';
       hh += ch.length ? '<ol class="ranking">' + ch.map(function (p, k) {
-        return '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-nota">−' + Math.round((1 - p.h / p.p) * 100) + ' % vs salida (' + eur(p.p) + ') · margen bruto ' + eur(p.p - p.h) + '</span><span class="pc-p">' + precioCorto(p) + '</span></span></a>' + btnCmp(p).replace('class="add"', 'class="add add-rk"') + "</li>";
+        return '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-nota">−' + Math.round((1 - p.h / p.p) * 100) + ' % vs salida (' + eur(p.p) + ') · beneficio estimado ' + eur(beneficio(p)) + '</span><span class="pc-p">' + precioCorto(p) + '</span></span></a>' + btnCmp(p).replace('class="add"', 'class="add add-rk"') + "</li>";
       }).join("") + "</ol>" : '<p class="vacio">Hoy ninguna pala cumple el criterio. Mejor vacío que un falso chollo.</p>';
-      $("#v-lista").innerHTML = hh; return;
+      $("#v-lista").innerHTML = hh;
+      ["pct", "envio", "tasas"].forEach(function (k) { var el = $("#rv-" + k); if (el) el.addEventListener("change", function () { rv[k] = Number(el.value) || 0; store.set("palas:reventa", rv); pintaLista("chollos-reales"); }); });
+      return;
     }
     var l = LISTAS.filter(function (x) { return x.id === id; })[0];
     var h = BK() + '<h1 class="h-vista">' + esc(l.t) + '</h1><p class="sub">' + esc(l.c) + '</p><ol class="ranking">';

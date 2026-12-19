@@ -127,6 +127,26 @@ async function nuevaHoy(id, env, leer) {
   return v.length ? Math.min(...v) : null;
 }
 
+
+// Street Padel no está en el mapa generado: se empareja por título contra el catálogo, solo coincidencia clara.
+async function preciosStreet(prods, precios, estado, env) {
+  try {
+    const t = await (await env.ASSETS.fetch(new URL("https://edumr.es/padel/datos.js"))).text();
+    const cat = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)).list;
+    for (const pr of prods) {
+      const v = (pr.variants || []).find((x) => x.available) || (pr.variants || [])[0];
+      const precio = v ? Number(v.price) : NaN;
+      if (!(precio > 0)) continue;
+      const c = emparejaTitulo(pr.title || "", cat);
+      if (!c.length) continue;
+      const id = c[0].p.i;
+      if (!precios[id] || precio < precios[id][0]) precios[id] = [precio, "Street Padel"];
+      estado[id] = estado[id] || {};
+      estado[id]["Street Padel"] = { p: precio, u: "https://streetpadel.com/products/" + pr.handle };
+    }
+  } catch (e) {}
+}
+
 // Una vez al día (desde las 06:00 de Madrid, lo llama el cron): precio de cada pala en Padel Market y PadelPROShop
 async function historial(url, env) {
   const dia = diaMadrid();
@@ -140,10 +160,10 @@ async function historial(url, env) {
   await env.PORRA.put("palas:hist:lock", "1", { expirationTtl: 300 });
   const precios = {};
   const estado = {}, leidas = [];
-  const tiendas = [["pm", "Padel Market", "padelmarket.com", "https://padelmarket.com/collections/palas/products.json"], ["pps", "PadelPROShop", "padelproshop.com", "https://padelproshop.com/collections/palas-padel/products.json"]];
+  const tiendas = [["pm", "Padel Market", "padelmarket.com", "https://padelmarket.com/collections/palas/products.json"], ["pps", "PadelPROShop", "padelproshop.com", "https://padelproshop.com/collections/palas-padel/products.json"], ["sp", "Street Padel", "streetpadel.com", "https://streetpadel.com/collections/palas-padel/products.json"]];
   for (const [pre, nom, dom, base] of tiendas) {
     let fin = false;
-    for (let pg = 1; pg <= 8; pg++) {
+    for (let pg = 1; pg <= 12; pg++) {
       const r = await fetch(base + "?limit=250&page=" + pg, { headers: { "user-agent": UA } }).catch(() => null);
       if (!r || !r.ok) break;
       const d = await r.json().catch(() => null);
@@ -152,6 +172,7 @@ async function historial(url, env) {
       if (!prods.length) { fin = true; break; }
       preciosTienda(prods, pre, TIENDAS, nom, precios);
       estadoTiendas(prods, pre, TIENDAS, nom, dom, estado);
+      if (pre === "sp") await preciosStreet(prods, precios, estado, env);
     }
     if (fin) leidas.push(nom); // solo si se leyó entera: así «no está» quiere decir de verdad que ya no la vende
   }
