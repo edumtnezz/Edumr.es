@@ -16,6 +16,52 @@
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   };
 
+  /* ---------- Avisos de bajada (en este navegador) ----------
+     Sin cuentas ni correo: el aviso se guarda en el móvil y se comprueba al abrir la web
+     con los precios de hoy. Para avisar sin abrir la web haría falta un canal (Telegram/correo). */
+  function avisos() { return store.get("palas:avisos", {}); }
+  function guardaAviso(id, objetivo) { var a = avisos(); a[id] = { o: objetivo, avisado: null }; store.set("palas:avisos", a); }
+  function quitaAviso(id) { var a = avisos(); delete a[id]; store.set("palas:avisos", a); }
+  function compruebaAvisos() {
+    var a = avisos(), cambios = false, hits = [];
+    Object.keys(a).forEach(function (id) {
+      var pala = BY[id]; if (!pala || pala.h == null) return;
+      var objetivo = a[id].o;
+      if ((objetivo == null || pala.h <= objetivo) && a[id].avisado !== pala.h) {
+        hits.push(pala); a[id].avisado = pala.h; cambios = true;
+      }
+    });
+    if (cambios) store.set("palas:avisos", a);
+    if (!hits.length) return;
+    var banner = document.createElement("div");
+    banner.className = "aviso-banner"; banner.setAttribute("role", "status");
+    banner.innerHTML = "<b>Precio alcanzado</b>" + hits.map(function (pala) {
+      return '<a href="/padel/?p=' + encodeURIComponent(pala.i) + '" data-ficha="' + esc(pala.i) + '">' + esc(pala.n) + ": " + eur(pala.h) + (pala.ht ? " en " + esc(pala.ht) : "") + "</a>";
+    }).join("") + '<button type="button" aria-label="Cerrar aviso">×</button>';
+    banner.querySelector("button").addEventListener("click", function () { banner.remove(); });
+    document.body.appendChild(banner);
+    if (window.Notification && Notification.permission === "granted") {
+      hits.forEach(function (pala) { try { new Notification("Bajada de precio · Pádel", { body: pala.n + ": " + eur(pala.h) }); } catch (e) {} });
+    }
+  }
+  function bloqueAviso(p) {
+    var a = avisos()[p.i];
+    if (a) return '<div class="aviso-b"><span>Aviso activo' + (a.o == null ? ": cuando tenga precio en tiendas" : " si baja de " + eur(a.o)) + '.</span><button type="button" data-aviso-quitar="' + esc(p.i) + '">Quitar</button></div>';
+    if (p.h == null) return '<div class="aviso-b"><span>Sin precio hoy en las tiendas leídas.</span><button type="button" data-aviso="' + esc(p.i) + '">Avísame cuando tenga precio</button></div>';
+    var sugerido = Math.max(1, Math.floor(p.h * 0.9));
+    return '<div class="aviso-b"><label>Avísame si baja de <input type="number" inputmode="decimal" min="1" value="' + sugerido + '" data-aviso-precio="' + esc(p.i) + '"> €</label><button type="button" data-aviso="' + esc(p.i) + '">Activar aviso</button></div>';
+  }
+
+  /* ---------- Chollos reales para revender ----------
+     Criterio transparente y sin inventar precio de segunda mano: precio de hoy en tienda
+     española, 40 % o más bajo el precio de salida, 150 € o menos, nota 80+ y año 2024+.
+     El margen mostrado es frente al precio de salida, NO beneficio garantizado. */
+  function chollosReales() {
+    return L.filter(function (p) {
+      return p.h != null && p.p && p.h <= 150 && p.h / p.p <= 0.6 && (p.s || 0) >= 80 && (p.y || 0) >= 2024;
+    }).sort(function (a, b) { return (a.h / a.p) - (b.h / b.p) || a.h - b.h; }).slice(0, 20);
+  }
+
   /* ---------- Iconos (dibujados a mano: cabeza, puente y mango) ---------- */
   var CAB = {
     "Redonda": "M20 2a18 18 0 0 1 18 18c0 9.5-6.5 17.6-14.6 24H16.6C8.5 37.6 2 29.5 2 20A18 18 0 0 1 20 2Z",
@@ -183,6 +229,9 @@
       if (s2 && tmp.children[0]) s2.replaceWith(tmp.children[0]);
     }
     if (st.v === "comparar" && !$("#v-comparar").hidden) pintaComparar();
+    if (st.l === "chollos-reales" && !$("#v-lista").hidden) pintaLista("chollos-reales");
+    if (!$("#v-catalogo").hidden && pintado) pintaListas();
+    compruebaAvisos();
   }
   function cargaHoy() {
     fetch("/api/palas/hoy").then(function (r) { return r.ok ? r.json() : null; }).then(function (h) {
@@ -236,7 +285,7 @@
     var u = new URLSearchParams(location.search);
     if (u.get("c")) { var ids = u.get("c").split(",").filter(function (x) { return BY[x]; }); if (ids.length) { cmp = ids.slice(0, 4); store.set("palas:cmp2", { ids: cmp, t: Date.now() }); } }
     if (u.get("p") && BY[u.get("p")]) return { p: u.get("p") };
-    if (u.get("l") && (u.get("l") === "elegir" || u.get("l") === "mapa" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
+    if (u.get("l") && (u.get("l") === "elegir" || u.get("l") === "mapa" || u.get("l") === "chollos-reales" || LISTAS.some(function (l) { return l.id === u.get("l"); }))) return { l: u.get("l") };
     var v = u.get("v");
     return { v: v === "analizar" || v === "comparar" ? v : "catalogo" };
   }
@@ -256,7 +305,7 @@
     if (v === "comparar") pintaComparar();
     pintaBarra();
     var lt = st.l && st.l !== "elegir" && st.l !== "mapa" ? LISTAS.filter(function (l) { return l.id === st.l; })[0] : null;
-    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "lista" ? (lt ? lt.t : st.l === "mapa" ? "Mapa de palas" : "Encuentra tu pala") + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Pádel · edumr.es";
+    document.title = (v === "ficha" ? BY[st.p].n + " · " : v === "lista" ? (lt ? lt.t : st.l === "chollos-reales" ? "Chollos reales" : st.l === "mapa" ? "Mapa de palas" : "Encuentra tu pala") + " · " : v === "analizar" ? "Analizar anuncio · " : v === "comparar" ? "Comparar · " : "") + "Pádel · edumr.es";
   }
   window.addEventListener("popstate", function (e) { pinta(e.state || leeUrl()); });
   document.addEventListener("click", function (e) {
@@ -278,6 +327,19 @@
     if (mp) { e.preventDefault(); MAPA_SEL = mp.dataset.mp; pintaMapaSel(); return; }
     var dc = e.target.closest("[data-duo]");
     if (dc) { e.preventDefault(); cmp = dc.dataset.duo.split(","); guardaCmp(); pintaComparar(); window.scrollTo(0, 0); return; }
+    var av = e.target.closest("[data-aviso]");
+    if (av) {
+      e.preventDefault();
+      var palaAv = BY[av.dataset.aviso], inp = document.querySelector('[data-aviso-precio="' + av.dataset.aviso + '"]');
+      guardaAviso(av.dataset.aviso, palaAv && palaAv.h == null ? null : (inp ? +inp.value || null : null));
+      if (window.Notification && Notification.permission === "default") Notification.requestPermission();
+      if (palaAv) pintaFicha(palaAv);
+      return;
+    }
+    var avq = e.target.closest("[data-aviso-quitar]");
+    if (avq) { e.preventDefault(); quitaAviso(avq.dataset.avisoQuitar); if (BY[avq.dataset.avisoQuitar]) pintaFicha(BY[avq.dataset.avisoQuitar]); return; }
+    var fp = e.target.closest("[data-solo-precio]");
+    if (fp) { e.preventDefault(); F.precio = !F.precio; MOSTRAR = 24; pintaRejilla(); return; }
     var c = e.target.closest("[data-cmp]");
     if (c) {
       e.preventDefault();
@@ -295,6 +357,8 @@
   function pintaListas() {
     var h = '<a class="guia" href="' + url({ l: "elegir" }) + '" data-lista="elegir"><span class="guia-t"><b>Encuentra tu pala</b><span>' + PREG.length + ' preguntas rápidas y te digo qué palas te encajan</span></span><span class="guia-btn">Empezar' + I_IR + "</span></a>";
     h += '<a class="mapa-bt" href="' + url({ l: "mapa" }) + '" data-lista="mapa"><span class="mapa-mini" aria-hidden="true">' + miniMapa() + '</span><span class="mapa-bt-t"><b>Mapa de palas</b><span>Control contra potencia, de un vistazo</span></span>' + I_IR + "</a>";
+    var ch = chollosReales();
+    if (ch.length) h += '<a class="bd bd-chollos" href="' + url({ l: "chollos-reales" }) + '" data-lista="chollos-reales"><span class="bd-f">' + foto(ch[0], 256) + '</span><span class="bd-t"><b>Chollos reales</b><span>' + ch.length + ' para revender · −40 % o más</span></span></a>';
     h += '<div class="baldosas">' + LISTAS.map(function (l, k) {
       var it = l.items[0], p = it.i && BY[it.i];
       var im = p ? foto(p, 256) : it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy">' : SIL;
@@ -329,7 +393,7 @@
   function precioCorto(p) {
     if (p.h != null) return "<b>" + eur(p.h) + "</b>" + (p.p && p.p > p.h ? "<s>" + eur(p.p) + "</s>" : "");
     if (p.p != null) return "<b>" + eur(p.p) + '</b><span class="sd">de salida</span>';
-    return '<span class="sd">Sin precio en tiendas</span>';
+    return '<span class="sd">Sin precio hoy · ver tiendas</span>';
   }
   function btnCmp(p) {
     var on = cmp.indexOf(p.i) >= 0;
@@ -344,7 +408,7 @@
   function pintaRejilla() {
     var r = filtra();
     $("#listas").classList.toggle("oculta", !!norm(Q)); // buscando: los resultados justo debajo del buscador
-    $("#resN").textContent = r.length + (r.length === 1 ? " pala" : " palas");
+    $("#resN").innerHTML = r.length + (r.length === 1 ? " pala" : " palas") + ' <button type="button" class="chip chip-mini' + (F.precio ? " on" : "") + '" data-solo-precio aria-pressed="' + F.precio + '">Solo con precio</button>';
     $("#rejilla").innerHTML = r.length ? r.slice(0, MOSTRAR).map(tarjeta).join("") : '<p class="vacio">Ninguna pala con esos filtros.</p>';
     $("#mas").hidden = r.length <= MOSTRAR;
   }
@@ -363,6 +427,14 @@
   function pintaLista(id) {
     if (id === "elegir") return pintaElegir();
     if (id === "mapa") return pintaMapa();
+    if (id === "chollos-reales") {
+      var ch = chollosReales();
+      var hh = BK() + '<h1 class="h-vista">Chollos reales</h1><p class="sub">Precio de hoy en tienda, 40 % o más bajo el precio de salida, 150 € o menos y nota 80+. El margen es frente al precio de salida, no beneficio garantizado: resta envío, tasas y el precio real de segunda mano.</p>';
+      hh += ch.length ? '<ol class="ranking">' + ch.map(function (p, k) {
+        return '<li><a class="rk" href="' + url({ p: p.i }) + '" data-ficha="' + esc(p.i) + '"><span class="rk-n">' + (k + 1) + '</span><span class="rk-f">' + foto(p, 256) + '</span><span class="rk-t"><span class="pc-m">' + esc(p.m) + (p.y ? " · " + p.y : "") + '</span><span class="pc-n">' + esc(p.mo || p.n) + '</span><span class="rk-nota">−' + Math.round((1 - p.h / p.p) * 100) + ' % vs salida (' + eur(p.p) + ') · margen bruto ' + eur(p.p - p.h) + '</span><span class="pc-p">' + precioCorto(p) + '</span></span></a>' + btnCmp(p).replace('class="add"', 'class="add add-rk"') + "</li>";
+      }).join("") + "</ol>" : '<p class="vacio">Hoy ninguna pala cumple el criterio. Mejor vacío que un falso chollo.</p>';
+      $("#v-lista").innerHTML = hh; return;
+    }
     var l = LISTAS.filter(function (x) { return x.id === id; })[0];
     var h = BK() + '<h1 class="h-vista">' + esc(l.t) + '</h1><p class="sub">' + esc(l.c) + '</p><ol class="ranking">';
     l.items.forEach(function (it, k) {
@@ -644,9 +716,9 @@
     var h = '<div class="bloque precio-b"><div class="lab">Nueva</div><div class="pn">';
     var barata = (p.ti || []).filter(function (t) { return t.p != null && t.u; })[0];
     if (p.h != null) h += '<div><small>Desde</small><b class="gr">' + eur(p.h) + '</b><span class="pie-c">' + esc((p.ht || "") + (p.hf ? " · " + p.hf : "")) + "</span></div>";
-    else h += '<div class="sin"><small>Hoy</small><b>sin precio en tiendas</b></div>';
+    else h += '<div class="sin"><small>Hoy</small><b>sin precio en tiendas</b><span class="pie-c">Puede estar agotada o no venderse ya. Mira las tiendas de abajo.</span></div>';
     if (p.p != null) h += '<div><small>Precio de salida</small><b class="tach">' + eur(p.p) + "</b>" + (p.h != null && p.p > p.h ? '<span class="pie-c baja">' + Math.round((1 - p.h / p.p) * 100) + " % más barata hoy</span>" : "") + "</div>";
-    h += "</div>" + (barata ? '<a class="comprar" href="' + esc(barata.u) + '" target="_blank" rel="noopener">Comprar en ' + esc(barata.t) + " por " + eur(barata.p) + I_EXT + "</a>" : "") + grafHist(HIST[p.i]);
+    h += "</div>" + bloqueAviso(p) + (barata ? '<a class="comprar" href="' + esc(barata.u) + '" target="_blank" rel="noopener">Comprar en ' + esc(barata.t) + " por " + eur(barata.p) + I_EXT + "</a>" : "") + grafHist(HIST[p.i]);
     var ti = (p.ti || []).filter(function (t) { return t.p != null || t.u; });
     if (ti.length) {
       h += '<ul class="tiendas">' + ti.map(function (t) {
@@ -963,5 +1035,6 @@
   history.replaceState(st, "", url(st));
   guardaCmp();
   pinta(st);
+  compruebaAvisos();
   cargaHoy();
 })();

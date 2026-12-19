@@ -578,3 +578,14 @@ body.con-barra main{padding-bottom:100px}
 @media (max-width:400px){.marca-t{display:none}}
 /* Barra de cristal (barra.css): en el móvil va abajo, así que la barra de comparar sube por encima */
 @media all{.barra-cmp{bottom:calc(84px + env(safe-area-inset-bottom))}body.con-barra main{padding-bottom:170px}}
+
+/* Chollos reales, avisos de bajada y fichas sin precio */
+.bd-chollos{margin:12px 0;background:var(--lime)}
+.bd-chollos .bd-t span{color:var(--ink)}
+.chip-mini{height:30px;padding:0 10px;font-size:12.5px;display:inline-flex;vertical-align:middle;margin-left:8px}
+.aviso-b{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:12px 0;padding:10px 12px;border:1.5px dashed var(--line);border-radius:12px;font-size:14px}
+.aviso-b input{width:76px;height:36px;border:1.5px solid var(--line);border-radius:9px;padding:0 8px;font:inherit;font-weight:700}
+.aviso-b button{border:0;background:var(--ink);color:#fff;border-radius:10px;min-height:38px;padding:0 14px;font-weight:700;cursor:pointer}
+.aviso-banner{position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:60;background:var(--ink);color:#fff;border-radius:16px;padding:14px 44px 14px 16px;box-shadow:0 16px 40px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:4px}
+.aviso-banner a{color:var(--lime);font-weight:700;text-decoration:none}
+.aviso-banner button{position:absolute;right:8px;top:8px;border:0;background:transparent;color:#fff;font-size:22px;cursor:pointer}
