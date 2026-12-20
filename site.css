@@ -120,13 +120,13 @@ button { font: inherit; color: inherit; }
 [data-theme="dark"] .tema .sol { display: none; }
 [data-theme="dark"] .tema .luna { display: block; }
 
-/* ---------- Barra inferior (móvil): las cinco secciones ---------- */
+/* ---------- Barra inferior (móvil): las seis secciones ---------- */
 .dock {
   position: fixed; z-index: 40; left: 50%;
   bottom: calc(10px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(calc(100% - 12px), 460px);
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px;
   padding: 5px; border-radius: 22px;
   /* Cristal gris, como la barra de Pádel y Fantasy (barra.css, .gd) */
   background: rgba(238, 239, 242, 0.42);
@@ -144,7 +144,7 @@ button { font: inherit; color: inherit; }
 [data-theme="dark"] .dock a { color: #d5dae1; }
 .dock a[aria-current="page"] { background: #ffffff; color: #0e1218; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
 [data-theme="dark"] .dock a[aria-current="page"] { background: rgba(255, 255, 255, 0.16); color: #ffffff; }
-@media (max-width: 380px) { .dock a { font-size: 13.5px; } }
+@media (max-width: 420px) { .dock a { font-size: 12.5px; letter-spacing: -0.01em; } }
 
 /* ---------- Portada ---------- */
 .hero {

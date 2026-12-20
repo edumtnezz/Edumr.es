@@ -35,8 +35,8 @@ test("todo enlace e imagen local de esas páginas existe", () => {
   }
 });
 
-test("la navegación tiene las cinco secciones, en orden, en cabecera y barra inferior", () => {
-  const esperado = ["/", "/proyectos/", "/padel/", "/jasstrack/", "/fantasy/"];
+test("la navegación tiene las seis secciones, en orden, en cabecera y barra inferior", () => {
+  const esperado = ["/", "/proyectos/", "/padel/", "/jasstrack/", "/fantasy/", "/youtube/"];
   for (const p of paginas) {
     const h = leer(p);
     for (const clase of ["links", "dock"]) {

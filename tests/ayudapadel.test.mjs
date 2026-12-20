@@ -27,6 +27,7 @@ test("los enlaces locales existen", () => {
   for (const p of PAG) for (const m of leer(p).matchAll(/\b(?:href|src)="(\/[^"#?]*)(?:[?#][^"]*)?"/g)) {
     let u = m[1];
     if (u === "/ayudapadel/bandeja/") u = "/ayudapadel/golpe/";
+    if (u === "/youtube/") u = "/functions/youtube/[[ruta]].js"; // lo sirve una Pages Function
     const f = u.endsWith("/") ? "." + u + "index.html" : "." + u;
     assert.ok(fs.existsSync(f), p + " enlaza a " + u);
   }

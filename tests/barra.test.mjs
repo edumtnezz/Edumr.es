@@ -13,7 +13,7 @@ const PAGINAS = {
   "fantasy/admin/index.html": "Fantasy",
   "padel/index.html": "Pádel",
 };
-const LINKS = ['href="/"', 'href="/proyectos/"', 'href="/padel/"', 'href="/jasstrack/"', 'href="/fantasy/"'];
+const LINKS = ['href="/"', 'href="/proyectos/"', 'href="/padel/"', 'href="/jasstrack/"', 'href="/fantasy/"', 'href="/youtube/"'];
 
 for (const [f, sec] of Object.entries(PAGINAS)) {
   test(`barra común en ${f}`, () => {
