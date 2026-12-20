@@ -237,3 +237,6 @@ Antes de tocar partidos/alineaciones/ficha, repasar esta lista y verificar con c
 - El panel NO vive en este repo: es el repo privado `edumtnezz/fabrica-shorts`, que corre en el VPS (`/opt/fabrica`, Docker, puerto 8077 solo en local) junto al bot de Telegram.
 - Aquí solo hay un reenvío: `functions/youtube/[[ruta]].js` manda todo `/youtube/...` a `https://fabrica.edumr.es` (túnel de Cloudflare `bot-miniapp` → `http://localhost:8077`). Variable opcional `FABRICA_ORIGEN` para cambiar el destino.
 - El panel tiene su propia contraseña y su propia cookie (ruta `/youtube`). No añadir nada de la Fábrica a este repo.
+
+## 20/12/2026 · puntos y jornada
+- Puntos publicados: `desfaseFitness` (ficha de Futmondo frente a `fitness`) antes del camino antiguo; nunca comparar con el máximo de partidos jugados. Jornada en juego: copia de menos de 60 s (`JORNADA_CALIENTE`). Detalle en CLAUDE.md.

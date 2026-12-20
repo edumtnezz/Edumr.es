@@ -37,7 +37,7 @@ export function pendingMatches(matches, done, keyOf, now) {
     if (!h || !a) return;
     const isDone = (k) => (done || []).some((d) => sameTeam(d, k));
     if (isDone(h) && isDone(a)) return;
-    out.push({ home: h, away: a, t, fin });
+    out.push({ home: h, away: a, t, fin, hn: (m.homeTeam && m.homeTeam.name) || "", an: (m.awayTeam && m.awayTeam.name) || "" });
   });
   return out;
 }
@@ -91,4 +91,36 @@ export function puntosAtascado(partido, leaguePts) {
     });
   });
   return res;
+}
+
+// 20/12/2026: el Barça–Real Sociedad (J17) se quedó sin puntos toda la noche y el Rayo–Málaga una hora después de que Futmondo los
+// publicara. Causa: para saber si Futmondo ya había publicado se comparaba «partidos terminados del equipo» con el MÁXIMO de partidos
+// JUGADOS por uno de sus jugadores; si nadie los ha jugado todos (Rayo con el J8 jugado el 9/12; Barça y Real Sociedad con el J23
+// adelantado) nunca cuadraba y se esperaba para siempre.
+// Ahora se mira de verdad: la ficha del partido en Futmondo (`fetchmatch`) dice quién jugó y su puntuación de cada medio; el array
+// `fitness` del mercado (los puntos oficiales de los 5 últimos partidos del equipo) tiene en ALGUNA posición ese partido si ya está
+// publicado. Se busca la posición donde casi toda la plantilla cuadra: los que no jugaron (b/nc) con 0 y los que jugaron con su
+// puntuación (±1). Comprobado el 20/12: en la posición buena cuadran 26–29 de 26–29; en la de al lado, 8–15. Si no hay una sola
+// posición clara, null (no publicado aún): nunca se adivina.
+export const CUADRE_MIN = 0.9;
+export function desfaseFitness(lado, fitOf, leaguePts) {
+  const ps = (lado && lado.ps) || [];
+  const ok = [];
+  for (let o = 1; o <= 5; o++) {
+    let n = 0, ag = 0;
+    ps.forEach((x) => {
+      const id = x && x.p && x.p._id, s = (x && x.s) || {};
+      const fit = id ? fitOf(id) : null;
+      if (!Array.isArray(fit) || fit.length < o) return;
+      const fv = Number(fit[fit.length - o]);
+      if (!Number.isFinite(fv)) return;
+      if (s.st === "st" || s.st === "bc") {
+        const v = leaguePts(s.po, s.data, x.p.role);
+        if (v == null || !Number.isFinite(v)) return;
+        n++; if (Math.abs(fv - v) <= 1) ag++;
+      } else if (s.st === "b" || s.st === "nc") { n++; if (fv === 0) ag++; }
+    });
+    if (n >= 10 && ag / n >= CUADRE_MIN) ok.push(o);
+  }
+  return ok.length === 1 ? ok[0] : null;
 }

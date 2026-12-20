@@ -1,6 +1,6 @@
 import { cleanStarters } from "../../_lib/starters.mjs";
 import { teamPlayedMatches, playedDenominator } from "../../_lib/played.mjs";
-import { sameTeam, pendingMatches, rosterFor, isComplete, claveClub, doneTeams, puedeProvisional, puntosAtascado } from "../../_lib/matchpoints.mjs";
+import { sameTeam, pendingMatches, rosterFor, isComplete, claveClub, doneTeams, puedeProvisional, puntosAtascado, desfaseFitness } from "../../_lib/matchpoints.mjs";
 import { fitLagOf, fitIndex } from "../../_lib/fitness.mjs";
 import { backtest as probBacktest } from "../../_lib/probjugar.mjs";
 import { staleChange, actualizadoHoy, tocadosDe, marcarTocados } from "../../_lib/change.mjs";
@@ -4818,9 +4818,10 @@ async function partidoAtascado(env, pm) {
   } catch (e) { return null; }
 }
 const PTJ_PREFIX = "ptj:v2:"; // v2 (09/11/2026): los guardados con v1 tenían 38 valores del J12 desplazados (fichajes tardíos)
-async function recordMatchPoints(env) {
+// soloJ (20/12/2026): rellenar a mano una jornada pasada (partidos terminados sin puntos guardados, fuera de la ventana de 40 h).
+async function recordMatchPoints(env, soloJ) {
   const out = { checked: 0, saved: [], savedInfo: [], waiting: [] };
-  if (globalThis.__ptjAt && Date.now() - globalThis.__ptjAt < 20000) return Object.assign(out, { skipped: "reciente" });
+  if (!soloJ && globalThis.__ptjAt && Date.now() - globalThis.__ptjAt < 20000) return Object.assign(out, { skipped: "reciente" });
   globalThis.__ptjAt = Date.now();
   let cur = 0;
   try { cur = Number((await getJornada(env, null)).matchday) || 0; } catch (e) {}
@@ -4830,24 +4831,59 @@ async function recordMatchPoints(env) {
   // También las jornadas de los partidos ADELANTADOS (J23 el 2/12/2026): sus puntos se guardan en su jornada real.
   let adJ = [];
   try { adJ = [...new Set((((await getAplazados(env)) || {}).adelantados || []).map((x) => Number(x.matchday)).filter((n) => n > cur))]; } catch (e) {}
-  for (const n of [cur, cur - 1].concat(adJ)) {
+  for (const n of (soloJ ? [Number(soloJ)] : [cur, cur - 1].concat(adJ))) {
     if (n < 1) continue;
     let jd = null;
     try { jd = await getJornada(env, n); } catch (e) {}
     let rec = null;
     try { rec = await env.PORRA.get(PTJ_PREFIX + n, "json"); } catch (e) {}
     const done = doneTeams(rec); // los provisionales se vuelven a mirar hasta que Futmondo publique los definitivos
-    const pend = pendingMatches((jd && jd.matches) || [], done, teamKey, now);
+    const pend = soloJ
+      ? [].concat(...((jd && jd.matches) || []).filter((m) => m && m.status === "FINISHED").map((m) => pendingMatches([m], done, teamKey, (Date.parse(m.utcDate) || 0) + 3 * 3600000)))
+      : pendingMatches((jd && jd.matches) || [], done, teamKey, now);
     for (const pm of pend) {
       out.checked++;
       if (!players) { const mk = await getMarketPlayers(env); players = (mk && mk.players) || []; }
       const roster = rosterFor(players, [pm.home, pm.away], teamKey);
       if (roster.length < 14) { out.waiting.push(pm.home + "-" + pm.away + ":sin-plantilla"); continue; }
+      const results = {};
+      let provisional = false, viaFicha = false;
+      // 20/12/2026: primero, la ficha del partido de Futmondo frente al `fitness` del mercado (ver desfaseFitness). Si Futmondo lo
+      // cerró y los dos equipos cuadran, los puntos son los oficiales del mercado en esa posición. Si no, el camino de siempre.
+      try {
+        const fid = await fmPartidoId(env, n, pm.hn || pm.home, pm.an || pm.away);
+        const fm = fid && fid.id ? await fmFicha(env, fid.id, 60) : null;
+        if (fm && fm.st === "F" && fm.h && fm.a) {
+          const cuadra = (pl) => {
+            const by = {}; pl.forEach((p) => { if (p && p.id) by[p.id] = p; });
+            const fitOf = (id) => (by[id] && by[id].fitness) || null;
+            return [desfaseFitness(fm.h, fitOf, leagueMatchPoints), desfaseFitness(fm.a, fitOf, leagueMatchPoints)];
+          };
+          let o = cuadra(players);
+          // El mercado se guarda 10 min: si aún no cuadra, se pide uno nuevo (como mucho cada 60 s)
+          if ((o[0] == null || o[1] == null) && !(globalThis.__mkFichaAt && Date.now() - globalThis.__mkFichaAt < 60000)) {
+            globalThis.__mkFichaAt = Date.now();
+            const mk2 = await getMarketPlayers(env, true).catch(() => null);
+            if (mk2 && Array.isArray(mk2.players) && mk2.players.length) { players = mk2.players; o = cuadra(players); }
+          }
+          if (o[0] != null && o[1] != null) {
+            const ladoDe = {}; [[fm.h, o[0]], [fm.a, o[1]]].forEach(([L, off]) => ((L && L.ps) || []).forEach((x) => { if (x && x.p && x.p._id) ladoDe[x.p._id] = off; }));
+            const roster2 = rosterFor(players, [pm.home, pm.away], teamKey);
+            roster2.forEach((p) => {
+              const off = ladoDe[p.id] || (sameTeam(teamKey(p.team || ""), pm.home) ? o[0] : o[1]);
+              const fit = p.fitness || [];
+              const v = fit.length >= off ? Number(fit[fit.length - off]) : NaN;
+              results[p.id] = Number.isFinite(v) ? { p: Math.round(v), f: true } : null;
+            });
+            viaFicha = true;
+            out.via = (out.via || []).concat(pm.home + "-" + pm.away + ":ficha " + o.join("/"));
+          }
+        }
+      } catch (e) {}
       // Una sola consulta de prueba: si Futmondo aún no ha publicado los puntos, no se piden los 40 jugadores.
+      if (!viaFicha) {
       const probe = roster.filter((p) => sameTeam(teamKey(p.team || ""), pm.home)).sort((a, b) => (Number(b.matches) || 0) - (Number(a.matches) || 0))[0] || roster[0];
       const pr = await getPlayerJornadaPoints(env, probe.id, n);
-      const results = {};
-      let provisional = false;
       if (!pr || !pr.finished || pr.points == null) {
         // Futmondo aún no ha publicado. Si lleva 2 h 30 min del inicio, football-data lo da por terminado y Futmondo lo dejó sin cerrar, se sacan los puntos que enseña su app (provisionales).
         const yaProv = !!(rec && rec.prov && rec.prov[pm.home] && rec.prov[pm.away]);
@@ -4865,6 +4901,7 @@ async function recordMatchPoints(env) {
             results[p.id] = r ? { p: r.points, f: !!r.finished } : null;
           }));
         }
+      }
       }
       if (!isComplete(results, roster.length)) { out.waiting.push(pm.home + "-" + pm.away + ":incompleto"); continue; }
       // Se relee antes de escribir por si otro partido de la misma jornada se guardó mientras tanto
@@ -5729,6 +5766,10 @@ const SWR_OK = new Set(["global", "mercado", "jugador", "ultimos-cambios", "equi
 // se responde al momento con el último dato bueno y se refresca por detrás. Solo rutas sin parámetros (y jornada?jornada=N).
 // Edad máxima de la copia: SNAP_MAX (jornada 10 min y nunca con un partido en juego o a punto de empezar).
 const SNAP_MAX = { global: 600, dificultad: 3600, mercado: 900, jornada: 600, rachas: 1800, equipos: 21600, portada: 1800, noticias: 1800, "ultimos-cambios": 1800, calendario: 21600, temporada: 21600, clausulas: 1800 };
+// 20/12/2026 (Edu: «tarda mucho en cargar la jornada»): con un partido en juego o a punto, la jornada no se servía nunca de copia y cada
+// 30 s alguien esperaba 3–4 s a que se recalculara (y el Inicio salía sin partidos). Ahora una copia de menos de 60 s (la que deja el
+// cron cada minuto o la última petición) se sirve al momento y se refresca por detrás; el Inicio repide cada 30 s con partido en juego.
+const JORNADA_CALIENTE = 60000;
 const SNAP_EVERY = 120; // como mucho una escritura a KV cada 2 min por ruta y centro de datos
 function snapKey(path, url) {
   if (!SNAP_MAX[path]) return "";
@@ -5749,7 +5790,8 @@ async function snapPut(env, k, txt) {
     if (!k || !env || !env.PORRA || txt.length > 1500000) return;
     const lock = new Request("https://edgecache.edumr.internal/v1-snaplock/" + encodeURIComponent(k));
     if (await caches.default.match(lock)) return;
-    await caches.default.put(lock, new Response("1", { headers: { "cache-control": "public, max-age=" + SNAP_EVERY } }));
+    // La jornada (con partidos en juego) se copia cada 30 s: es la copia «caliente» que se sirve al momento (JORNADA_CALIENTE)
+    await caches.default.put(lock, new Response("1", { headers: { "cache-control": "public, max-age=" + (k === "snap:v1:jornada" ? 30 : SNAP_EVERY) } }));
     await env.PORRA.put(k, txt, { metadata: { t: Date.now() } });
   } catch (e) {}
 }
@@ -5803,11 +5845,12 @@ export async function onRequestGet(ctx) {
         const age = Date.now() - (Number(st.headers.get("x-saved")) || 0);
         const txt0 = await st.text();
         let calm = age < (path === "jornada" ? 600000 : path === "mercado" ? 180000 : path === "global" ? 300000 : 900000) && (path !== "jornada" || txt0.indexOf('"state":"live"') < 0) && (path !== "global" || txt0.indexOf('"vivo":true') < 0);
+        const caliente = path === "jornada" && age < JORNADA_CALIENTE;
         if (calm && path === "jornada") {
           const ms = (JSON.parse(txt0).matches) || [];
           calm = !ms.some((m) => { const t = ffWhenAt(m.date, m.time); return t && !(m.live && m.live.state === "final") && t - Date.now() < 20 * 60 * 1000 && t - Date.now() > -4 * 3600 * 1000; });
         }
-        if (calm && isGood(txt0)) {
+        if ((calm || caliente) && isGood(txt0)) {
           const lockKey = new Request("https://edgecache.edumr.internal/v1-lock" + url.pathname + url.search);
           let locked = false;
           try { locked = !!(await caches.default.match(lockKey)); } catch (e) {}
@@ -5831,7 +5874,7 @@ export async function onRequestGet(ctx) {
     // Una jornada con todos sus partidos terminados ya no cambia: su copia vale una semana.
     let maxAge = SNAP_MAX[path] * 1000;
     if (sn && path === "jornada") { try { const ms = JSON.parse(sn.txt).matches || []; if (ms.length && ms.every((m) => m.live && m.live.state === "final")) maxAge = 7 * 86400 * 1000; } catch (e) {} }
-    if (sn && sn.t && Date.now() - sn.t < maxAge && isGood(sn.txt) && (path !== "jornada" || jornadaCalm(sn.txt)) && (path !== "global" || sn.txt.indexOf('"vivo":true') < 0)) {
+    if (sn && sn.t && Date.now() - sn.t < maxAge && isGood(sn.txt) && (path !== "jornada" || jornadaCalm(sn.txt) || Date.now() - sn.t < JORNADA_CALIENTE) && (path !== "global" || sn.txt.indexOf('"vivo":true') < 0)) {
       ctx.waitUntil((async () => {
         try {
           const r = await handleGet(ctx);
@@ -6625,6 +6668,9 @@ async function handleGet({ request, env: env0, params }) {
   // ?run=1 lo usa el cron cada minuto para buscarlos en Futmondo y guardarlos.
   if (path === "puntos-jornada") {
     if (url.searchParams.has("run")) {
+      // ?run=1&j=N: relleno a mano de una jornada pasada; sin aviso de Telegram (savedInfo vacío)
+      const sj = Number(url.searchParams.get("j")) || 0;
+      if (sj) { try { const r = await recordMatchPoints(env, sj); r.rellenados = r.savedInfo; r.savedInfo = []; return json({ ok: true, result: r }); } catch (e) { return json({ ok: false, error: String(e).slice(0, 200) }); } }
       try { return json({ ok: true, result: await recordMatchPoints(env) }); } catch (e) { return json({ ok: false, error: String(e).slice(0, 200) }); }
     }
     try {
