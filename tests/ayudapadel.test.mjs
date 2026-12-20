@@ -57,5 +57,5 @@ test("solo esta sección deja cargar YouTube y el despliegue la copia", () => {
   assert.match(leer("build.sh"), /\[ -d ayudapadel \]/);
   assert.match(leer("_redirects"), /^\/ayudapadel \/ayudapadel\/ 301$/m);
   assert.ok(!leer("index.html").includes('href="/ayudapadel/"')); // Edu quitó la franja del Inicio (20/12/2026)
-  assert.ok(leer("proyectos/index.html").includes("Entrar en Ayuda Pádel"));
+  assert.ok(!leer("proyectos/index.html").includes("/ayudapadel/")); // Edu quitó su bloque de Proyectos (20/12/2026)
 });
