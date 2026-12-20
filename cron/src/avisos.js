@@ -657,7 +657,7 @@ export async function puntosSinAviso(env, deps) {
     const pj = await get("puntos-jornada?jornada=" + j + "&items=1");
     const prov = (pj && pj.prov) || [];
     ((pj && pj.items) || []).forEach((it) => {
-      if (!it || !it.home || !it.away || !(Number(it.at) > now - 12 * 3600000)) return;
+      if (!it || !it.home || !it.away || it.rel || !(Number(it.at) > now - 12 * 3600000)) return;
       if (hechos.some((h) => h[0] === j && mismo(h[1], it.home) && mismo(h[2], it.away))) return;
       const esProv = Array.isArray(prov) ? prov.some((k) => mismo(k, it.home) || mismo(k, it.away)) : false;
       out.push({ j, home: it.home, away: it.away, ...(esProv ? { prov: 1 } : {}) });

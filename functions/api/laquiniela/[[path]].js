@@ -4917,6 +4917,7 @@ async function recordMatchPoints(env, soloJ) {
       store.at = Date.now();
       store.ta = store.ta || {}; // hora real en que se guardaron los puntos de cada equipo (para el aviso del Inicio)
       [pm.home, pm.away].forEach((k) => { if (!store.ta[k] || (!provisional && eraProv)) store.ta[k] = store.at; });
+      if (soloJ) { store.rel = store.rel || {}; [pm.home, pm.away].forEach((k) => { store.rel[k] = 1; }); } // relleno a mano: sin aviso (puntosSinAviso)
       store.prov = store.prov || {}; // equipos con puntos PROVISIONALES (partido sin cerrar en Futmondo)
       [pm.home, pm.away].forEach((k) => { if (provisional) store.prov[k] = store.at; else delete store.prov[k]; });
       try { await env.PORRA.put(PTJ_PREFIX + n, JSON.stringify(store), { expirationTtl: 120 * 24 * 3600 }); out.saved.push(pm.home + "-" + pm.away); const nm = (k) => { const q = roster.find((x) => sameTeam(teamKey(x.team || ""), k)); return q ? q.team : k; }; out.savedInfo.push({ j: n, home: nm(pm.home), away: nm(pm.away), ...(provisional ? { prov: 1 } : {}) }); } catch (e) { out.waiting.push(pm.home + "-" + pm.away + ":kv-error"); }
@@ -6689,7 +6690,7 @@ async function handleGet({ request, env: env0, params }) {
             const kh = rec.teams.find((d) => sameTeam(d, hk)), ka = rec.teams.find((d) => sameTeam(d, ak));
             if (!kh || !ka) return;
             const ta = rec.ta || {};
-            items.push({ home: hn, away: an, at: Math.max(Number(ta[kh]) || 0, Number(ta[ka]) || 0) || Number(rec.at) || 0, ...(rec.prov && rec.prov[kh] && rec.prov[ka] ? { prov: 1 } : {}) });
+            items.push({ home: hn, away: an, at: Math.max(Number(ta[kh]) || 0, Number(ta[ka]) || 0) || Number(rec.at) || 0, ...(rec.prov && rec.prov[kh] && rec.prov[ka] ? { prov: 1 } : {}), ...(rec.rel && rec.rel[kh] && rec.rel[ka] ? { rel: 1 } : {}) });
           });
         } catch (e) {}
       }
