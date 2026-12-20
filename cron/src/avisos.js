@@ -634,6 +634,37 @@ export async function colaPuntos(env, items) {
   if (n) { try { await env.PORRA.put(PTS_Q_KEY, JSON.stringify(q.slice(-40))); } catch (e) { return 0; } }
   return n;
 }
+// 20/12/2026: si los puntos de un partido se guardan en una pasada que no es la del cron (p. ej. una llamada a mano a
+// /puntos-jornada?run=1), el cron no recibe ese partido y no se avisaba nunca. Aquí se repasan los partidos guardados en las
+// últimas 12 h de la jornada actual y la anterior: los que no están ni en la cola ni avisados se devuelven para avisarlos.
+export async function puntosSinAviso(env, deps) {
+  const f = (deps && deps.fetch) || fetch;
+  const now = (deps && deps.now) || Date.now();
+  if (!env || !env.PORRA) return [];
+  const get = (p) => f("https://edumr.es/api/laquiniela/" + p + (p.indexOf("?") < 0 ? "?" : "&") + "t=" + now, { headers: { "user-agent": "edumr-cron" } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const fold = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "").replace(/^barca$/, "barcelona");
+  const mismo = (a, b) => { a = fold(a); b = fold(b); return !!a && !!b && (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0); };
+  const jr = await get("jornada");
+  const cur = Number(jr && jr.matchday) || 0;
+  if (!cur) return [];
+  let q = [], reg = [];
+  try { q = (await env.PORRA.get(PTS_Q_KEY, "json")) || []; } catch (e) { return []; }
+  try { reg = (await env.PORRA.get(PTS_SENT_KEY, "json")) || []; } catch (e) { return []; }
+  const hechos = (Array.isArray(q) ? q.map((x) => [Number(x.j), x.home, x.away]) : []).concat((Array.isArray(reg) ? reg : []).map((k) => String(k).split("|")).map((a) => [Number(a[0]), a[1], a[2]]));
+  const out = [];
+  for (const j of [cur, cur - 1]) {
+    if (j < 1) continue;
+    const pj = await get("puntos-jornada?jornada=" + j + "&items=1");
+    const prov = (pj && pj.prov) || [];
+    ((pj && pj.items) || []).forEach((it) => {
+      if (!it || !it.home || !it.away || !(Number(it.at) > now - 12 * 3600000)) return;
+      if (hechos.some((h) => h[0] === j && mismo(h[1], it.home) && mismo(h[2], it.away))) return;
+      const esProv = Array.isArray(prov) ? prov.some((k) => mismo(k, it.home) || mismo(k, it.away)) : false;
+      out.push({ j, home: it.home, away: it.away, ...(esProv ? { prov: 1 } : {}) });
+    });
+  }
+  return out;
+}
 export async function avisarPuntos(env, deps) {
   const f = (deps && deps.fetch) || fetch;
   const now = (deps && deps.now) || Date.now();

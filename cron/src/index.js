@@ -1,7 +1,7 @@
 // edumr-cron: agente 24h que mantiene frescas las noticias (y demás cachés).
 // Cada 15 min llama al endpoint que aplica nuestras reglas de limpieza y deja
 // el resultado cacheado en KV, para que la web lo sirva al instante.
-import { avisar, colaPuntos, avisarPuntos } from "./avisos.js";
+import { avisar, colaPuntos, avisarPuntos, puntosSinAviso } from "./avisos.js";
 import { leerAnuncio, K_TOKEN } from "../../functions/_lib/palas.mjs";
 import { vigilarEstados } from "./estados.js";
 import { publicarPartes } from "./partes.js";
@@ -35,6 +35,8 @@ export default {
         // Partidos cuyos puntos acaba de guardar el servidor: aviso por Telegram (de noche se retiene hasta las 08:00)
         if (j && j.result && Array.isArray(j.result.savedInfo) && j.result.savedInfo.length) { let its = j.result.savedInfo; try { its = await publicarPuntos(env, its); } catch (e) {} await colaPuntos(env, its); } // artículo con los puntos + aviso
       } catch (e) {}
+      // Partidos con puntos guardados fuera de esta pasada (y sin aviso): artículo + aviso igualmente (20/12/2026)
+      try { const ex = await puntosSinAviso(env); if (ex.length) { let its = ex; try { its = await publicarPuntos(env, its); } catch (e) {} await colaPuntos(env, its); } } catch (e) {}
       // Mantiene al día la copia global (KV) de lo más visto, para que nadie espere en la primera visita.
       // Casi siempre es una respuesta ya guardada (barata); el servidor escribe en KV como mucho cada 2 min por ruta.
       try {
