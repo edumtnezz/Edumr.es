@@ -459,10 +459,11 @@ export async function avisar(env, deps) {
         // si el confirmado no llega a tiempo (faltan menos de 25 min), se avisa como siempre.
         if (!all && esperaOnce(m.ko, now)) continue;
         const cu = cuandoKo(m.ko);
-        // Título corto: "ONCE DEL ATHLETIC" (si cambian los dos equipos: "ONCE ATHLETIC - REAL SOCIEDAD")
-        const titulo = dd.length === 1 ? "ONCE DEL " + dd[0].team.toUpperCase() : "ONCE " + m.home.toUpperCase() + " - " + m.away.toUpperCase();
+        // 20/12/2026 (Edu): «ONCE DEL ATHLETIC» parecía el once confirmado. El título dice que es un CAMBIO en el once PROBABLE
+        // y debajo se recuerda que aún no es el oficial: «CAMBIO EN EL ONCE PROBABLE · ATHLETIC» (dos equipos: «… · ATHLETIC - REAL SOCIEDAD»).
+        const titulo = "CAMBIO EN EL ONCE PROBABLE · " + (dd.length === 1 ? dd[0].team.toUpperCase() : m.home.toUpperCase() + " - " + m.away.toUpperCase());
         const cuerpo = dd.length === 1 ? dd[0].txt : dd.map((x) => "<b>" + esc(x.team) + "</b>\n" + x.txt).join("\n\n");
-        const text = "🔄 <b>" + esc(titulo) + "</b>\n⚽ " + esc(m.home) + " vs " + esc(m.away) + (cu ? " · " + esc(cu) : "") + "\n\n" + cuerpo + "\n\n👉 <b>Míralo en tu web:</b>\n" + matchUrl(m.home, m.away);
+        const text = "🔄 <b>" + esc(titulo) + "</b>\n<i>Once probable, no es el confirmado</i>\n⚽ " + esc(m.home) + " vs " + esc(m.away) + (cu ? " · " + esc(cu) : "") + "\n\n" + cuerpo + "\n\n👉 <b>Míralo en tu web:</b>\n" + matchUrl(m.home, m.away);
         queue.push({ text, commit, previewUrl: "https://edumr.es/img/aviso-cambio-once.jpg?v=1" });
       }
     } catch (e) {}
